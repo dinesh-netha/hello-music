@@ -839,43 +839,43 @@
 /* Apple Music-inspired multi-layer blurred original album artwork fluid motion */
 @keyframes dab-art-flow-1 {
   0% {
-    transform: translate3d(-4%, -3%, 0) scale(1.36) rotate(0deg);
+    transform: translate3d(-3%, -2%, 0) scale(1.4) rotate(0deg);
   }
   33% {
-    transform: translate3d(5%, 3%, 0) scale(1.48) rotate(14deg);
+    transform: translate3d(3%, 2%, 0) scale(1.46) rotate(4deg);
   }
   66% {
-    transform: translate3d(-3%, 5%, 0) scale(1.42) rotate(-10deg);
+    transform: translate3d(-2%, 3%, 0) scale(1.43) rotate(-3deg);
   }
   100% {
-    transform: translate3d(-4%, -3%, 0) scale(1.36) rotate(0deg);
+    transform: translate3d(-3%, -2%, 0) scale(1.4) rotate(0deg);
   }
 }
 
 @keyframes dab-art-flow-2 {
   0% {
-    transform: translate3d(6%, 4%, 0) scale(-1.48, 1.48) rotate(0deg);
+    transform: translate3d(4%, 3%, 0) scale(-1.5, 1.5) rotate(0deg);
   }
   40% {
-    transform: translate3d(-6%, -4%, 0) scale(-1.62, 1.54) rotate(-22deg);
+    transform: translate3d(-4%, -3%, 0) scale(-1.56, 1.52) rotate(-6deg);
   }
   75% {
-    transform: translate3d(4%, -5%, 0) scale(-1.52, 1.6) rotate(16deg);
+    transform: translate3d(3%, -3%, 0) scale(-1.52, 1.56) rotate(5deg);
   }
   100% {
-    transform: translate3d(6%, 4%, 0) scale(-1.48, 1.48) rotate(0deg);
+    transform: translate3d(4%, 3%, 0) scale(-1.5, 1.5) rotate(0deg);
   }
 }
 
 @keyframes dab-art-flow-3 {
   0% {
-    transform: translate3d(0%, 5%, 0) scale(1.52) rotate(-8deg);
+    transform: translate3d(0%, 3%, 0) scale(1.52) rotate(-3deg);
   }
   50% {
-    transform: translate3d(-5%, -6%, 0) scale(1.68) rotate(18deg);
+    transform: translate3d(-3%, -4%, 0) scale(1.6) rotate(5deg);
   }
   100% {
-    transform: translate3d(0%, 5%, 0) scale(1.52) rotate(-8deg);
+    transform: translate3d(0%, 3%, 0) scale(1.52) rotate(-3deg);
   }
 }
 

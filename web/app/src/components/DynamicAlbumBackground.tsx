@@ -15,7 +15,7 @@ export interface DynamicAlbumBackgroundProps {
 }
 
 const VARIANT_CONFIG: Record<DynamicAlbumBackgroundVariant, { filter: string; opacity: number; vignette: number }> = {
-  fullscreen: { filter: 'blur(54px) saturate(1.42) brightness(1.16) contrast(1.06)', opacity: 1, vignette: 0.20 },
+  fullscreen: { filter: 'blur(54px) saturate(1.35) brightness(0.62) contrast(1.08)', opacity: 1, vignette: 0.32 },
   panel: { filter: 'blur(28px) saturate(1.24) brightness(1.08)', opacity: 0.66, vignette: 0.20 },
   pill: { filter: 'blur(20px) saturate(1.22) brightness(1.06)', opacity: 0.56, vignette: 0.16 },
   page: { filter: 'blur(72px) saturate(1.25)', opacity: 1, vignette: 0 },
@@ -182,8 +182,8 @@ export function DynamicAlbumBackground({
             alt=""
             referrerPolicy="no-referrer"
             decoding="async"
-            className="dab-art-layer absolute inset-0 size-full object-cover blur-[58px] saturate-[1.65] brightness-[1.18] contrast-[1.06] max-sm:blur-[38px]"
-            style={{ animation: 'dab-art-flow-1 24s ease-in-out infinite', opacity: 0.56 }}
+            className="dab-art-layer absolute inset-0 size-full object-cover blur-[64px] saturate-[1.85] brightness-[0.62] contrast-[1.08] max-sm:blur-[40px]"
+            style={{ animation: 'dab-art-flow-1 48s ease-in-out infinite', opacity: 0.5 }}
           />
         </div>
       )}
@@ -199,8 +199,8 @@ export function DynamicAlbumBackground({
             alt=""
             referrerPolicy="no-referrer"
             decoding="async"
-            className="dab-art-layer dab-veil absolute inset-0 size-full object-cover opacity-0 blur-[56px] saturate-[1.65] brightness-[1.18] contrast-[1.06] transition-opacity duration-1000 ease-out data-loaded:opacity-[0.54] max-sm:blur-[36px]"
-            style={{ animation: 'dab-art-flow-1 24s ease-in-out infinite' }}
+            className="dab-art-layer dab-veil absolute inset-0 size-full object-cover opacity-0 blur-[64px] saturate-[1.85] brightness-[0.62] contrast-[1.08] transition-opacity duration-1000 ease-out data-loaded:opacity-[0.5] max-sm:blur-[40px]"
+            style={{ animation: 'dab-art-flow-1 48s ease-in-out infinite' }}
             onLoad={(e) => e.currentTarget.setAttribute('data-loaded', '')}
           />
           {/* Layer B: Counter-rotating mirrored artwork diffusion for organic liquid colour flow */}
@@ -209,8 +209,8 @@ export function DynamicAlbumBackground({
             alt=""
             referrerPolicy="no-referrer"
             decoding="async"
-            className="dab-art-layer absolute inset-0 size-full object-cover opacity-0 mix-blend-screen blur-[74px] saturate-[1.85] brightness-[1.22] transition-opacity duration-1000 ease-out data-loaded:opacity-[0.34] max-sm:hidden"
-            style={{ animation: 'dab-art-flow-2 31s ease-in-out infinite' }}
+            className="dab-art-layer absolute inset-0 size-full object-cover opacity-0 blur-[80px] saturate-[1.9] brightness-[0.5] transition-opacity duration-1000 ease-out data-loaded:opacity-[0.3] max-sm:hidden"
+            style={{ animation: 'dab-art-flow-2 62s ease-in-out infinite' }}
             onLoad={(e) => e.currentTarget.setAttribute('data-loaded', '')}
           />
           {/* Layer C: Luminous atmospheric breathing highlight drift */}
@@ -219,11 +219,22 @@ export function DynamicAlbumBackground({
             alt=""
             referrerPolicy="no-referrer"
             decoding="async"
-            className="dab-art-layer absolute inset-0 size-full object-cover opacity-0 mix-blend-soft-light blur-[66px] saturate-[1.9] brightness-[1.28] transition-opacity duration-1000 ease-out data-loaded:opacity-[0.42] max-sm:blur-[42px]"
-            style={{ animation: 'dab-art-flow-3 20s ease-in-out infinite' }}
+            className="dab-art-layer absolute inset-0 size-full object-cover opacity-0 mix-blend-soft-light blur-[72px] saturate-[1.7] brightness-[0.8] transition-opacity duration-1000 ease-out data-loaded:opacity-[0.22] max-sm:blur-[44px]"
+            style={{ animation: 'dab-art-flow-3 40s ease-in-out infinite' }}
             onLoad={(e) => e.currentTarget.setAttribute('data-loaded', '')}
           />
         </div>
+      )}
+
+      {/* Apple Music-style dark centre: colour glows around the edges while the area behind the artwork stays deep */}
+      {useWebgl && (
+        <div
+          className="dab-center-scrim absolute inset-0"
+          style={{
+            background:
+              'radial-gradient(ellipse 46% 62% at 50% 48%, rgb(0 0 0 / 0.62) 0%, rgb(0 0 0 / 0.42) 45%, rgb(0 0 0 / 0.12) 80%, transparent 100%)',
+          }}
+        />
       )}
 
       {/* Soft edge vignette + gentle lower legibility scrim so foreground artwork & white controls stay sharp */}
