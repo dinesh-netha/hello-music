@@ -1,6 +1,6 @@
+import { FaChrome } from 'react-icons/fa';
 import {
   CheckCircle2,
-  Chrome,
   Circle,
   Copy,
   ExternalLink,
@@ -159,7 +159,7 @@ export function DesktopSetupModal() {
             onClick={() => void handleOpenChromeExtensions()}
             className="inline-flex items-center gap-1.5 rounded-pill bg-quinary px-3 py-1.5 type-callout-emphasized text-primary hover:opacity-90"
           >
-            <Chrome size={14} />
+            <FaChrome size={14} />
             <span>Open chrome://extensions</span>
           </button>
           <button
