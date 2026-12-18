@@ -348,20 +348,21 @@ export function FullScreenPlayer() {
       {/* Exclusive floating-titles wave backdrop ONLY for "Arz Kiya Hai – Anuv Jain (Coke Studio Bharat)" when Lyrics are not open; all other songs (and Lyrics view) keep DynamicAlbumBackground. */}
       {isExclusiveArz && !showLyrics ? (
         <AnuvJainArzWaveBackground
-          paused={theater}
+          paused={theater || !playing}
           className={theater ? 'invisible' : undefined}
         />
       ) : (
         <DynamicAlbumBackground
           artworkUrl={nowPlaying.artworkUrl}
           variant="fullscreen"
-          paused={theater}
+          paused={theater || !playing}
           className={theater ? 'invisible' : undefined}
         />
       )}
       {!theater && (
         <div
-          className="glass-stage pointer-events-none absolute inset-0 -z-1 transition-opacity duration-300"
+          // The grey frosted veil only sits over the CSS fallback; the swirl grades its own colours for white text.
+          className="glass-stage pointer-events-none absolute inset-0 -z-1 transition-opacity duration-300 [.dab-root[data-renderer=webgl]~&]:opacity-0"
           aria-hidden="true"
         />
       )}

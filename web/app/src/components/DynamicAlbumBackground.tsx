@@ -1,7 +1,7 @@
 import { useEffect, useState, type CSSProperties } from 'react';
 import { rgbCss, useAlbumPalette } from '@/lib/albumPalette';
 import { artworkAtPixels } from '@/lib/artwork';
-import { FluidColorCanvas } from './FluidColorCanvas';
+import { ArtworkSwirlCanvas } from './ArtworkSwirlCanvas';
 
 export type DynamicAlbumBackgroundVariant = 'fullscreen' | 'panel' | 'pill' | 'page';
 
@@ -81,12 +81,14 @@ const LAYER_STYLES: CSSProperties[] = [
 ];
 
 /**
- * Dynamic animated album-art background with 4K GPU WebGL fluid color mixing
- * (fullscreen) and smooth CSS fallback layers (panels / non-WebGL).
+ * Dynamic animated album-art background.
  *
- * Extracts dominant, secondary, accent, tertiary, bright, and deep color regions
- * from the playing album artwork and smoothly transitions palettes on song change
- * with zero flashing and automatic pause when hidden or playing fullscreen video.
+ * Full screen, with WebGL2 and a readable cover: the cover itself, layered,
+ * swirled, blurred and colour-boosted on the GPU, in the manner of Apple
+ * Music's player (`ArtworkSwirlCanvas`). Everywhere else, and as the fallback
+ * while that loads or when it can't run: palette gradients and blurred copies
+ * of the cover in CSS. Song changes melt without a flash, and the motion
+ * rests while paused, hidden or behind a full-screen video.
  */
 export function DynamicAlbumBackground({
   artworkUrl,
@@ -110,6 +112,8 @@ export function DynamicAlbumBackground({
 
   const effectivePaused = paused || tabHidden;
   const useWebgl = variant === 'fullscreen';
+  // The swirl grades its own colours for white text, so the CSS veils and vignette step aside.
+  const swirlActive = useWebgl && webglActive;
   const isPage = variant === 'page';
   const layers = isPage ? PAGE_LAYER_STYLES : LAYER_STYLES;
   const rawArtUrl = artworkUrl || fallbackArtworkUrl || null;
@@ -154,8 +158,15 @@ export function DynamicAlbumBackground({
       data-paused={effectivePaused || undefined}
       data-motion={motion}
     >
-      {/* 4K GPU-accelerated liquid color shader (active in fullscreen when WebGL is available) */}
-      {useWebgl && <FluidColorCanvas palette={palette} paused={effectivePaused} onActiveChange={setWebglActive} />}
+      {/* The cover, swirled and blurred on the GPU (full screen, when WebGL2 can read the cover) */}
+      {useWebgl && (
+        <ArtworkSwirlCanvas
+          artworkUrl={artworkUrl ?? null}
+          fallbackArtworkUrl={fallbackArtworkUrl}
+          paused={effectivePaused}
+          onActiveChange={setWebglActive}
+        />
+      )}
 
       {/* CSS multi-layer gradient stage (single-color atmospheric flow for 'page', fallback for 'fullscreen') */}
       <div
@@ -170,7 +181,11 @@ export function DynamicAlbumBackground({
         ))}
       </div>
 
-      {/* Apple Music-inspired multi-layer blurred original album artwork reflection with smooth song crossfade */}
+      {/* CSS fallback: blurred copies of the cover with a smooth song crossfade, hidden while the swirl draws */}
+      <div
+        className={`absolute inset-0 transition-opacity duration-700 ease-out ${swirlActive ? 'opacity-0' : 'opacity-100'}`}
+        data-art-fallback
+      >
       {artCrossfade.prev && (
         <div
           key={`prev-${artCrossfade.prev}`}
@@ -225,9 +240,10 @@ export function DynamicAlbumBackground({
           />
         </div>
       )}
+      </div>
 
       {/* Soft edge vignette + gentle lower legibility scrim so foreground artwork & white controls stay sharp */}
-      {vignette > 0 && (
+      {vignette > 0 && !swirlActive && (
         <div
           className="absolute inset-0"
           style={{
