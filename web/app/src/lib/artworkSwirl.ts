@@ -12,6 +12,9 @@
  * be read, `onActiveChange(false)` tells the caller to keep its CSS layers.
  */
 
+import { localProxyCandidate } from './albumPalette';
+import { artworkAtPixels } from './artwork';
+
 export interface ArtworkSwirlOptions {
   /** 0 = still, 1 = calm, 3 = fast. */
   speed: number;
@@ -222,6 +225,19 @@ export function coverGain(rgba: ArrayLike<number>): number {
   if (mean > 0.6) return 0.6 / mean;
   if (mean < 0.22) return Math.min(2.5, 0.22 / Math.max(mean, 0.01));
   return 1;
+}
+
+/** The URLs to try for a cover: each at 512px, then through the dev server's proxy when it has one. */
+export function swirlSources(artworkUrl: string | null, fallbackArtworkUrl?: string | null): string[] {
+  const out: string[] = [];
+  for (const url of [artworkUrl, fallbackArtworkUrl]) {
+    if (!url) continue;
+    const sized = artworkAtPixels(url, 512);
+    for (const candidate of [sized, localProxyCandidate(sized)]) {
+      if (candidate && !out.includes(candidate)) out.push(candidate);
+    }
+  }
+  return out;
 }
 
 function loadImage(url: string): Promise<HTMLImageElement> {

@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { swirlSources } from '@/components/ArtworkSwirlCanvas';
-import { coverGain, swirlScene } from './artworkSwirl';
+import { coverGain, swirlScene, swirlSources } from './artworkSwirl';
 
 const OVERSCAN = 1.2;
 

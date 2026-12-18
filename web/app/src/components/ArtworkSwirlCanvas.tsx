@@ -1,7 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { localProxyCandidate } from '@/lib/albumPalette';
-import { artworkAtPixels } from '@/lib/artwork';
-import { ArtworkSwirl } from '@/lib/artworkSwirl';
+import { ArtworkSwirl, swirlSources } from '@/lib/artworkSwirl';
 import { isMobileBrowser } from '@/lib/platform';
 
 export interface ArtworkSwirlCanvasProps {
@@ -11,19 +9,6 @@ export interface ArtworkSwirlCanvasProps {
   paused?: boolean;
   /** Whether the swirl is showing; false means the caller's CSS layers should. */
   onActiveChange?: (active: boolean) => void;
-}
-
-/** The URLs to try for a cover: each at 512px, then through the dev server's proxy when it has one. */
-export function swirlSources(artworkUrl: string | null, fallbackArtworkUrl?: string | null): string[] {
-  const out: string[] = [];
-  for (const url of [artworkUrl, fallbackArtworkUrl]) {
-    if (!url) continue;
-    const sized = artworkAtPixels(url, 512);
-    for (const candidate of [sized, localProxyCandidate(sized)]) {
-      if (candidate && !out.includes(candidate)) out.push(candidate);
-    }
-  }
-  return out;
 }
 
 /**
