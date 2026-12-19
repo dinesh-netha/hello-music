@@ -1,4 +1,4 @@
-import { ArrowUpRight, CarFront, ListMusic, Settings } from 'lucide-react';
+import { CarFront, ListMusic, Settings, Smartphone } from 'lucide-react';
 import { MdOutlineExtension } from 'react-icons/md';
 import { PrefetchLink, PrefetchNavLink } from '@/components/PrefetchLink';
 import { APP_NAME, Wordmark } from '@/components/icons/Wordmark';
@@ -15,7 +15,6 @@ import {
   type NavIconProps,
 } from '@/components/icons/NavIcons';
 import { hrefFor } from '@/components/music/links';
-import { config } from '@/config';
 import { LIBRARY_SECTIONS, type LibrarySection } from '@/data/music/library';
 import { useLibraryPlaylists, useSignedIn } from '@/data/music/queries';
 import { useSpotifyPlaylists } from '@/data/spotify/queries';
@@ -188,14 +187,10 @@ export function Sidebar() {
           </PrefetchNavLink>
           <AccountButton />
           <div className="flex items-center justify-between">
-            {config.androidAppUrl ? (
-              <a className="inline-flex items-center gap-1 ps-1 type-callout text-primary hover:underline" href={config.androidAppUrl} target="_blank" rel="noreferrer">
-                <span>Get the Android app</span>
-                <ArrowUpRight size={14} strokeWidth={2} />
-              </a>
-            ) : (
-              <span />
-            )}
+            <PrefetchLink className="inline-flex items-center gap-1 ps-1 type-callout text-primary hover:underline" to="/app" onClick={close}>
+              <Smartphone size={14} strokeWidth={2} />
+              <span>Get the Android app</span>
+            </PrefetchLink>
             <PrefetchNavLink to="/settings" className="grid size-7 place-items-center rounded-nav text-secondary hover:bg-quinary hover:text-primary aria-[current=page]:bg-quinary aria-[current=page]:text-primary" aria-label="Settings" title="Settings" onClick={close}>
               <Settings size={17} strokeWidth={1.9} />
             </PrefetchNavLink>

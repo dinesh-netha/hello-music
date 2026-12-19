@@ -6,7 +6,6 @@ import { startHistoryReporting } from '@/playback/historyReporting';
 import { startLivePresence } from '@/playback/livePresence';
 import { Outlet, useMatch } from 'react-router';
 import { PrefetchLink } from '@/components/PrefetchLink';
-import { config } from '@/config';
 import { DesktopSetupModal } from '@/desktop/DesktopSetupModal';
 import { isTauriDesktop } from '@/desktop/tauriClient';
 import { startDesktopConnectionMonitor, useDesktopConnection } from '@/desktop/useDesktopConnection';
@@ -78,11 +77,9 @@ export function AppShell() {
         title="Hello Music is better in the app."
         detail="Phone browsers can’t run the Hello Music extension. The Android app has everything."
         action={
-          config.androidAppUrl && (
-            <a className={bannerButtonClass} href={config.androidAppUrl} target="_blank" rel="noreferrer">
-              Get the App
-            </a>
-          )
+          <PrefetchLink className={bannerButtonClass} to="/app">
+            Get the App
+          </PrefetchLink>
         }
       />
     );
