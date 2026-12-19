@@ -27,7 +27,7 @@ interface Feature {
   detail: string;
 }
 
-/** What the Android app does that a browser tab can't, in the app's own words. */
+/** What the Android app does, in the app's own words. */
 const FEATURES: Feature[] = [
   {
     Icon: Sparkles,
@@ -85,7 +85,7 @@ const SURFACES: Surface[] = [
 ];
 
 const STEPS = [
-  'Tap Download on your Android phone. On a computer, open this page on your phone instead.',
+  'Tap Download for Android on your phone.',
   'Open the downloaded HelloMusic APK. If Android asks, allow your browser to install unknown apps.',
   'Tap Install, then open Hello Music and sign in to YouTube Music or Spotify.',
   'Updates arrive inside the app: it tells you when a new version is ready and keeps your library.',
@@ -177,8 +177,8 @@ export default function AppPage() {
               Now in your pocket.
             </h1>
             <p className="mt-4 max-w-[480px] type-[400_17px/25px] text-secondary max-md:mx-auto">
-              Everything you love about Hello Music on the web, plus the things only a phone can do: a Dynamic
-              Island, offline downloads, Automix and hi-fi audio. And it’s free.
+              Stream, download and lose yourself in your music, with a Dynamic Island, word-by-word lyrics,
+              offline downloads, Automix and hi-fi audio. And it’s free.
             </p>
             <div className="mt-7 flex flex-wrap items-center gap-4 max-md:justify-center">
               <DownloadButton release={release} />

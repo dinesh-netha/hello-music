@@ -19,7 +19,6 @@ import { LIBRARY_SECTIONS, type LibrarySection } from '@/data/music/library';
 import { useLibraryPlaylists, useSignedIn } from '@/data/music/queries';
 import { useSpotifyPlaylists } from '@/data/spotify/queries';
 import { ConnectionStatusPill } from '@/desktop/ConnectionStatusPill';
-import { useExtension } from '@/extension/useExtension';
 import { useExtensionUpdate } from '@/extension/useExtensionUpdate';
 import { useSpotifySignedIn } from '@/extension/useSpotifyAuth';
 import { useUi } from '@/state/ui';
@@ -140,10 +139,6 @@ export function Sidebar() {
   const drawerOpen = useUi((s) => s.drawerOpen);
   const setDrawerOpen = useUi((s) => s.setDrawerOpen);
   const update = useExtensionUpdate();
-  const extension = useExtension();
-  const needsBrowserExtension =
-    extension.state === 'missing' ||
-    (extension.state === 'present' && extension.extension.bridge.transport === 'local');
   const signedIn = useSignedIn();
   const spotifySignedIn = useSpotifySignedIn();
   const close = () => setDrawerOpen(false);
@@ -178,10 +173,6 @@ export function Sidebar() {
             {update.state === 'available' ? (
               <span className="ml-auto rounded-[10px] bg-key px-[7px] py-0.5 type-subhead-emphasized text-white" title={`Version ${update.latest.version} is available`}>
                 Update
-              </span>
-            ) : needsBrowserExtension ? (
-              <span className="ml-auto rounded-[10px] bg-key px-[7px] py-0.5 type-subhead-emphasized text-white" title="Install the Hello Music browser extension">
-                Install
               </span>
             ) : null}
           </PrefetchNavLink>
