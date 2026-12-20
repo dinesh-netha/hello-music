@@ -1004,6 +1004,13 @@
 
     <string name="player_theme_legacy_subtitle">v1.5 のプレーヤー背面の流れるカラー アニメーションを復元します</string>
 
+    <string name="menu_animation">メニューのアニメーション</string>
+    <string name="menu_animation_subtitle">⋮ と ⋯ のメニューがボタンから変形する動き</string>
+    <string name="menu_animation_reduced">「アニメーションを減らす」がオンのときはシンプルなフェード</string>
+    <string name="menu_animation_with_peak">ピークあり</string>
+    <string name="menu_animation_plain">シンプル</string>
+    <string name="menu_animation_speed">速度</string>
+    <string name="menu_animation_peak_strength">ピークの強さ</string>
     <string name="liquid_glass">リキッド グラス</string>
 
     <string name="liquid_glass_subtitle">フローティング ナビゲーション バーの屈折ガラス効果。Android 12 以降のみ。</string>

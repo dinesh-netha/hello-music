@@ -918,6 +918,13 @@
 
     <string name="player_theme_legacy_subtitle">מחזיר את כתמי הצבע הנעים מגרסה v1.5</string>
 
+    <string name="menu_animation">אנימציית תפריט</string>
+    <string name="menu_animation_subtitle">איך תפריטי ⋮ ו־⋯ נפתחים מתוך הכפתור שלהם</string>
+    <string name="menu_animation_reduced">דהייה פשוטה כשהפחתת אנימציה פעילה</string>
+    <string name="menu_animation_with_peak">עם שיא</string>
+    <string name="menu_animation_plain">פשוט</string>
+    <string name="menu_animation_speed">מהירות</string>
+    <string name="menu_animation_peak_strength">עוצמת השיא</string>
     <string name="liquid_glass">זכוכית נוזלית</string>
 
     <string name="liquid_glass_subtitle">אפקט זכוכית בסרגל הניווט. Android 12+ בלבד.</string>

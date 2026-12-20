@@ -909,6 +909,13 @@
 
     <string name="player_theme_legacy_subtitle">Bringt die sanft fließenden Farbflecken aus v1.5 zurück</string>
 
+    <string name="menu_animation">Menü-Animation</string>
+    <string name="menu_animation_subtitle">Wie sich ⋮- und ⋯-Menüs aus ihrer Taste formen</string>
+    <string name="menu_animation_reduced">Einfaches Einblenden, solange „Animationen reduzieren“ an ist</string>
+    <string name="menu_animation_with_peak">Mit Höhepunkt</string>
+    <string name="menu_animation_plain">Schlicht</string>
+    <string name="menu_animation_speed">Geschwindigkeit</string>
+    <string name="menu_animation_peak_strength">Stärke des Höhepunkts</string>
     <string name="liquid_glass">Flüssiges Glas</string>
 
     <string name="liquid_glass_subtitle">Echtes brechendes Glas auf der Navigationsleiste. Nur Android 12+.</string>

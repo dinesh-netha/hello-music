@@ -910,6 +910,13 @@
 
     <string name="player_theme_legacy_subtitle">Restaure les formes colorées animées de la v1.5</string>
 
+    <string name="menu_animation">Animation des menus</string>
+    <string name="menu_animation_subtitle">Comment les menus ⋮ et ⋯ naissent de leur bouton</string>
+    <string name="menu_animation_reduced">Un simple fondu tant que Réduire les animations est activé</string>
+    <string name="menu_animation_with_peak">Avec pic</string>
+    <string name="menu_animation_plain">Simple</string>
+    <string name="menu_animation_speed">Vitesse</string>
+    <string name="menu_animation_peak_strength">Intensité du pic</string>
     <string name="liquid_glass">Verre liquide</string>
 
     <string name="liquid_glass_subtitle">Effet de verre réfracté sur la barre flottante. Android 12+ uniquement.</string>

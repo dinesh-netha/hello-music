@@ -888,6 +888,13 @@
 
     <string name="player_theme_legacy_subtitle">Kembalikan efek warna mengalir di belakang pemutar dari v1.5</string>
 
+    <string name="menu_animation">Animasi menu</string>
+    <string name="menu_animation_subtitle">Cara menu ⋮ dan ⋯ berubah dari tombolnya</string>
+    <string name="menu_animation_reduced">Pudar biasa saat Kurangi animasi aktif</string>
+    <string name="menu_animation_with_peak">Dengan puncak</string>
+    <string name="menu_animation_plain">Polos</string>
+    <string name="menu_animation_speed">Kecepatan</string>
+    <string name="menu_animation_peak_strength">Kekuatan puncak</string>
     <string name="liquid_glass">Kaca Cair</string>
 
     <string name="liquid_glass_subtitle">Efek kaca pada bilah navigasi. Khusus Android 12+.</string>

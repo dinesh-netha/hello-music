@@ -358,6 +358,13 @@
     <string name="reduce_dynamic_blur_subtitle">앱 전체의 반투명 유리 효과를 단색으로 교체합니다</string>
     <string name="disable_blend_effects">블렌드 효과 끄기</string>
     <string name="disable_blend_effects_subtitle">플레이어 아이콘, 텍스트, 어두운 메뉴를 앨범 아트 색으로 물들이지 않고 흰색으로 표시합니다</string>
+    <string name="menu_animation">메뉴 애니메이션</string>
+    <string name="menu_animation_subtitle">⋮ 및 ⋯ 메뉴가 버튼에서 펼쳐지는 방식</string>
+    <string name="menu_animation_reduced">애니메이션 줄이기가 켜져 있으면 단순한 페이드</string>
+    <string name="menu_animation_with_peak">피크 포함</string>
+    <string name="menu_animation_plain">기본</string>
+    <string name="menu_animation_speed">속도</string>
+    <string name="menu_animation_peak_strength">피크 강도</string>
     <string name="liquid_glass">Liquid Glass</string>
     <string name="liquid_glass_subtitle">플로팅 탐색 막대에 사실적인 유리 질감을 적용합니다. Android 12 이상, GPU 사용량 증가.</string>
     <string name="liquid_glass_unavailable">Android 12 이상 필요</string>

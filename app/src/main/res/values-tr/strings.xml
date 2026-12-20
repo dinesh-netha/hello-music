@@ -251,6 +251,13 @@
     <string name="reduce_dynamic_blur_subtitle">Uygulama genelinde buzlu camı düz dolgularla değiştirir</string>
     <string name="disable_blend_effects">Karışım efektlerini kapat</string>
     <string name="disable_blend_effects_subtitle">Oynatıcı simgelerini, metni ve koyu menüleri kapak rengiyle boyamak yerine düz beyaz gösterir</string>
+    <string name="menu_animation">Menü animasyonu</string>
+    <string name="menu_animation_subtitle">⋮ ve ⋯ menülerinin düğmelerinden nasıl açıldığı</string>
+    <string name="menu_animation_reduced">Animasyonu azalt açıkken sade bir geçiş</string>
+    <string name="menu_animation_with_peak">Zirveli</string>
+    <string name="menu_animation_plain">Sade</string>
+    <string name="menu_animation_speed">Hız</string>
+    <string name="menu_animation_peak_strength">Zirve gücü</string>
     <string name="liquid_glass">Liquid Glass</string>
     <string name="liquid_glass_subtitle">Yüzen gezinme çubuğunda gerçek kırılan cam. Yalnızca Android 12+; daha fazla GPU kullanır.</string>
     <string name="liquid_glass_unavailable">Android 12 veya daha yenisini gerektirir</string>

@@ -947,6 +947,13 @@
 
     <string name="player_theme_legacy_subtitle">Przywraca płynne plamy kolorów z wersji v1.5</string>
 
+    <string name="menu_animation">Animacja menu</string>
+    <string name="menu_animation_subtitle">Jak menu ⋮ i ⋯ wyłaniają się z przycisku</string>
+    <string name="menu_animation_reduced">Zwykłe przenikanie, gdy Ogranicz animacje jest włączone</string>
+    <string name="menu_animation_with_peak">Ze szczytem</string>
+    <string name="menu_animation_plain">Prosta</string>
+    <string name="menu_animation_speed">Szybkość</string>
+    <string name="menu_animation_peak_strength">Siła szczytu</string>
     <string name="liquid_glass">Płynne szkło</string>
 
     <string name="liquid_glass_subtitle">Efekt szkła na pasku nawigacyjnym. Tylko Android 12+.</string>

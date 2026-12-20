@@ -914,6 +914,13 @@
 
     <string name="player_theme_legacy_subtitle">Traz de volta os tons suaves em movimento da v1.5</string>
 
+    <string name="menu_animation">Animação do menu</string>
+    <string name="menu_animation_subtitle">Como os menus ⋮ e ⋯ se transformam a partir do botão</string>
+    <string name="menu_animation_reduced">Um esmaecimento simples enquanto Reduzir animação estiver ativado</string>
+    <string name="menu_animation_with_peak">Com pico</string>
+    <string name="menu_animation_plain">Simples</string>
+    <string name="menu_animation_speed">Velocidade</string>
+    <string name="menu_animation_peak_strength">Intensidade do pico</string>
     <string name="liquid_glass">Vidro Líquido</string>
 
     <string name="liquid_glass_subtitle">Efeito de vidro na barra de navegação. Requer Android 12+.</string>

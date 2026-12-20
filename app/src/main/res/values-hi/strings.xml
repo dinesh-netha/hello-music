@@ -909,6 +909,13 @@
 
     <string name="player_theme_legacy_subtitle">v1.5 से प्लेयर के पीछे बहने वाले रंग लौटाएं</string>
 
+    <string name="menu_animation">मेन्यू एनिमेशन</string>
+    <string name="menu_animation_subtitle">⋮ और ⋯ मेन्यू अपने बटन से कैसे खुलते हैं</string>
+    <string name="menu_animation_reduced">एनिमेशन कम करें चालू होने पर सादा फ़ेड</string>
+    <string name="menu_animation_with_peak">पीक के साथ</string>
+    <string name="menu_animation_plain">सादा</string>
+    <string name="menu_animation_speed">गति</string>
+    <string name="menu_animation_peak_strength">पीक की तीव्रता</string>
     <string name="liquid_glass">लिक्विड ग्लास</string>
 
     <string name="liquid_glass_subtitle">नेविगेशन बार पर ग्लास प्रभाव। केवल Android 12+।</string>

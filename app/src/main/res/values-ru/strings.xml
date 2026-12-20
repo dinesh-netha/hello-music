@@ -937,6 +937,13 @@
 
     <string name="player_theme_legacy_subtitle">Возвращает мягкие анимированные цветные пятна из v1.5</string>
 
+    <string name="menu_animation">Анимация меню</string>
+    <string name="menu_animation_subtitle">Как меню ⋮ и ⋯ вырастают из своей кнопки</string>
+    <string name="menu_animation_reduced">Простое появление, пока включено «Уменьшить анимацию»</string>
+    <string name="menu_animation_with_peak">С пиком</string>
+    <string name="menu_animation_plain">Простая</string>
+    <string name="menu_animation_speed">Скорость</string>
+    <string name="menu_animation_peak_strength">Сила пика</string>
     <string name="liquid_glass">Жидкое стекло</string>
 
     <string name="liquid_glass_subtitle">Эффект стекла на панели навигации. Только Android 12+.</string>

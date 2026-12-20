@@ -269,6 +269,13 @@
     <string name="reduce_dynamic_blur_subtitle">Sostituisce il vetro smerigliato con riempimenti pieni in tutta l\'app</string>
     <string name="disable_blend_effects">Disattiva effetti di fusione</string>
     <string name="disable_blend_effects_subtitle">Mostra icone, testo e menu scuri del player in bianco pieno invece di colorarli con la copertina</string>
+    <string name="menu_animation">Animazione dei menu</string>
+    <string name="menu_animation_subtitle">Come i menu ⋮ e ⋯ nascono dal loro pulsante</string>
+    <string name="menu_animation_reduced">Una semplice dissolvenza quando Riduci animazioni è attivo</string>
+    <string name="menu_animation_with_peak">Con picco</string>
+    <string name="menu_animation_plain">Semplice</string>
+    <string name="menu_animation_speed">Velocità</string>
+    <string name="menu_animation_peak_strength">Intensità del picco</string>
     <string name="liquid_glass">Liquid Glass</string>
     <string name="liquid_glass_subtitle">Vetro rifrangente reale sulla barra di navigazione flottante. Solo Android 12+; usa più GPU.</string>
     <string name="liquid_glass_unavailable">Richiede Android 12 o versioni successive</string>

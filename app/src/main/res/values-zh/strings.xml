@@ -888,6 +888,13 @@
 
     <string name="player_theme_legacy_subtitle">恢复 v1.5 中播放器背后的流动色块效果</string>
 
+    <string name="menu_animation">菜单动画</string>
+    <string name="menu_animation_subtitle">⋮ 和 ⋯ 菜单如何从按钮中变形展开</string>
+    <string name="menu_animation_reduced">开启“减少动画”时为简单淡入</string>
+    <string name="menu_animation_with_peak">带峰值</string>
+    <string name="menu_animation_plain">简洁</string>
+    <string name="menu_animation_speed">速度</string>
+    <string name="menu_animation_peak_strength">峰值强度</string>
     <string name="liquid_glass">液态玻璃 （Liquid Glass）</string>
 
     <string name="liquid_glass_subtitle">浮动导航栏上的折射玻璃效果。仅限 Android 12+；会占用更多 GPU。</string>
