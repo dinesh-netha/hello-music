@@ -3,10 +3,15 @@ package com.music.hellomusic.ui.components
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
@@ -43,6 +48,23 @@ object MenuAnchor {
     }
 
     private const val FRESH_NANOS = 3_000_000_000L
+
+    /**
+     * The button a menu is morphing out of, in window coordinates, while it
+     * is: the menu is made of that button, so its dots go as the drop leaves
+     * and come back only once the drop is home again.
+     */
+    var morphingFrom by mutableStateOf<Rect?>(null)
+        private set
+
+    /** How much of [morphingFrom]'s dots still show. */
+    var morphingDotsAlpha by mutableFloatStateOf(1f)
+        private set
+
+    fun morphing(from: Rect?, dotsAlpha: Float) {
+        if (morphingFrom != from) morphingFrom = from
+        if (morphingDotsAlpha != dotsAlpha) morphingDotsAlpha = dotsAlpha
+    }
 }
 
 /**
@@ -55,6 +77,18 @@ fun Modifier.menuAnchor(): Modifier {
     val anchor = remember { AnchorCoordinates() }
     return this
         .onPlaced { anchor.coordinates = it }
+        // Read in the layer only, so a morphing menu redraws its own button
+        // and no more.
+        .graphicsLayer {
+            val from = MenuAnchor.morphingFrom
+            alpha = if (from != null && anchor.coordinates?.takeIf { it.isAttached }
+                    ?.boundsInWindow()?.center?.let { (it - from.center).getDistanceSquared() < 4f } == true
+            ) {
+                MenuAnchor.morphingDotsAlpha
+            } else {
+                1f
+            }
+        }
         .pointerInput(Unit) {
             awaitEachGesture {
                 awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)

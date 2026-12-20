@@ -258,6 +258,9 @@ fun SettingsScreen(
     val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
     val disableBlendEffects by AppSettings.disableBlendEffects.collectAsStateWithLifecycle()
     val liquidGlass by AppSettings.liquidGlass.collectAsStateWithLifecycle()
+    val menuMorphPeak by AppSettings.menuMorphPeak.collectAsStateWithLifecycle()
+    val menuMorphSpeed by AppSettings.menuMorphSpeed.collectAsStateWithLifecycle()
+    val menuMorphPeakStrength by AppSettings.menuMorphPeakStrength.collectAsStateWithLifecycle()
     val glassPerformance by AppSettings.glassPerformance.collectAsStateWithLifecycle()
     val progressiveBlur by AppSettings.progressiveBlur.collectAsStateWithLifecycle()
     val liquidGlassSupported = isGlassSupported()
@@ -1190,6 +1193,53 @@ fun SettingsScreen(
                     },
                     onClick = { AppSettings.setDisableBlendEffects(!disableBlendEffects) },
                 )
+            }
+            // How every ⋮ and ⋯ menu morphs out of its button. Off under Reduce
+            // animation, which keeps the plain fade.
+            val menuAnimationTitle = stringResource(R.string.menu_animation)
+            row(menuAnimationTitle, "menu", "morph", "animation", "peak", "speed", "liquid", "dots") {
+                SettingsRow(
+                    icon = SfIcons.Animation,
+                    title = menuAnimationTitle,
+                    subtitle = stringResource(
+                        if (reduceAnimation) R.string.menu_animation_reduced else R.string.menu_animation_subtitle,
+                    ),
+                    enabled = !reduceAnimation,
+                )
+                SegmentedControl(
+                    options = listOf(
+                        stringResource(R.string.menu_animation_with_peak),
+                        stringResource(R.string.menu_animation_plain),
+                    ),
+                    selectedIndex = if (menuMorphPeak) 0 else 1,
+                    onSelect = { AppSettings.setMenuMorphPeak(it == 0) },
+                    enabled = !reduceAnimation,
+                    modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 10.dp),
+                )
+                Text(
+                    text = stringResource(R.string.menu_animation_speed),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 6.dp),
+                )
+                SegmentedControl(
+                    options = AppSettings.MENU_MORPH_SPEEDS.map { speedLabel(it) },
+                    selectedIndex = AppSettings.MENU_MORPH_SPEEDS.indexOf(menuMorphSpeed).coerceAtLeast(0),
+                    onSelect = { AppSettings.setMenuMorphSpeed(AppSettings.MENU_MORPH_SPEEDS[it]) },
+                    enabled = !reduceAnimation,
+                    modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = if (menuMorphPeak) 0.dp else 14.dp),
+                )
+                if (menuMorphPeak && !reduceAnimation) {
+                    SliderRow(
+                        icon = SfIcons.Sliders,
+                        title = stringResource(R.string.menu_animation_peak_strength),
+                        value = "${(menuMorphPeakStrength * 100).roundToInt()}%",
+                        sliderValue = menuMorphPeakStrength,
+                        onSliderValue = { AppSettings.setMenuMorphPeakStrength((it * 20).roundToInt() / 20f) },
+                        valueRange = 0f..1.5f,
+                        steps = 0,
+                    )
+                }
             }
             val liquidGlassTitle = stringResource(R.string.liquid_glass)
             row(liquidGlassTitle, "glass", "blur") {
@@ -3218,3 +3268,7 @@ internal fun <T> ChoiceGroup(
         }
     }
 }
+
+/** 1×, 0.75×, 0.5×. */
+private fun speedLabel(speed: Float): String =
+    (if (speed == speed.toInt().toFloat()) speed.toInt().toString() else speed.toString().trimEnd('0')) + "×"

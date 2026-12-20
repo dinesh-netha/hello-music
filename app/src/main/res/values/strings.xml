@@ -406,6 +406,13 @@
     <string name="reduce_dynamic_blur_subtitle">Swaps frosted glass for solid fills across the app</string>
     <string name="disable_blend_effects">Disable blend effects</string>
     <string name="disable_blend_effects_subtitle">Shows player icons, text and dark menus in plain white instead of tinting them with the artwork</string>
+    <string name="menu_animation">Menu animation</string>
+    <string name="menu_animation_subtitle">How ⋮ and ⋯ menus morph out of their button</string>
+    <string name="menu_animation_reduced">A plain fade while Reduce animation is on</string>
+    <string name="menu_animation_with_peak">With peak</string>
+    <string name="menu_animation_plain">Plain</string>
+    <string name="menu_animation_speed">Speed</string>
+    <string name="menu_animation_peak_strength">Peak strength</string>
     <string name="liquid_glass">Liquid Glass</string>
     <string name="liquid_glass_subtitle">Real refracting glass on the floating nav bar. Android 12+ only; uses more GPU.</string>
     <string name="progressive_blur">Progressive Blur</string>

@@ -616,6 +616,18 @@ object AppSettings {
     val liquidGlass = MutableStateFlow(DEFAULT_LIQUID_GLASS)
 
     /**
+     * Whether the liquid morph every ⋮ and ⋯ opens its menu with peaks — the
+     * hang, swell, jelly edge, rim light and ring — or plays plain.
+     */
+    val menuMorphPeak = MutableStateFlow(true)
+
+    /** The menu morph's playback speed: 1, 0.75 or 0.5. */
+    val menuMorphSpeed = MutableStateFlow(1f)
+
+    /** How hard the menu morph's peak lands, 0 to 1.5. */
+    val menuMorphPeakStrength = MutableStateFlow(1f)
+
+    /**
      * Frosts the glass instead of refracting it, for phones the lens shader is too
      * much for: the bar's rim, shadow, tint and motion all stay. A Liquid Glass
      * option, honoured only while [liquidGlass] is on.
@@ -1252,6 +1264,9 @@ object AppSettings {
         reduceDynamicBlur.value = prefs.getBoolean(KEY_REDUCE_BLUR, false)
         disableBlendEffects.value = prefs.getBoolean(KEY_DISABLE_BLEND_EFFECTS, false)
         liquidGlass.value = prefs.getBoolean(KEY_LIQUID_GLASS, DEFAULT_LIQUID_GLASS)
+        menuMorphPeak.value = prefs.getBoolean(KEY_MENU_MORPH_PEAK, true)
+        menuMorphSpeed.value = prefs.getFloat(KEY_MENU_MORPH_SPEED, 1f).takeIf { it in MENU_MORPH_SPEEDS } ?: 1f
+        menuMorphPeakStrength.value = prefs.getFloat(KEY_MENU_MORPH_PEAK_STRENGTH, 1f).coerceIn(0f, 1.5f)
         glassPerformance.value = prefs.getBoolean(KEY_GLASS_PERFORMANCE, false)
         progressiveBlur.value = prefs.getBoolean(KEY_PROGRESSIVE_BLUR, true)
         lyricsBlur.value = prefs.getBoolean(KEY_LYRICS_BLUR, true)
@@ -1972,6 +1987,23 @@ object AppSettings {
     fun setLiquidGlass(value: Boolean) {
         liquidGlass.value = value
         prefs.edit().putBoolean(KEY_LIQUID_GLASS, value).apply()
+    }
+
+    fun setMenuMorphPeak(value: Boolean) {
+        menuMorphPeak.value = value
+        prefs.edit().putBoolean(KEY_MENU_MORPH_PEAK, value).apply()
+    }
+
+    fun setMenuMorphSpeed(value: Float) {
+        val speed = value.takeIf { it in MENU_MORPH_SPEEDS } ?: 1f
+        menuMorphSpeed.value = speed
+        prefs.edit().putFloat(KEY_MENU_MORPH_SPEED, speed).apply()
+    }
+
+    fun setMenuMorphPeakStrength(value: Float) {
+        val strength = value.coerceIn(0f, 1.5f)
+        menuMorphPeakStrength.value = strength
+        prefs.edit().putFloat(KEY_MENU_MORPH_PEAK_STRENGTH, strength).apply()
     }
 
     fun setGlassPerformance(value: Boolean) {
@@ -2820,6 +2852,12 @@ object AppSettings {
     private const val KEY_REDUCE_BLUR = "reduce_dynamic_blur"
     private const val KEY_DISABLE_BLEND_EFFECTS = "disable_blend_effects"
     private const val KEY_LIQUID_GLASS = "liquid_glass"
+    private const val KEY_MENU_MORPH_PEAK = "menu_morph_peak"
+    private const val KEY_MENU_MORPH_SPEED = "menu_morph_speed"
+    private const val KEY_MENU_MORPH_PEAK_STRENGTH = "menu_morph_peak_strength"
+
+    /** The speeds Settings offers for the menu morph. */
+    val MENU_MORPH_SPEEDS = listOf(1f, 0.75f, 0.5f)
 
     // What a fresh install opens in; saved choices always win. Getters, not
     // stored values: the settings above read them while this object is still
