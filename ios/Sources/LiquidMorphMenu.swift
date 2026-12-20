@@ -4,6 +4,7 @@ import SwiftUI
 struct LiquidMenuItem: Identifiable {
     let id = UUID()
     let title: String
+    var subtitle: String? = nil
     let systemImage: String
     var role: ButtonRole? = nil
     let action: () -> Void
@@ -16,18 +17,19 @@ struct LiquidMenuItem: Identifiable {
 /// into the panel. On earlier systems it falls back to a material background
 /// with `matchedGeometryEffect`.
 ///
-/// Place it with a bottom-trailing alignment so the panel grows up and to the
-/// left from the button, for example:
+/// `edge` says which corner the button sits in. Place the menu with the
+/// matching alignment so the panel grows away from that corner, for example:
 ///
-///     content.overlay(alignment: .bottomTrailing) {
-///         LiquidMorphMenu(systemImage: "ellipsis", items: items).padding()
+///     content.overlay(alignment: .topTrailing) {
+///         LiquidMorphMenu(systemImage: "square.and.arrow.up", items: items).padding()
 ///     }
 struct LiquidMorphMenu: View {
     let systemImage: String
     let items: [LiquidMenuItem]
+    var edge: VerticalEdge = .top
     var tint: Color? = nil
-    var cornerRadius: CGFloat = 28
-    var panelWidth: CGFloat = 240
+    var cornerRadius: CGFloat = 32
+    var panelWidth: CGFloat = 300
 
     @State private var expanded = false
     @Namespace private var namespace
@@ -55,7 +57,7 @@ struct LiquidMorphMenu: View {
     @available(iOS 26.0, *)
     private var glassBody: some View {
         GlassEffectContainer(spacing: 24) {
-            ZStack(alignment: .bottomTrailing) {
+            ZStack(alignment: corner) {
                 if expanded {
                     panel
                         .glassEffect(glass, in: .rect(cornerRadius: cornerRadius))
@@ -72,7 +74,7 @@ struct LiquidMorphMenu: View {
     // MARK: Material fallback (iOS 16–25)
 
     private var materialBody: some View {
-        ZStack(alignment: .bottomTrailing) {
+        ZStack(alignment: corner) {
             if expanded {
                 panel
                     .background {
@@ -94,6 +96,9 @@ struct LiquidMorphMenu: View {
 
     // MARK: Shared pieces
 
+    private var corner: Alignment { edge == .top ? .topTrailing : .bottomTrailing }
+    private var unitCorner: UnitPoint { edge == .top ? .topTrailing : .bottomTrailing }
+
     private var animation: Animation {
         reduceMotion
             ? .easeInOut(duration: 0.2)
@@ -107,7 +112,7 @@ struct LiquidMorphMenu: View {
     private var contentTransition: AnyTransition {
         reduceMotion
             ? .opacity
-            : .opacity.combined(with: .scale(scale: 0.6, anchor: .bottomTrailing))
+            : .opacity.combined(with: .scale(scale: 0.6, anchor: unitCorner))
     }
 
     private var trigger: some View {
@@ -124,46 +129,65 @@ struct LiquidMorphMenu: View {
     }
 
     private var panel: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            ForEach(items) { item in
-                Button {
-                    toggle()
-                    item.action()
-                } label: {
-                    HStack(spacing: 12) {
-                        Image(systemName: item.systemImage)
-                            .frame(width: 24)
-                        Text(item.title)
-                        Spacer(minLength: 0)
-                    }
-                    .font(.body.weight(.medium))
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 12)
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .foregroundColor(item.role == .destructive ? .red : .primary)
+        VStack(alignment: .leading, spacing: 0) {
+            if edge == .top { closeRow }
+            VStack(alignment: .leading, spacing: 4) {
+                ForEach(items) { item in row(item) }
             }
-
-            // The close button sits exactly where the trigger was, so the
-            // morph reads as the button growing into the panel.
-            HStack {
-                Spacer()
-                Button(action: toggle) {
-                    Image(systemName: "xmark")
-                        .font(.title3.weight(.semibold))
-                        .frame(width: buttonSize, height: buttonSize)
-                        .contentShape(Circle())
-                }
-                .buttonStyle(.plain)
-                .foregroundColor(.primary)
-                .accessibilityLabel("Close menu")
-            }
+            .padding(.horizontal, 10)
+            if edge == .bottom { closeRow }
         }
-        .padding(.top, 8)
-        .padding(.horizontal, 6)
+        .padding(.vertical, 6)
         .frame(width: panelWidth)
         .transition(contentTransition)
+    }
+
+    private func row(_ item: LiquidMenuItem) -> some View {
+        Button {
+            toggle()
+            item.action()
+        } label: {
+            HStack(spacing: 14) {
+                Image(systemName: item.systemImage)
+                    .font(.title3.weight(.medium))
+                    .frame(width: 48, height: 48)
+                    .background(Circle().fill(Color.white))
+                    .foregroundColor(item.role == .destructive ? .red : .black)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(item.title)
+                        .font(.headline)
+                        .foregroundColor(item.role == .destructive ? .red : .primary)
+                    if let subtitle = item.subtitle {
+                        Text(subtitle)
+                            .font(.subheadline)
+                            .foregroundColor(.secondary)
+                            .lineLimit(1)
+                    }
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(.vertical, 8)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+
+    // The close button sits exactly where the trigger was, so the morph reads
+    // as the button growing into the panel.
+    private var closeRow: some View {
+        HStack {
+            Spacer()
+            Button(action: toggle) {
+                Image(systemName: "xmark")
+                    .font(.title3.weight(.semibold))
+                    .frame(width: buttonSize, height: buttonSize)
+                    .contentShape(Circle())
+            }
+            .buttonStyle(.plain)
+            .foregroundColor(.primary)
+            .accessibilityLabel("Close menu")
+        }
+        .padding(.horizontal, 0)
     }
 }
 
@@ -190,12 +214,12 @@ struct LiquidMorphMenu_Previews: PreviewProvider {
                 .padding()
             }
         }
-        .overlay(alignment: .bottomTrailing) {
-            LiquidMorphMenu(systemImage: "ellipsis", items: [
-                LiquidMenuItem(title: "Play Next", systemImage: "text.line.first.and.arrowtriangle.forward") {},
-                LiquidMenuItem(title: "Add to Queue", systemImage: "text.line.last.and.arrowtriangle.forward") {},
-                LiquidMenuItem(title: "Share", systemImage: "square.and.arrow.up") {},
-                LiquidMenuItem(title: "Remove", systemImage: "trash", role: .destructive) {},
+        .overlay(alignment: .topTrailing) {
+            LiquidMorphMenu(systemImage: "square.and.arrow.up", items: [
+                LiquidMenuItem(title: "Send", subtitle: "Share this song with a friend", systemImage: "paperplane.fill") {},
+                LiquidMenuItem(title: "Play Next", subtitle: "Put it at the top of the queue", systemImage: "arrow.triangle.2.circlepath") {},
+                LiquidMenuItem(title: "Download", subtitle: "Keep it for offline listening", systemImage: "arrow.down") {},
+                LiquidMenuItem(title: "Remove", subtitle: "Delete it from your library", systemImage: "trash", role: .destructive) {},
             ])
             .padding(24)
         }
