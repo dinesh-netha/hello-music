@@ -224,6 +224,17 @@ export function DynamicAlbumBackground({
         </div>
       )}
 
+      {/* Apple Music-style dark centre: colour glows around the edges while the area behind the artwork stays deep */}
+      {useWebgl && (
+        <div
+          className="dab-center-scrim absolute inset-0"
+          style={{
+            background:
+              'radial-gradient(ellipse 46% 62% at 50% 48%, rgb(0 0 0 / 0.62) 0%, rgb(0 0 0 / 0.42) 45%, rgb(0 0 0 / 0.12) 80%, transparent 100%)',
+          }}
+        />
+      )}
+
       {/* Soft edge vignette + gentle lower legibility scrim so foreground artwork & white controls stay sharp */}
       {vignette > 0 && (
         <div

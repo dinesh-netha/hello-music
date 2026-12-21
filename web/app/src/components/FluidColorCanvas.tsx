@@ -54,7 +54,8 @@ void main() {
   vec2 p = (vUv - 0.5) * vec2(aspect, 1.0) * 2.0;
 
   // Slow organic liquid flow using mutually irrational frequencies so motion never visibly loops.
-  float speed = 0.72 + uIntensity * 0.34;
+  // Apple Music-like pacing: a slow, calm drift rather than a lively swirl.
+  float speed = 0.34 + uIntensity * 0.14;
   float t = uTime * speed;
 
   vec2 q = p;
@@ -99,27 +100,32 @@ void main() {
   // Soft fluid wave modulation for natural atmospheric diffusion.
   float wave = 0.5 + 0.5 * sin(q.x * 1.45 - q.y * 1.25 + t * 0.22);
 
-  vec3 col = mix(cBase, cDeep, 0.34 + 0.22 * wave);
-  col = mix(col, cDom,  clamp(w1 * 0.92, 0.0, 0.95));
-  col = mix(col, cSec,  clamp(w2 * 0.86, 0.0, 0.90));
-  col = mix(col, cTer,  clamp(w4 * 0.78, 0.0, 0.85));
+  // Near-black base (Apple Music keeps the canvas dark and lets colour glow out of it).
+  vec3 col = mix(cShd, cDeep, 0.30 + 0.20 * wave) * 0.55;
+  col = mix(col, cDom * 0.72, clamp(w1 * 0.80, 0.0, 0.85));
+  col = mix(col, cSec * 0.66, clamp(w2 * 0.74, 0.0, 0.80));
+  col = mix(col, cTer * 0.52, clamp(w4 * 0.60, 0.0, 0.70));
 
-  // Luminous Apple Music-style screen bloom for accent & highlight regions.
-  vec3 accLight = cAcc * (w3 * (0.68 + 0.20 * uIntensity));
-  vec3 hiLight  = cHi  * (w5 * (0.44 + 0.16 * uIntensity));
-  col = col + accLight * (vec3(1.0) - col) * 0.90;
-  col = col + hiLight  * (vec3(1.0) - col) * 0.74;
+  // Restrained accent glow (deep and saturated rather than a bright bloom).
+  vec3 accLight = cAcc * (w3 * (0.30 + 0.10 * uIntensity));
+  vec3 hiLight  = cHi  * (w5 * (0.14 + 0.06 * uIntensity));
+  col = col + accLight * (vec3(1.0) - col) * 0.55;
+  col = col + hiLight  * (vec3(1.0) - col) * 0.40;
 
-  // Gentle shadow depth pocket preserves contrast without making the background muddy.
-  col = mix(col, cShd, clamp(wShd * 0.22, 0.0, 0.26));
+  // Shadow pocket keeps contrast deep.
+  col = mix(col, cShd, clamp(wShd * 0.34, 0.0, 0.40));
 
-  // Soft balanced edge vignette.
-  float dist = length((vUv - vec2(0.5, 0.46)) * vec2(1.14, 1.08));
-  float vig = smoothstep(0.38, 1.22, dist);
-  col *= (1.0 - vig * 0.22);
+  // Dark centre behind the artwork: colour lives towards the edges of the screen.
+  vec2 cd = (vUv - vec2(0.5, 0.48)) * vec2(aspect, 1.0);
+  float centre = 1.0 - smoothstep(0.18, 0.78, length(cd * vec2(0.78, 1.0)));
+  col *= 1.0 - centre * 0.72;
 
-  // Lift richness subtly and apply gentle filmic shoulder to prevent bright clipping.
-  col *= 1.12;
+  // Gentle corner falloff so the outermost frame does not turn into a flat wash.
+  float dist = length((vUv - vec2(0.5, 0.48)) * vec2(1.10, 1.06));
+  col *= 1.0 - smoothstep(0.70, 1.30, dist) * 0.35;
+
+  // Overall exposure: darker, with a soft filmic shoulder.
+  col *= 0.82;
   col = col / (vec3(1.0) + col * 0.10);
   vec3 srgb = toSrgb(col);
 
