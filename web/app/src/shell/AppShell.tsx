@@ -6,12 +6,9 @@ import { startHistoryReporting } from '@/playback/historyReporting';
 import { startLivePresence } from '@/playback/livePresence';
 import { Outlet, useMatch } from 'react-router';
 import { PrefetchLink } from '@/components/PrefetchLink';
-import { config } from '@/config';
 import { DesktopSetupModal } from '@/desktop/DesktopSetupModal';
 import { isTauriDesktop } from '@/desktop/tauriClient';
 import { startDesktopConnectionMonitor, useDesktopConnection } from '@/desktop/useDesktopConnection';
-import { ExtensionReminderModal } from '@/extension/ExtensionReminderModal';
-import { useExtension } from '@/extension/useExtension';
 import { isMobileBrowser } from '@/lib/platform';
 import { restorePlaybackAfterReload } from '@/state/player';
 import { useUi } from '@/state/ui';
@@ -53,7 +50,6 @@ export function AppShell() {
   useEffect(() => restorePlaybackAfterReload(), []);
   // Desktop Native Messaging & YouTube Music Connected Mode monitor + network status.
   useEffect(() => startDesktopConnectionMonitor(), []);
-  const extension = useExtension();
   const online = useDesktopConnection((s) => s.online);
   const bannerDismissed = useUi((s) => s.installBannerDismissed);
   const dismissBanner = useUi((s) => s.dismissInstallBanner);
@@ -78,24 +74,22 @@ export function AppShell() {
     banner = (
       <Banner
         title="Hello Music is better in the app."
-        detail="Phone browsers can’t run the Hello Music extension. The Android app has everything."
+        detail="Get the free Android app: Dynamic Island, offline downloads, Automix and hi-fi audio."
         action={
-          config.androidAppUrl && (
-            <a className={bannerButtonClass} href={config.androidAppUrl} target="_blank" rel="noreferrer">
-              Get the App
-            </a>
-          )
+          <PrefetchLink className={bannerButtonClass} to="/app">
+            Get the App
+          </PrefetchLink>
         }
       />
     );
-  } else if (!isTauriDesktop() && extension.state === 'missing' && !bannerDismissed) {
+  } else if (!isTauriDesktop() && !bannerDismissed) {
     banner = (
       <Banner
-        title="Play YouTube Music with the Hello Music extension."
-        detail="Playback, YouTube Music sign-in, Spotify and Discord need the extension. Addons and lyrics work without it."
+        title="Get Hello Music on your phone."
+        detail="The free Android app has a Dynamic Island, offline downloads, Automix and hi-fi audio."
         action={
-          <PrefetchLink className={bannerButtonClass} to="/extension">
-            Get the Extension
+          <PrefetchLink className={bannerButtonClass} to="/app">
+            Get the App
           </PrefetchLink>
         }
         onDismiss={dismissBanner}
@@ -130,7 +124,6 @@ export function AppShell() {
       )}
       <UpdateDialog />
       <DesktopSetupModal />
-      <ExtensionReminderModal />
     </div>
   );
 }

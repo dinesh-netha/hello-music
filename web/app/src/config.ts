@@ -7,8 +7,8 @@ export const config = {
   extensionFirefoxUrl: import.meta.env.VITE_EXTENSION_FIREFOX_URL || '/downloads/hellomusic-extension-firefox.zip',
   /** The version the zips above hold, for the "update available" notice. */
   extensionManifestUrl: import.meta.env.VITE_EXTENSION_MANIFEST_URL || '/downloads/extension.json',
-  /** Where "Get the App" points. Empty hides the link and the banner's button. */
-  androidAppUrl: import.meta.env.VITE_ANDROID_APP_URL || '',
+  /** Where the Android download points when the release server has no APK to offer (the /app page, banner and sidebar). */
+  androidAppUrl: import.meta.env.VITE_ANDROID_APP_URL || 'https://github.com/dinesh-netha/hello-music/releases/latest',
   /** Optional Listen Together server URL when configured. */
   partyServerUrl: (import.meta.env.VITE_PARTY_SERVER_URL || '').replace(/\/+$/, ''),
   /** This build's version (web/app/package.json). */
