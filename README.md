@@ -28,7 +28,7 @@
 
 <div align="center">
 
-<video src="Banner.mp4" controls autoplay loop muted playsinline width="100%"></video>
+<video controls src="HelloMusic_film_phone_720p60.mp4" title="Title"></video>
 
 <h1><a id="features"></a>Features</h1>
 
