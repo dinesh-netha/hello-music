@@ -271,6 +271,12 @@ android {
                 test.maxHeapSize = "3g"
                 // Where TvScreensTest writes its screenshots.
                 test.systemProperty("tv.screenshots", layout.buildDirectory.dir("tv-screenshots").get().asFile.path)
+                // `-PtvPreview=<port>` has TvPreview serve the TV app on localhost.
+                findProperty("tvPreview")?.let { port ->
+                    test.systemProperty("tv.preview.port", port)
+                    test.outputs.upToDateWhen { false }
+                    test.testLogging.showStandardStreams = true
+                }
             }
         }
     }

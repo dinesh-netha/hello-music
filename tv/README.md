@@ -37,6 +37,17 @@ Laid out on a 960 × 540 dp canvas (1920 × 1080 px at the density TVs report), 
 
 The module is only included when an Android SDK is available, like `:app`.
 
+## Look at it in a browser
+
+```bash
+./gradlew :tv:testDevDebugUnitTest --tests "*TvPreview" -PtvPreview=8090
+```
+
+Serves the interface at <http://localhost:8090>, on this computer only, with made-up
+music and no sound. It builds no APK. Arrow keys, Enter and Escape are the remote.
+It draws without a graphics card, so it moves less smoothly than a television. Stop
+it with Ctrl+C.
+
 ## Test
 
 ```bash

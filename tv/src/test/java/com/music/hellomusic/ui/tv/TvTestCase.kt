@@ -5,6 +5,7 @@ import android.app.Dialog
 import android.graphics.Bitmap
 import android.os.SystemClock
 import android.view.KeyEvent
+import android.view.View
 import androidx.activity.ComponentActivity
 import androidx.activity.ComponentDialog
 import androidx.compose.runtime.getValue
@@ -157,12 +158,16 @@ abstract class TvTestCase {
     private fun catalog(): TvCatalog {
         val real = rememberTvCatalog()
         return filled.getOrPut("it") {
-            real.also {
-                fill(it, "browse", TestLibrary.browse)
-                fill(it, "videos", TestLibrary.videos)
-            }
+            real.also(::fillShelves)
         }
     }
+
+    private fun fillShelves(catalog: TvCatalog) {
+        fill(catalog, "browse", TestLibrary.browse)
+        fill(catalog, "videos", TestLibrary.videos)
+    }
+
+    protected fun fillCatalog() = filled.values.forEach(::fillShelves)
 
     @Suppress("UNCHECKED_CAST")
     private fun fill(catalog: TvCatalog, page: String, shelves: List<HomeShelf>) {
@@ -212,17 +217,18 @@ abstract class TvTestCase {
 
     protected fun send(key: Int, repeats: Int = 0) {
         val now = SystemClock.uptimeMillis()
-        rule.runOnUiThread {
-            val dialog: Dialog? = ShadowDialog.getLatestDialog()?.takeIf { it.isShowing }
-            if (dialog is ComponentDialog && key == KeyEvent.KEYCODE_BACK) {
-                // Where the system's back callback ends up since Android 13.
-                dialog.onBackPressedDispatcher.onBackPressed()
-                return@runOnUiThread
-            }
-            fun dispatch(event: KeyEvent) =
-                dialog?.window?.decorView?.dispatchKeyEvent(event) ?: rule.activity.dispatchKeyEvent(event)
-            for (repeat in 0..repeats) dispatch(KeyEvent(now, now, KeyEvent.ACTION_DOWN, key, repeat))
-            dispatch(KeyEvent(now, now, KeyEvent.ACTION_UP, key, 0))
+        for (repeat in 0..repeats) dispatch(KeyEvent(now, now, KeyEvent.ACTION_DOWN, key, repeat))
+        dispatch(KeyEvent(now, now, KeyEvent.ACTION_UP, key, 0))
+    }
+
+    /** Hands [event] to whichever window is in front. */
+    protected fun dispatch(event: KeyEvent) = rule.runOnUiThread {
+        val dialog: Dialog? = ShadowDialog.getLatestDialog()?.takeIf { it.isShowing }
+        if (dialog is ComponentDialog && event.keyCode == KeyEvent.KEYCODE_BACK) {
+            // Where the system's back callback ends up since Android 13.
+            if (event.action == KeyEvent.ACTION_UP) dialog.onBackPressedDispatcher.onBackPressed()
+        } else {
+            dialog?.window?.decorView?.dispatchKeyEvent(event) ?: rule.activity.dispatchKeyEvent(event)
         }
     }
 
@@ -251,13 +257,17 @@ abstract class TvTestCase {
     protected fun shows(text: String): Boolean =
         rule.onAllNodes(hasText(text, substring = true)).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()
 
-    protected fun shoot(name: String): Bitmap {
-        val root = rule.activity.window.decorView
-        val dialog = ShadowDialog.getLatestDialog()?.takeIf { it.isShowing }?.window?.decorView
-        val view = dialog ?: root
+    /** What is on the television now. */
+    internal fun picture(draw: (View) -> Bitmap = ::hardwareRender): Bitmap {
+        val view = ShadowDialog.getLatestDialog()?.takeIf { it.isShowing }?.window?.decorView ?: rule.activity.window.decorView
         lateinit var bitmap: Bitmap
-        rule.runOnUiThread { bitmap = hardwareRender(view) }
-        val dir = File(System.getProperty("tv.screenshots") ?: "build/tv-screenshots", "${view.height}p").apply { mkdirs() }
+        rule.runOnUiThread { bitmap = draw(view) }
+        return bitmap
+    }
+
+    protected fun shoot(name: String): Bitmap {
+        val bitmap = picture()
+        val dir = File(System.getProperty("tv.screenshots") ?: "build/tv-screenshots", "${bitmap.height}p").apply { mkdirs() }
         File(dir, "$name.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
         return bitmap
     }
