@@ -265,6 +265,13 @@ android {
             // so a test of that layer fails on the logging rather than on the
             // logic it was written to check.
             isReturnDefaultValues = true
+            // The TV interface tests run real screens on Robolectric.
+            isIncludeAndroidResources = true
+            all { test ->
+                test.maxHeapSize = "3g"
+                // Where TvScreensTest writes its screenshots.
+                test.systemProperty("tv.screenshots", layout.buildDirectory.dir("tv-screenshots").get().asFile.path)
+            }
         }
     }
     ndkVersion = "28.2.13676358"
@@ -476,6 +483,10 @@ dependencies {
     implementation("com.google.android.gms:play-services-auth:21.3.0")
 
     testImplementation("junit:junit:4.13.2")
+    // The TV screens, driven by D-pad keys and drawn for real, off a device.
+    testImplementation("org.robolectric:robolectric:4.16")
+    testImplementation("androidx.compose.ui:ui-test-junit4:1.10.5")
+    debugImplementation("androidx.compose.ui:ui-test-manifest:1.10.5")
     // A real HTTP server for the addon tests. The addon protocol is entirely
     // "what does this app send, and what does it do with what comes back", and
     // a hand-rolled fake of the client would be a test of the fake. Pinned to

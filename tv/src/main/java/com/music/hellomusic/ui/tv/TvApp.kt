@@ -1,6 +1,7 @@
 package com.music.hellomusic.ui.tv
 
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
@@ -13,28 +14,16 @@ import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsFocusedAsState
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Person
-import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -44,61 +33,85 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusProperties
-import androidx.compose.ui.focus.focusRestorer
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import androidx.media3.session.MediaController
 import com.music.hellomusic.R
 import com.music.hellomusic.data.model.BrowseType
+import com.music.hellomusic.data.model.Song
 import com.music.hellomusic.data.settings.TvSettings
 import com.music.hellomusic.playback.PlayerState
 import com.music.hellomusic.ui.MainViewModel
+import com.music.hellomusic.ui.theme.HelloMusicTheme
 import com.music.hellomusic.ui.tv.components.LocalTvChrome
-import com.music.hellomusic.ui.tv.components.TvArtwork
 import com.music.hellomusic.ui.tv.components.TvChrome
-import com.music.hellomusic.ui.tv.components.TvTabIcon
-import com.music.hellomusic.ui.tv.components.TvTabPill
+import com.music.hellomusic.ui.tv.components.TvNavigationBar
 import com.music.hellomusic.ui.tv.components.rememberDominantCardColor
-import com.music.hellomusic.ui.tv.components.tvClick
-import com.music.hellomusic.ui.tv.components.tvLift
 import com.music.hellomusic.ui.tv.dialogs.TvAccountDialog
+import com.music.hellomusic.ui.tv.dialogs.TvProfileMenu
+import com.music.hellomusic.ui.tv.dialogs.TvSongMenu
 import com.music.hellomusic.ui.tv.dialogs.TvUpdateDialog
+import com.music.hellomusic.ui.tv.focus.ProvideTvFocusEngine
+import com.music.hellomusic.ui.tv.focus.TvFocusEngine
+import com.music.hellomusic.ui.tv.focus.tvFocusInput
+import com.music.hellomusic.ui.tv.mix.TvMix
 import com.music.hellomusic.ui.tv.player.TvNowPlayingScreen
+import com.music.hellomusic.ui.tv.screens.TvBrowseScreen
 import com.music.hellomusic.ui.tv.screens.TvDetailScreen
-import com.music.hellomusic.ui.tv.screens.TvExploreScreen
-import com.music.hellomusic.ui.tv.screens.TvHomeScreen
 import com.music.hellomusic.ui.tv.screens.TvLibraryScreen
+import com.music.hellomusic.ui.tv.screens.TvListenNowScreen
+import com.music.hellomusic.ui.tv.screens.TvMixScreen
+import com.music.hellomusic.ui.tv.screens.TvRadioScreen
 import com.music.hellomusic.ui.tv.screens.TvSearchScreen
 import com.music.hellomusic.ui.tv.screens.TvSettingsScreen
-import com.music.hellomusic.ui.tv.theme.TvGlass
+import com.music.hellomusic.ui.tv.screens.TvVideosScreen
 import com.music.hellomusic.ui.tv.theme.TvThemeColors
 import kotlinx.coroutines.delay
 
-/** The tabs of the top bar. Now Playing is a tab too, but it opens the player rather than a page. */
-enum class TvDestination(val label: String) {
-    HOME("Home"),
-    EXPLORE("Explore"),
+/** The places the app can be. [isPage] is false for the player, which opens over the pages. */
+enum class TvDestination(val label: String, val isPage: Boolean = true) {
+    LISTEN_NOW("Listen Now"),
+    BROWSE("Browse"),
+    VIDEOS("Videos"),
+    RADIO("Radio"),
     LIBRARY("Library"),
+    NOW_PLAYING("Now Playing", isPage = false),
     SEARCH("Search"),
+
+    /** Reached from the profile menu, not the navigation bar. */
     SETTINGS("Settings"),
+    ;
+
+    companion object {
+        /** The navigation bar, in order. */
+        val tabs: List<TvDestination> = entries - SETTINGS
+    }
 }
 
-/** A pushed album, playlist or artist page. */
+/** A pushed album, playlist or artist page, or one of the TV's own mixes. */
 data class TvDetailRoute(
     val browseId: String,
     val title: String,
     val subtitle: String,
     val thumbnailUrl: String?,
     val type: BrowseType,
+    val mix: TvMix? = null,
 )
 
 typealias TvOpenDetail = (browseId: String, title: String, subtitle: String, thumbnailUrl: String?, type: BrowseType) -> Unit
@@ -109,10 +122,13 @@ fun TvApp(
     mediaController: MediaController?,
     playerState: PlayerState,
     modifier: Modifier = Modifier,
+    catalog: TvCatalog = rememberTvCatalog(),
 ) {
     val setupVersionCompleted by TvSettings.tvSetupVersionCompleted.collectAsState()
     var isRunningSetup by remember(setupVersionCompleted) { mutableStateOf(setupVersionCompleted == 0) }
     var isNowPlayingOpen by remember { mutableStateOf(false) }
+    // The video the player was opened for, until it has started showing it.
+    var openedForVideo by remember { mutableStateOf<String?>(null) }
     val googleAccounts by viewModel.googleAccounts.collectAsState()
     val activeAccountId by viewModel.activeAccountId.collectAsState()
     val activeProfileId by viewModel.activeProfileId.collectAsState()
@@ -185,10 +201,13 @@ fun TvApp(
         }
     }
 
-
+    val focusEngine = remember { TvFocusEngine() }
+    ProvideTvFocusEngine(focusEngine) {
     Box(
         modifier = modifier
             .fillMaxSize()
+            .tvFocusInput(focusEngine)
+            .escapeIsBack()
             .tvCanvas(playerState.song?.thumbnailUrl),
     ) {
         AnimatedContent(
@@ -204,14 +223,22 @@ fun TvApp(
                 )
             } else {
                 Box(modifier = Modifier.fillMaxSize()) {
+                    // A page the player asked for, opened once it has closed.
+                    var openAfterPlayer by remember { mutableStateOf<TvDetailRoute?>(null) }
                     // The pages stay alive under the player, so closing it comes
                     // back to the same tab, scroll position and focused card.
                     TvMainShell(
                         viewModel = viewModel,
+                        catalog = catalog,
                         mediaController = mediaController,
                         playerState = playerState,
                         covered = isNowPlayingOpen,
-                        onOpenNowPlaying = { isNowPlayingOpen = true },
+                        requested = openAfterPlayer,
+                        onRequestTaken = { openAfterPlayer = null },
+                        onOpenNowPlaying = { video ->
+                            openedForVideo = video
+                            isNowPlayingOpen = true
+                        },
                         onOpenAccount = {
                             sessionAuthenticated = false
                             showAccountDialog = true
@@ -225,12 +252,27 @@ fun TvApp(
                     ) {
                         // The player places its own focus (scrubber or stage).
                         Box(modifier = Modifier.fillMaxSize().focusGroup()) {
-                            TvNowPlayingScreen(
-                                viewModel = viewModel,
-                                mediaController = mediaController,
-                                playerState = playerState,
-                                onBack = { isNowPlayingOpen = false },
-                            )
+                            // Always over dark artwork, whatever the pages' look.
+                            HelloMusicTheme(darkTheme = true) {
+                                TvNowPlayingScreen(
+                                    viewModel = viewModel,
+                                    mediaController = mediaController,
+                                    playerState = playerState,
+                                    startWithVideo = openedForVideo != null && openedForVideo == playerState.song?.videoId,
+                                    onVideoStarted = { openedForVideo = null },
+                                    onBack = {
+                                        openedForVideo = null
+                                        isNowPlayingOpen = false
+                                    },
+                                    onOpenDetail = { id, title, subtitle, thumb ->
+                                        openAfterPlayer = TvDetailRoute(
+                                            id, title, subtitle, thumb,
+                                            com.music.hellomusic.ui.tv.screens.browseTypeOf(id),
+                                        )
+                                        isNowPlayingOpen = false
+                                    },
+                                )
+                            }
                         }
                     }
                 }
@@ -253,23 +295,38 @@ fun TvApp(
             TvUpdateDialog(update = pendingUpdate, onDismiss = { updateDismissed = true })
         }
     }
+    }
 }
 
 /**
- * The screen-filling background: a soft top-to-bottom gradient with a wash of the
- * playing song's artwork colour across the top, as Apple Music tints its canvas.
+ * The screen-filling background. Daylight is ice blue falling to warm grey, with
+ * broad washes of pearl, lavender and silver that have no edge to find; the dark
+ * looks are a soft top-to-bottom gradient, lit by the playing song's colour.
  * Drawn behind everything in one pass; the tint animates in the draw phase.
  */
 @Composable
 private fun Modifier.tvCanvas(artworkUrl: String?): Modifier {
     val palette = TvThemeColors.current
-    val tintSource = rememberDominantCardColor(
-        artworkUrl = if (palette.tintsCanvas) artworkUrl else null,
-        defaultColor = palette.canvasTop,
-    )
-    val tint = animateColorAsState(tintSource, tween(900), label = "canvasTint")
     val top = palette.canvasTop
     val bottom = palette.canvasBottom
+    if (!palette.isDark) return drawWithCache {
+        val base = Brush.verticalGradient(listOf(top, bottom))
+        val washes = listOf(
+            wash(Color(0xFFF7FAFF), 0.80f, 0.16f, 0.02f, 0.62f),
+            wash(Color(0xFFDCD8F2), 0.70f, 0.96f, 0.30f, 0.60f),
+            wash(Color(0xFFBFD3F0), 0.60f, 0.02f, 0.72f, 0.55f),
+            wash(Color(0xFFE9E5E4), 0.75f, 0.58f, 1.06f, 0.60f),
+        )
+        onDrawBehind {
+            drawRect(base)
+            washes.forEach { drawRect(it) }
+        }
+    }
+    val tintSource = rememberDominantCardColor(
+        artworkUrl = if (palette.tintsCanvas) artworkUrl else null,
+        defaultColor = top,
+    )
+    val tint = animateColorAsState(tintSource, tween(900), label = "canvasTint")
     return drawBehind {
         drawRect(Brush.verticalGradient(listOf(top, bottom)))
         if (palette.tintsCanvas) {
@@ -284,25 +341,40 @@ private fun Modifier.tvCanvas(artworkUrl: String?): Modifier {
     }
 }
 
+/** One wash of light, placed and sized in fractions of the canvas; it eases out so it has no rim. */
+private fun androidx.compose.ui.draw.CacheDrawScope.wash(color: Color, strength: Float, x: Float, y: Float, radius: Float): Brush =
+    Brush.radialGradient(
+        0f to color.copy(alpha = strength),
+        0.25f to color.copy(alpha = strength * 0.82f),
+        0.5f to color.copy(alpha = strength * 0.43f),
+        0.75f to color.copy(alpha = strength * 0.12f),
+        1f to color.copy(alpha = 0f),
+        center = Offset(size.width * x, size.height * y),
+        radius = size.width * radius,
+    )
+
 @Composable
 private fun TvMainShell(
     viewModel: MainViewModel,
+    catalog: TvCatalog,
     mediaController: MediaController?,
     playerState: PlayerState,
     covered: Boolean,
-    onOpenNowPlaying: () -> Unit,
+    requested: TvDetailRoute?,
+    onRequestTaken: () -> Unit,
+    onOpenNowPlaying: (video: String?) -> Unit,
     onOpenAccount: () -> Unit,
     onRunSetupAgain: () -> Unit,
 ) {
     val chrome = remember { TvChrome() }
     // What had focus when the player opened over this shell; it gets it back on close.
     var focusBeforePlayer by remember { mutableStateOf<FocusRequester?>(null) }
-    val openNowPlaying: () -> Unit = {
-        focusBeforePlayer = chrome.lastFocused
-        onOpenNowPlaying()
+    val openNowPlaying: (String?) -> Unit = { video ->
+        if (!covered) focusBeforePlayer = chrome.lastFocused
+        onOpenNowPlaying(video)
     }
     val stateHolder = rememberSaveableStateHolder()
-    var destination by remember { mutableStateOf(TvDestination.HOME) }
+    var destination by remember { mutableStateOf(TvDestination.LISTEN_NOW) }
     val detailStack = remember { mutableStateListOf<TvDetailRoute>() }
     val tabFocus = remember { FocusRequester() }
     var barHasFocus by remember { mutableStateOf(false) }
@@ -319,7 +391,7 @@ private fun TvMainShell(
                 viewModel.clearDetail()
             }
             chrome.contentScrolled = false
-            destination = TvDestination.HOME
+            destination = TvDestination.LISTEN_NOW
         } else if (detailStack.isNotEmpty()) {
             detailStack.clear()
             returnFocus.clear()
@@ -338,48 +410,67 @@ private fun TvMainShell(
             destination = next
         }
     }
-    val openDetail: TvOpenDetail = { browseId, title, subtitle, thumb, type ->
-        returnFocus.add(chrome.lastFocused)
-        detailStack.add(TvDetailRoute(browseId, title, subtitle, thumb, type))
+    val push: (TvDetailRoute) -> Unit = { route ->
+        // The page already on top is where a repeated press was going anyway.
+        if (detailStack.lastOrNull()?.browseId != route.browseId) {
+            returnFocus.add(chrome.lastFocused)
+            detailStack.add(route)
+        }
     }
+    val openDetail: TvOpenDetail = { browseId, title, subtitle, thumb, type ->
+        push(TvDetailRoute(browseId, title, subtitle, thumb, type))
+    }
+    var menuSong by remember { mutableStateOf<Song?>(null) }
+    var profileOpen by remember { mutableStateOf(false) }
+    // Settings has no tab to press Down from, so opening it moves focus into it.
+    var enterSettings by remember { mutableStateOf(0) }
+    val actions = rememberTvActions(
+        controller = mediaController,
+        openDetail = openDetail,
+        openMix = { mix -> push(TvDetailRoute("mix:${mix.kind.name}", mix.title, "", null, BrowseType.PLAYLIST, mix)) },
+        openNowPlaying = openNowPlaying,
+        songMenu = { menuSong = it },
+    )
     val activeDetail = detailStack.lastOrNull()
     val contentFocus = remember { FocusRequester() }
     val detailFocus = remember { FocusRequester() }
     var pendingReturn by remember { mutableStateOf<FocusRequester?>(null) }
     val popDetail: () -> Unit = {
-        detailStack.removeAt(detailStack.lastIndex)
+        val left = detailStack.removeAt(detailStack.lastIndex)
         pendingReturn = returnFocus.removeLastOrNull()
         chrome.epoch++
-        viewModel.closeDetail()
+        if (left.mix == null) viewModel.closeDetail()
     }
-    // Leaving the last pushed page: put focus back on the card that opened it.
-    var hadDetail by remember { mutableStateOf(false) }
-    LaunchedEffect(activeDetail == null) {
-        if (activeDetail != null) {
-            hadDetail = true
-            barHasFocus = false
-        } else if (hadDetail) {
-            hadDetail = false
-            delay(16)
-            val back = pendingReturn
-            pendingReturn = null
-            if (back == null || !runCatching { back.requestFocus() }.getOrDefault(false)) {
-                runCatching { contentFocus.requestFocus() }
-            }
+    // Leaving a pushed page: put focus back on the card that opened it.
+    var depth by remember { mutableStateOf(0) }
+    LaunchedEffect(detailStack.size) {
+        val popped = detailStack.size < depth
+        depth = detailStack.size
+        if (!popped) return@LaunchedEffect
+        delay(16)
+        val back = pendingReturn
+        pendingReturn = null
+        if (back == null || !runCatching { back.requestFocus() }.getOrDefault(false)) {
+            runCatching { (if (detailStack.isEmpty()) contentFocus else detailFocus).requestFocus() }
         }
     }
 
-    // tvOS Back: pop a pushed page; otherwise go back up to the tab bar; from
-    // there, back to Home; from Home's tab, leave the app.
-    BackHandler(enabled = !covered && (activeDetail != null || !barHasFocus || destination != TvDestination.HOME)) {
+    // Back goes up to the navigation bar; from there, to Listen Now; from there it
+    // leaves the app. Pushed pages have their own handler, above this one.
+    BackHandler(enabled = !covered && (!barHasFocus || destination != TvDestination.LISTEN_NOW)) {
         when {
-            activeDetail != null -> popDetail()
             !barHasFocus -> {
                 chrome.scrollToTopRequests++
                 runCatching { tabFocus.requestFocus() }
             }
-            else -> select(TvDestination.HOME)
+            else -> select(TvDestination.LISTEN_NOW)
         }
+    }
+
+    LaunchedEffect(enterSettings) {
+        if (enterSettings == 0) return@LaunchedEffect
+        delay(80)
+        runCatching { contentFocus.requestFocus() }
     }
 
     LaunchedEffect(Unit) {
@@ -400,7 +491,16 @@ private fun TvMainShell(
             delay(40)
             val back = focusBeforePlayer
             focusBeforePlayer = null
-            if (back == null || !runCatching { back.requestFocus() }.getOrDefault(false)) {
+            val route = requested
+            if (route != null) {
+                // Closed to go to an album or artist: the new page takes focus itself,
+                // and Back from it returns to where the player was opened.
+                onRequestTaken()
+                if (detailStack.lastOrNull()?.browseId != route.browseId) {
+                    returnFocus.add(back)
+                    detailStack.add(route)
+                }
+            } else if (back == null || !runCatching { back.requestFocus() }.getOrDefault(false)) {
                 runCatching { tabFocus.requestFocus() }
             }
         }
@@ -410,7 +510,7 @@ private fun TvMainShell(
     val barVisible = !chrome.contentScrolled || barHasFocus
     val barProgress by animateFloatAsState(if (barVisible) 1f else 0f, tween(260), label = "barProgress")
 
-    CompositionLocalProvider(LocalTvChrome provides chrome) {
+    CompositionLocalProvider(LocalTvChrome provides chrome, LocalTvActions provides actions) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -433,80 +533,63 @@ private fun TvMainShell(
                         // Down from the tab bar enters the page at its top, never at
                         // a row remembered from further down.
                         .focusRequester(contentFocus)
+                        .upToBar(tabFocus)
                         .focusGroup(),
                 ) {
                     stateHolder.SaveableStateProvider(destination.name) {
                         when (destination) {
-                            TvDestination.HOME -> TvHomeScreen(
-                                viewModel = viewModel,
-                                mediaController = mediaController,
-                                onNavigateToDetail = openDetail,
-                                onNavigateToNowPlaying = openNowPlaying,
-                            )
-                            TvDestination.EXPLORE -> TvExploreScreen(
-                                viewModel = viewModel,
-                                mediaController = mediaController,
-                                onNavigateToDetail = openDetail,
-                                onNavigateToNowPlaying = openNowPlaying,
-                            )
+                            TvDestination.LISTEN_NOW -> TvListenNowScreen(viewModel)
+                            TvDestination.BROWSE -> TvBrowseScreen(viewModel, catalog)
+                            TvDestination.VIDEOS -> TvVideosScreen(viewModel, catalog)
+                            TvDestination.RADIO -> TvRadioScreen(viewModel)
                             TvDestination.LIBRARY -> TvLibraryScreen(
                                 viewModel = viewModel,
-                                mediaController = mediaController,
                                 playerState = playerState,
-                                onNavigateToDetail = openDetail,
-                                onNavigateToNowPlaying = openNowPlaying,
                                 onOpenAccount = onOpenAccount,
                             )
-                            TvDestination.SEARCH -> TvSearchScreen(
-                                viewModel = viewModel,
-                                mediaController = mediaController,
-                                onNavigateToDetail = openDetail,
-                                onNavigateToNowPlaying = openNowPlaying,
-                            )
+                            TvDestination.SEARCH -> TvSearchScreen(viewModel)
                             TvDestination.SETTINGS -> TvSettingsScreen(
                                 viewModel = viewModel,
                                 onOpenAccount = onOpenAccount,
                                 onRunSetupAgain = onRunSetupAgain,
                             )
+                            // The player isn't a page; the bar opens it over them.
+                            TvDestination.NOW_PLAYING -> Unit
                         }
                     }
                 }
             }
 
             if (activeDetail != null) {
-                androidx.compose.runtime.key(activeDetail) {
+                // Composed after the page beneath, so it hears Back first.
+                BackHandler(enabled = !covered, onBack = popDetail)
+                key(activeDetail.browseId) {
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
                             .focusRequester(detailFocus)
+                            .upToBar(tabFocus)
                             .focusGroup(),
                     ) {
-                    TvDetailScreen(
-                        browseId = activeDetail.browseId,
-                        initialTitle = activeDetail.title,
-                        initialSubtitle = activeDetail.subtitle,
-                        initialThumbnailUrl = activeDetail.thumbnailUrl,
-                        type = activeDetail.type,
-                        viewModel = viewModel,
-                        mediaController = mediaController,
-                        playerState = playerState,
-                        onNavigateToDetail = openDetail,
-                        onNavigateToNowPlaying = openNowPlaying,
-                        onBack = popDetail,
-                    )
+                        val mix = activeDetail.mix
+                        if (mix != null) {
+                            TvMixScreen(mix, viewModel, mediaController, playerState)
+                        } else {
+                            TvDetailScreen(activeDetail, viewModel, mediaController, playerState)
+                        }
                     }
                 }
             }
 
-            TvTopBar(
+            TvNavigationBar(
                 destination = destination,
-                viewModel = viewModel,
+                avatarUrl = rememberAvatarUrl(viewModel),
                 tabFocus = tabFocus,
                 // Down from the bar goes into whatever page is on top.
                 contentFocus = if (activeDetail != null) detailFocus else contentFocus,
                 onSelect = select,
-                onOpenNowPlaying = openNowPlaying,
-                onOpenAccount = onOpenAccount,
+                onOpenNowPlaying = { openNowPlaying(null) },
+                onOpenProfile = { profileOpen = true },
                 modifier = Modifier
                     .align(Alignment.TopCenter)
                     .zIndex(10f)
@@ -517,140 +600,60 @@ private fun TvMainShell(
                     .onFocusChanged { barHasFocus = it.hasFocus },
             )
         }
+
+        menuSong?.let { song ->
+            TvSongMenu(
+                song = song,
+                viewModel = viewModel,
+                mediaController = mediaController,
+                onNavigateToDetail = openDetail,
+                onDismiss = { menuSong = null },
+            )
+        }
+        if (profileOpen) {
+            TvProfileMenu(
+                viewModel = viewModel,
+                onDismiss = { profileOpen = false },
+                onOpenAccount = onOpenAccount,
+                onOpenSettings = {
+                    select(TvDestination.SETTINGS)
+                    enterSettings++
+                },
+            )
+        }
     }
 }
 
-/**
- * The Apple Music tvOS tab bar: a translucent capsule centred at the top holding
- * the four tabs and, at its end, Search and Settings. Home, Explore and Library
- * switch as focus lands on them, the way tvOS tabs do; the rest act on select.
- */
+/** A keyboard's Escape is the remote's Back. */
 @Composable
-private fun TvTopBar(
-    destination: TvDestination,
-    viewModel: MainViewModel,
-    tabFocus: FocusRequester,
-    contentFocus: FocusRequester,
-    onSelect: (TvDestination) -> Unit,
-    onOpenNowPlaying: () -> Unit,
-    onOpenAccount: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
+private fun Modifier.escapeIsBack(): Modifier {
+    val back = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher ?: return this
+    return onKeyEvent { event ->
+        if (event.key != Key.Escape) return@onKeyEvent false
+        if (event.type == KeyEventType.KeyDown && event.nativeKeyEvent.repeatCount == 0) back.onBackPressed()
+        true
+    }
+}
+
+/** Up and out of a page always lands on the open tab, not on whichever part of the bar is nearest. */
+private fun Modifier.upToBar(tabFocus: FocusRequester): Modifier = focusProperties {
+    onExit = { if (requestedFocusDirection == FocusDirection.Up) tabFocus.requestFocus() }
+}
+
+/** The active profile's picture, or null when nobody is signed in. */
+@Composable
+private fun rememberAvatarUrl(viewModel: MainViewModel): String? {
     val googleAccounts by viewModel.googleAccounts.collectAsState()
     val activeAccountId by viewModel.activeAccountId.collectAsState()
     val activeProfileId by viewModel.activeProfileId.collectAsState()
     val account by viewModel.account.collectAsState()
     val signedIn by viewModel.signedIn.collectAsState()
-
-    val avatarUrl = remember(googleAccounts, activeAccountId, activeProfileId, account) {
+    if (!signedIn) return null
+    return remember(googleAccounts, activeAccountId, activeProfileId, account) {
         googleAccounts.firstOrNull { it.accountId == activeAccountId }
             ?.profiles?.firstOrNull { it.profileId == activeProfileId }
             ?.avatar
             ?: account?.thumbnailUrl
-    }
-
-    // Pages fill the screen from its top edge so they can scroll under this bar,
-    // which puts them outside a plain "below" search from a tab. Point Down at them.
-    val downToContent = Modifier.focusProperties { down = contentFocus }
-
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(top = 18.dp, start = 38.dp, end = 38.dp),
-    ) {
-        // The mark only, as the phone's Home heading shows it.
-        Icon(
-            painter = painterResource(R.drawable.ic_logo),
-            contentDescription = "Hello Music",
-            tint = TvGlass.TextPrimary,
-            modifier = Modifier
-                .align(Alignment.CenterStart)
-                .height(21.dp)
-                .aspectRatio(730f / 484f),
-        )
-        TvAvatarButton(
-            imageUrl = if (signedIn) avatarUrl else null,
-            onClick = onOpenAccount,
-            modifier = Modifier.align(Alignment.CenterEnd).then(downToContent),
-        )
-        Row(
-            modifier = Modifier
-                .align(Alignment.Center)
-                .clip(CircleShape)
-                .background(TvGlass.Bar)
-                .padding(4.dp)
-                .focusRestorer(tabFocus)
-                .focusGroup(),
-            horizontalArrangement = Arrangement.spacedBy(2.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            listOf(TvDestination.HOME, TvDestination.EXPLORE, TvDestination.LIBRARY).forEach { tab ->
-                val interaction = remember { MutableInteractionSource() }
-                val focused by interaction.collectIsFocusedAsState()
-                LaunchedEffect(focused) {
-                    if (focused && destination != tab) {
-                        delay(140)
-                        onSelect(tab)
-                    }
-                }
-                TvTabPill(
-                    label = tab.label,
-                    selected = destination == tab,
-                    interactionSource = interaction,
-                    onClick = { onSelect(tab) },
-                    modifier = downToContent.then(if (destination == tab) Modifier.focusRequester(tabFocus) else Modifier),
-                )
-            }
-            TvTabPill(
-                label = "Now Playing",
-                selected = false,
-                modifier = downToContent,
-                onClick = onOpenNowPlaying,
-            )
-            TvTabIcon(
-                icon = Icons.Rounded.Search,
-                contentDescription = "Search",
-                selected = destination == TvDestination.SEARCH,
-                onClick = { onSelect(TvDestination.SEARCH) },
-                modifier = downToContent.then(if (destination == TvDestination.SEARCH) Modifier.focusRequester(tabFocus) else Modifier),
-            )
-            TvTabIcon(
-                icon = Icons.Rounded.Settings,
-                contentDescription = "Settings",
-                selected = destination == TvDestination.SETTINGS,
-                onClick = { onSelect(TvDestination.SETTINGS) },
-                modifier = downToContent.then(if (destination == TvDestination.SETTINGS) Modifier.focusRequester(tabFocus) else Modifier),
-            )
-        }
-    }
-}
-
-/** The account's picture at the bar's leading edge; opens Account. */
-@Composable
-private fun TvAvatarButton(
-    imageUrl: String?,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val interaction = remember { MutableInteractionSource() }
-    Box(
-        modifier = modifier
-            .size(32.dp)
-            .tvLift(interaction, CircleShape, focusedScale = 1.15f, elevation = 8.dp)
-            .tvClick(interaction, onClick = onClick)
-            .background(TvGlass.Fill),
-        contentAlignment = Alignment.Center,
-    ) {
-        if (imageUrl.isNullOrBlank()) {
-            Icon(
-                imageVector = Icons.Rounded.Person,
-                contentDescription = "Account",
-                tint = TvGlass.TextSecondary,
-                modifier = Modifier.size(18.dp),
-            )
-        } else {
-            TvArtwork(url = imageUrl, px = 256, shape = CircleShape, modifier = Modifier.fillMaxSize())
-        }
     }
 }
 

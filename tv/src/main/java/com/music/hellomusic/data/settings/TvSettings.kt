@@ -28,7 +28,7 @@ object TvSettings {
 
     val tvRefreshRate = MutableStateFlow("AUTO")
     val tvNickname = MutableStateFlow("Listener")
-    val tvTheme = MutableStateFlow("dynamic_artwork")
+    val tvTheme = MutableStateFlow(DEFAULT_THEME)
     val tvFontFamily = MutableStateFlow("sf_pro")
     val spatialAudioEnabled = MutableStateFlow(true)
     val soundCheckEnabled = MutableStateFlow(true)
@@ -38,6 +38,12 @@ object TvSettings {
     val tvLiquidGlassEnabled = MutableStateFlow(true)
     val tvBlurIntensity = MutableStateFlow(0.85f)
     val tvLyricsCanvasEnabled = MutableStateFlow(true)
+
+    /**
+     * Whether Now Playing may put a song's looping clip where its cover goes. Off
+     * until asked for: the player shows artwork unless the listener chooses otherwise.
+     */
+    val tvMotionArtwork = MutableStateFlow(false)
     val tvVideoAuto1080p = MutableStateFlow(true)
     val tvNavLayout = MutableStateFlow("left_rail")
     val tvPlayerStyle = MutableStateFlow(TvPlayerStyle.DEFAULT)
@@ -50,7 +56,7 @@ object TvSettings {
         TvPinThrottle.init(preferences)
         tvRefreshRate.value = prefs.getString(KEY_TV_REFRESH_RATE, "AUTO") ?: "AUTO"
         tvNickname.value = prefs.getString(KEY_TV_NICKNAME, "Listener") ?: "Listener"
-        tvTheme.value = prefs.getString(KEY_TV_THEME, "dynamic_artwork") ?: "dynamic_artwork"
+        tvTheme.value = loadTheme()
         tvFontFamily.value = prefs.getString(KEY_TV_FONT, "sf_pro") ?: "sf_pro"
         spatialAudioEnabled.value = prefs.getBoolean(KEY_TV_SPATIAL_AUDIO, true)
         soundCheckEnabled.value = prefs.getBoolean(KEY_SOUND_CHECK, true)
@@ -61,6 +67,7 @@ object TvSettings {
         tvLiquidGlassEnabled.value = prefs.getBoolean(KEY_TV_LIQUID_GLASS, true)
         tvBlurIntensity.value = prefs.getFloat(KEY_TV_BLUR_INTENSITY, 0.85f).coerceIn(0.0f, 1.0f)
         tvLyricsCanvasEnabled.value = prefs.getBoolean(KEY_TV_LYRICS_CANVAS, true)
+        tvMotionArtwork.value = prefs.getBoolean(KEY_TV_MOTION_ARTWORK, false)
         tvVideoAuto1080p.value = prefs.getBoolean(KEY_TV_VIDEO_AUTO_1080P, true)
         tvNavLayout.value = prefs.getString(KEY_TV_NAV_LAYOUT, "left_rail") ?: "left_rail"
         tvPlayerStyle.value = runCatching {
@@ -70,6 +77,19 @@ object TvSettings {
 
     fun init(context: Context) {
         init(context.getSharedPreferences("hellomusic_settings", Context.MODE_PRIVATE))
+    }
+
+    /**
+     * The saved look. "dynamic_artwork" was the default before the daylight look
+     * and was written by first-time setup whether or not anyone chose it, so it is
+     * moved over once; picking it again after that sticks.
+     */
+    private fun loadTheme(): String {
+        val saved = prefs.getString(KEY_TV_THEME, null) ?: DEFAULT_THEME
+        if (prefs.getBoolean(KEY_TV_DAYLIGHT_MIGRATED, false)) return saved
+        val theme = if (saved == "dynamic_artwork") DEFAULT_THEME else saved
+        prefs.edit().putString(KEY_TV_THEME, theme).putBoolean(KEY_TV_DAYLIGHT_MIGRATED, true).apply()
+        return theme
     }
 
     private fun save(edit: SharedPreferences.Editor.() -> Unit) {
@@ -101,6 +121,11 @@ object TvSettings {
     fun setTvLyricsCanvasEnabled(enabled: Boolean) {
         tvLyricsCanvasEnabled.value = enabled
         save { putBoolean(KEY_TV_LYRICS_CANVAS, enabled) }
+    }
+
+    fun setTvMotionArtwork(enabled: Boolean) {
+        tvMotionArtwork.value = enabled
+        save { putBoolean(KEY_TV_MOTION_ARTWORK, enabled) }
     }
 
     fun setTvVideoAuto1080p(enabled: Boolean) {
@@ -287,7 +312,9 @@ object TvSettings {
 
     private const val KEY_TV_REFRESH_RATE = "tv_refresh_rate"
     private const val KEY_TV_NICKNAME = "tv_nickname"
+    private const val DEFAULT_THEME = "daylight"
     private const val KEY_TV_THEME = "tv_theme"
+    private const val KEY_TV_DAYLIGHT_MIGRATED = "tv_daylight_migrated"
     private const val KEY_TV_FONT = "tv_font_family"
     private const val KEY_TV_SPATIAL_AUDIO = "tv_spatial_audio"
     private const val KEY_SOUND_CHECK = "tv_sound_check"
@@ -298,6 +325,7 @@ object TvSettings {
     private const val KEY_TV_LIQUID_GLASS = "tv_liquid_glass"
     private const val KEY_TV_BLUR_INTENSITY = "tv_blur_intensity"
     private const val KEY_TV_LYRICS_CANVAS = "tv_lyrics_canvas"
+    private const val KEY_TV_MOTION_ARTWORK = "tv_motion_artwork"
     private const val KEY_TV_VIDEO_AUTO_1080P = "tv_video_auto_1080p"
     private const val KEY_TV_NAV_LAYOUT = "tv_nav_layout"
     private const val KEY_TV_PLAYER_STYLE = "tv_player_style"
