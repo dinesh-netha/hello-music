@@ -1500,6 +1500,15 @@ useVideo.subscribe((state, previous) => {
   const wasOwner = previous.videoOwnsPlayback && previous.mode === 'video' && !!previous.videoId;
   if (state.videoOwnsPlayback !== previous.videoOwnsPlayback || owner !== wasOwner) {
     if (state.videoOwnsPlayback) ensureVideoElementBound();
+    // The handoff pauses <audio> (which reported "paused") and starts <video> before this
+    // flag flips, so the video's own "playing" event was ignored. Read the element that
+    // now owns playback, or the play button shows paused while the video keeps going.
+    const media = isVideoAudioActive() ? getVideoElement() : getAudio();
+    if (media && usePlayer.getState().status !== 'error') {
+      const status: PlayerStatus = media.paused ? 'paused' : media.readyState < 3 ? 'buffering' : 'playing';
+      if (usePlayer.getState().status !== status) usePlayer.setState({ status });
+      if ('mediaSession' in navigator) navigator.mediaSession.playbackState = media.paused ? 'paused' : 'playing';
+    }
     applyVolumes();
     updatePositionState();
     syncStatusFromOwner();

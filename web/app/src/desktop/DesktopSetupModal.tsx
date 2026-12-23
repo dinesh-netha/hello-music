@@ -1,3 +1,4 @@
+import { FaChrome } from 'react-icons/fa';
 import {
   ArrowLeft,
   ArrowRight,
@@ -315,7 +316,7 @@ export function DesktopSetupModal() {
             onClick={() => void handleOpenChromeExtensions()}
             className="inline-flex items-center gap-1.5 rounded-pill bg-key px-3.5 py-1.5 type-callout-emphasized text-white hover:opacity-95"
           >
-            <Globe size={14} />
+            <FaChrome size={14} />
             <span>Open chrome://extensions</span>
           </button>
           <button
