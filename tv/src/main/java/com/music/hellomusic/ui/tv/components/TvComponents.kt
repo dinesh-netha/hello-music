@@ -28,6 +28,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -43,6 +44,9 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -57,7 +61,11 @@ import coil3.request.SuccessResult
 import coil3.request.allowHardware
 import coil3.toBitmap
 import com.music.hellomusic.data.model.artworkAt
+import com.music.hellomusic.ui.tv.focus.tvClick
+import com.music.hellomusic.ui.tv.focus.tvLift
+import com.music.hellomusic.ui.tv.theme.TvDimensions
 import com.music.hellomusic.ui.tv.theme.TvGlass
+import com.music.hellomusic.ui.tv.theme.TvOnDark
 import com.music.hellomusic.ui.tv.theme.TvType
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -131,7 +139,8 @@ private fun sampleDominantColor(bitmap: Bitmap): Color {
     val hsv = FloatArray(3)
     android.graphics.Color.RGBToHSV((r / weight).toInt(), (g / weight).toInt(), (b / weight).toInt(), hsv)
     hsv[1] = (hsv[1] * 1.3f).coerceIn(0.30f, 0.80f)
-    hsv[2] = 0.38f
+    // Dark enough that white type reads over it whatever the hue.
+    hsv[2] = 0.44f
     return Color(android.graphics.Color.HSVToColor(hsv))
 }
 
@@ -140,107 +149,93 @@ private fun sampleDominantColor(bitmap: Bitmap): Color {
 // ─────────────────────────────────────────────────────────────────────────────
 
 /**
- * The Apple Music "Top Picks" card: artwork over a footer tinted from it, title
- * and subtitle centred in the footer, an optional caption above the card.
+ * The large portrait card of the first row: square artwork over a panel tinted
+ * from it, title and subtitle centred in the panel, a small category above the
+ * card. [art] and [panelColor] stand in for a card that draws its own picture.
  */
 @Composable
-fun TvCard(
+fun TvFeaturedCard(
     title: String,
     subtitle: String?,
     artworkUrl: String?,
-    modifier: Modifier = Modifier,
-    cardWidth: Dp = 160.dp,
-    categoryLabel: String? = null,
-    aspectRatio: Float = 1.0f,
-    isCircle: Boolean = false,
-    isPlaying: Boolean = false,
-    badge: String? = null,
     onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    cardWidth: Dp = TvDimensions.FeaturedWidth,
+    category: String? = null,
+    panelColor: Color? = null,
     onLongClick: (() -> Unit)? = null,
+    art: (@Composable () -> Unit)? = null,
 ) {
-    if (isCircle) {
-        TvLockup(
-            title = title,
-            subtitle = subtitle,
-            artworkUrl = artworkUrl,
-            onClick = onClick,
-            onLongClick = onLongClick,
-            width = cardWidth,
-            circle = true,
-            modifier = modifier,
-        )
-        return
-    }
     val interaction = remember { MutableInteractionSource() }
     val focused by interaction.collectIsFocusedAsState()
-    val footer = animateColorAsState(
-        targetValue = rememberDominantCardColor(artworkUrl),
+    val panel = animateColorAsState(
+        targetValue = panelColor ?: rememberDominantCardColor(artworkUrl, defaultColor = Color(0xFF5B6070)),
         animationSpec = tween(300),
-        label = "cardFooter",
+        label = "cardPanel",
     )
 
+    val rise = animateFloatAsState(if (focused) 1f else 0f, tween(180), label = "categoryRise")
     Column(modifier = modifier.width(cardWidth)) {
-        if (!categoryLabel.isNullOrBlank()) {
-            Text(
-                text = categoryLabel,
-                style = TvType.Caption,
-                color = if (focused) TvGlass.TextPrimary else TvGlass.TextSecondary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(bottom = 6.dp),
-            )
-        }
+        Text(
+            text = category.orEmpty(),
+            style = TvType.Caption,
+            color = TvGlass.TextSecondary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier
+                .padding(bottom = 6.dp)
+                // Rises with the card's top edge instead of being covered by it.
+                .graphicsLayer { translationY = -rise.value * 8.dp.toPx() },
+        )
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .tvLift(interaction, RoundedCornerShape(11.dp), focusedScale = 1.07f, elevation = 18.dp)
+                .tvLift(
+                    interaction,
+                    RoundedCornerShape(TvDimensions.FeaturedRadius),
+                    focusedScale = 1.06f,
+                    elevation = 20.dp,
+                    parallax = true,
+                )
                 .tvClick(interaction, onLongClick = onLongClick, onClick = onClick)
-                .drawBehind { drawRect(footer.value) },
+                .semantics { contentDescription = title }
+                .drawBehind { drawRect(panel.value) },
         ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .aspectRatio(aspectRatio),
-            ) {
-                TvArtwork(url = artworkUrl, shape = RectangleShape, modifier = Modifier.fillMaxSize())
-                if (isPlaying) {
-                    Box(
-                        modifier = Modifier
-                            .align(Alignment.BottomEnd)
-                            .padding(8.dp)
-                            .size(21.dp)
-                            .clip(CircleShape)
-                            .background(Color.Black.copy(alpha = 0.55f)),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        TvMiniEqualizer(isPlaying = true, barColor = Color.White, maxHeight = 9.dp)
-                    }
+            Box(modifier = Modifier.fillMaxWidth().aspectRatio(1f)) {
+                if (art != null) {
+                    art()
+                } else {
+                    TvArtwork(
+                        url = artworkUrl,
+                        shape = RectangleShape,
+                        px = tvArtPx(cardWidth),
+                        modifier = Modifier.fillMaxSize(),
+                    )
                 }
             }
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(if (subtitle.isNullOrBlank()) 42.dp else 51.dp)
-                    .padding(horizontal = 10.dp),
+                    .height(TvDimensions.FeaturedPanel)
+                    .padding(horizontal = 14.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center,
             ) {
-                Text(
+                TvMarqueeText(
                     text = title,
                     style = TvType.CardTitle.copy(fontWeight = FontWeight.W600),
                     color = Color.White,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    textAlign = TextAlign.Center,
+                    focused = focused,
                 )
                 if (!subtitle.isNullOrBlank()) {
                     Text(
                         text = subtitle,
                         style = TvType.Caption,
-                        color = Color.White.copy(alpha = 0.74f),
-                        maxLines = 1,
+                        color = Color.White.copy(alpha = 0.80f),
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                         textAlign = TextAlign.Center,
+                        modifier = Modifier.padding(top = 2.dp),
                     )
                 }
             }
@@ -270,10 +265,10 @@ fun TvButton(
     val interaction = remember { MutableInteractionSource() }
     val focused by interaction.collectIsFocusedAsState()
     val content = when {
-        !enabled -> TvGlass.TextTertiary
+        !enabled -> TvGlass.OnFill.copy(alpha = 0.45f)
         destructive -> TvGlass.Destructive
         focused -> TvGlass.OnPlatter
-        else -> TvGlass.TextPrimary
+        else -> TvGlass.OnFill
     }
     Row(
         modifier = modifier
@@ -282,7 +277,7 @@ fun TvButton(
             .tvPlatter(
                 interaction,
                 resting = when {
-                    !enabled -> Color.White.copy(alpha = 0.05f)
+                    !enabled -> TvGlass.Fill.copy(alpha = TvGlass.Fill.alpha * 0.5f)
                     isPrimary -> TvGlass.FillStrong
                     else -> TvGlass.Fill
                 },
@@ -371,6 +366,23 @@ fun TvEmptyState(
 // ─────────────────────────────────────────────────────────────────────────────
 
 /**
+ * A dialog on the TV canvas. A dialog is its own window with its own density, so
+ * it is handed the canvas's; and every one of ours is a dark scrim, so its
+ * content takes the dark tone whatever the theme.
+ */
+@Composable
+fun TvDialogWindow(
+    onDismissRequest: () -> Unit,
+    properties: DialogProperties = DialogProperties(),
+    content: @Composable () -> Unit,
+) {
+    val density = LocalDensity.current
+    Dialog(onDismissRequest = onDismissRequest, properties = properties) {
+        CompositionLocalProvider(LocalDensity provides density) { TvOnDark(content) }
+    }
+}
+
+/**
  * The tvOS alert: the app dims away and the alert's content floats centred
  * over it — title, an optional message, then its controls. No card, no border.
  * Back dismisses it.
@@ -392,7 +404,7 @@ fun TvDialog(
         label = "tvDialogIn",
     )
 
-    Dialog(
+    TvDialogWindow(
         onDismissRequest = onDismissRequest,
         properties = DialogProperties(
             dismissOnBackPress = true,

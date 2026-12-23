@@ -78,7 +78,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.music.hellomusic.BuildConfig
 import com.music.hellomusic.auth.GoogleAccountSession
@@ -100,12 +99,13 @@ import com.music.hellomusic.ui.tv.components.TvActivityIndicator
 import com.music.hellomusic.ui.tv.components.TvArtwork
 import com.music.hellomusic.ui.tv.components.TvButton
 import com.music.hellomusic.ui.tv.components.TvDialog
+import com.music.hellomusic.ui.tv.components.TvDialogWindow
 import com.music.hellomusic.ui.tv.components.TvDialogButton
 import com.music.hellomusic.ui.tv.components.TvListRow
 import com.music.hellomusic.ui.tv.components.TvTextField
-import com.music.hellomusic.ui.tv.components.tvClick
+import com.music.hellomusic.ui.tv.focus.tvClick
 import com.music.hellomusic.ui.tv.components.tvInitialFocus
-import com.music.hellomusic.ui.tv.components.tvLift
+import com.music.hellomusic.ui.tv.focus.tvLift
 import com.music.hellomusic.ui.tv.components.tvPlatter
 import com.music.hellomusic.ui.tv.display.TvRefreshRateController
 import com.music.hellomusic.ui.tv.display.TvRefreshRatePreference
@@ -324,7 +324,7 @@ private fun TvProfileSwitcher(
         )
     }
 
-    Dialog(
+    TvDialogWindow(
         onDismissRequest = {
             if (!isCurrentProfileLocked) {
                 onDismiss()
@@ -802,7 +802,7 @@ private fun TvPinDialog(
         }
     }
 
-    Dialog(
+    TvDialogWindow(
         onDismissRequest = onDismiss,
         properties = DialogProperties(
             dismissOnBackPress = true,
@@ -1090,7 +1090,7 @@ private fun TvGoogleSignIn(viewModel: MainViewModel, onBack: () -> Unit, onSigne
     // comes up to Done / Cancel, a second leaves sign-in.
     val doneFocus = remember { FocusRequester() }
     var headerHasFocus by remember { mutableStateOf(false) }
-    Dialog(
+    TvDialogWindow(
         onDismissRequest = {
             if (headerHasFocus) onBack() else runCatching { doneFocus.requestFocus() }
         },

@@ -82,8 +82,7 @@ fun TvSettingsScreen(
     val usbDac by AppSettings.preferUsbDac.collectAsState()
     val syncedLyrics by AppSettings.syncedLyrics.collectAsState()
     val lyricsSources by AppSettings.lyricsSources.collectAsState()
-    val canvas by AppSettings.animatedCanvas.collectAsState()
-    val lyricsCanvas by TvSettings.tvLyricsCanvasEnabled.collectAsState()
+    val motionArtwork by TvSettings.tvMotionArtwork.collectAsState()
     val nerdStats by AppSettings.showNerdStats.collectAsState()
     val themeId by TvSettings.tvTheme.collectAsState()
     val playerStyle by TvSettings.tvPlayerStyle.collectAsState()
@@ -250,17 +249,9 @@ fun TvSettingsScreen(
             item {
                 TvListRow(
                     title = "Motion Artwork",
-                    value = onOff(canvas),
-                    onFocused = { blurb = "Plays a song's looping video artwork behind the player, when it has one." },
-                    onClick = { AppSettings.setAnimatedCanvas(!canvas) },
-                )
-            }
-            item {
-                TvListRow(
-                    title = "Motion Artwork in Lyrics",
-                    value = onOff(lyricsCanvas),
-                    onFocused = { blurb = "Keeps the video artwork playing behind full-screen lyrics." },
-                    onClick = { TvSettings.setTvLyricsCanvasEnabled(!lyricsCanvas) },
+                    value = onOff(motionArtwork),
+                    onFocused = { blurb = "Plays a song's looping artwork in place of its cover, when it has one." },
+                    onClick = { TvSettings.setTvMotionArtwork(!motionArtwork) },
                 )
             }
             item {

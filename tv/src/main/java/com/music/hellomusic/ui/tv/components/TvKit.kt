@@ -12,6 +12,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.gestures.BringIntoViewSpec
@@ -47,6 +48,7 @@ import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
@@ -55,6 +57,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
@@ -75,8 +78,16 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -88,6 +99,10 @@ import com.music.hellomusic.data.model.Song
 import com.music.hellomusic.data.model.artworkAt
 import com.music.hellomusic.ui.screens.MOOD_CARD_ASPECT
 import com.music.hellomusic.ui.screens.MoodGenreSleeve
+import com.music.hellomusic.ui.tv.focus.LocalTvMotion
+import com.music.hellomusic.ui.tv.focus.tvClick
+import com.music.hellomusic.ui.tv.focus.tvLift
+import com.music.hellomusic.ui.tv.theme.LocalTvTone
 import com.music.hellomusic.ui.tv.theme.TvDimensions
 import com.music.hellomusic.ui.tv.theme.TvGlass
 import com.music.hellomusic.ui.tv.theme.TvType
@@ -97,69 +112,7 @@ import kotlin.math.floor
 // Focus
 // ─────────────────────────────────────────────────────────────────────────────
 
-private val LiftSpring = spring<Float>(dampingRatio = 0.72f, stiffness = 420f)
-private val LiftDpSpring = spring<Dp>(dampingRatio = 1f, stiffness = 420f)
-
-/**
- * tvOS focus: the focused element lifts towards the viewer — it grows and casts
- * a soft shadow — and is never outlined. Scale and shadow live on one render
- * layer and are read in the draw phase, so focus moves cost no recomposition of
- * anything beneath this modifier.
- */
-@Composable
-fun Modifier.tvLift(
-    interactionSource: MutableInteractionSource,
-    shape: Shape,
-    focusedScale: Float = 1.08f,
-    elevation: Dp = 14.dp,
-): Modifier {
-    val focused by interactionSource.collectIsFocusedAsState()
-    val pressed by interactionSource.collectIsPressedAsState()
-    val chrome = LocalTvChrome.current
-    val requester = remember { FocusRequester() }
-    LaunchedEffect(focused) { if (focused) chrome.lastFocused = requester }
-    val scale = animateFloatAsState(
-        targetValue = when {
-            pressed -> 1f + (focusedScale - 1f) * 0.35f
-            focused -> focusedScale
-            else -> 1f
-        },
-        animationSpec = LiftSpring,
-        label = "tvLiftScale",
-    )
-    val shadow = animateDpAsState(
-        targetValue = if (focused && !pressed) elevation else 0.dp,
-        animationSpec = LiftDpSpring,
-        label = "tvLiftShadow",
-    )
-    return this
-        .focusRequester(requester)
-        .zIndex(if (focused) 1f else 0f)
-        .graphicsLayer {
-            scaleX = scale.value
-            scaleY = scale.value
-            shadowElevation = shadow.value.toPx()
-            this.shape = shape
-            clip = true
-            ambientShadowColor = Color.Black
-            spotShadowColor = Color.Black
-        }
-}
-
-/** Click (and optional long-press) with no ripple; on TV this is also the focus target. */
-@OptIn(ExperimentalFoundationApi::class)
-fun Modifier.tvClick(
-    interactionSource: MutableInteractionSource,
-    enabled: Boolean = true,
-    onLongClick: (() -> Unit)? = null,
-    onClick: () -> Unit,
-): Modifier = combinedClickable(
-    interactionSource = interactionSource,
-    indication = null,
-    enabled = enabled,
-    onLongClick = onLongClick,
-    onClick = onClick,
-)
+private val LiftDpSpring = spring<Dp>(dampingRatio = 1f, stiffness = 480f)
 
 /**
  * Fills the layer behind the content with the resting colour, or the white platter
@@ -276,6 +229,10 @@ private class TvFeedScrollSpec(private val anchor: Float) : BringIntoViewSpec {
  * — so the first card in view always rests exactly on the margin, and a quick
  * run of presses retargets one animation instead of stranding several.
  *
+ * Each row remembers its own card: leaving it and coming back, or opening a page
+ * from it and pressing Back, lands on the card focus left. A row not visited yet
+ * is entered at the card on its margin, never at whichever happened to be nearest.
+ *
  * Compose's own bring-into-view isn't used for this axis: driven by focus, it
  * was abandoned part-way when presses came quickly, leaving rows off the grid.
  */
@@ -293,13 +250,15 @@ fun <T> TvRow(
     contentType: (T) -> Any? = { null },
     itemContent: @Composable (index: Int, item: T) -> Unit,
 ) {
+    // The feed behind a row can repeat an item; two with one key would crash the row.
+    val unique = remember(items) { items.distinctBy(key) }
     val state = rememberLazyListState()
     var first by remember { mutableIntStateOf(state.firstVisibleItemIndex) }
     var focused by remember { mutableIntStateOf(-1) }
-    // Entering the row from above or below lands on its first card in view —
-    // the one on the margin — never on whichever card happened to be nearest.
+    var remembered by rememberSaveable { mutableIntStateOf(-1) }
     val entry = remember { FocusRequester() }
     val density = LocalDensity.current
+    val target = if (remembered in unique.indices) remembered else first
 
     LaunchedEffect(focused) {
         if (focused < 0) return@LaunchedEffect
@@ -328,11 +287,16 @@ fun <T> TvRow(
                 .focusProperties { onEnter = { runCatching { entry.requestFocus() } } }
                 .focusGroup(),
         ) {
-            itemsIndexed(items = items, key = { _, item -> key(item) }, contentType = { _, item -> contentType(item) }) { index, item ->
+            itemsIndexed(items = unique, key = { _, item -> key(item) }, contentType = { _, item -> contentType(item) }) { index, item ->
                 Box(
                     modifier = Modifier
-                        .then(if (index == first) Modifier.focusRequester(entry) else Modifier)
-                        .onFocusChanged { if (it.hasFocus) focused = index },
+                        .then(if (index == target) Modifier.focusRequester(entry) else Modifier)
+                        .onFocusChanged {
+                            if (it.hasFocus) {
+                                focused = index
+                                remembered = index
+                            }
+                        },
                 ) {
                     itemContent(index, item)
                 }
@@ -383,43 +347,105 @@ fun ProvideTvFeedScrolling(anchor: Dp, content: @Composable () -> Unit) {
 // Artwork & lockups
 // ─────────────────────────────────────────────────────────────────────────────
 
+/** Sizes worth asking an image server for; asking in steps keeps one copy per cover in the caches. */
+private val ArtworkSteps = intArrayOf(160, 320, 544, 720, 1080, 1440, 2160, 3840)
+
+/**
+ * How many pixels to ask for artwork drawn [size] wide on this panel, with room
+ * for the focus lift. A 4K panel asks for twice what a 1080p one does; a server
+ * that hasn't got that many answers with what it has.
+ */
+@Composable
+@ReadOnlyComposable
+fun tvArtPx(size: Dp): Int {
+    val wanted = size.value * LocalDensity.current.density * 1.08f
+    return ArtworkSteps.firstOrNull { it >= wanted } ?: ArtworkSteps.last()
+}
+
 /** Artwork at a size worth showing on a 10-foot screen, with a quiet glyph until it loads. */
 @Composable
 fun TvArtwork(
     url: String?,
     modifier: Modifier = Modifier,
-    shape: Shape = RoundedCornerShape(10.dp),
-    px: Int = 544,
+    shape: Shape = RoundedCornerShape(TvDimensions.CardRadius),
+    px: Int = tvArtPx(TvDimensions.CardWidth),
     glyph: ImageVector = Icons.Rounded.MusicNote,
 ) {
     val model = remember(url, px) { url.artworkAt(px) ?: url }
+    var loaded by remember(model) { mutableStateOf(false) }
     Box(
         modifier = modifier
             .clip(shape)
             .background(TvGlass.Placeholder),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(
-            imageVector = glyph,
-            contentDescription = null,
-            tint = Color.White.copy(alpha = 0.22f),
-            modifier = Modifier.fillMaxSize(0.34f),
-        )
+        if (!loaded) {
+            Icon(
+                imageVector = glyph,
+                contentDescription = null,
+                tint = Color.White.copy(alpha = if (LocalTvTone.current.isDark) 0.22f else 0.6f),
+                modifier = Modifier.fillMaxSize(0.34f),
+            )
+        }
         if (!model.isNullOrBlank()) {
             AsyncImage(
                 model = model,
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
+                onSuccess = { loaded = true },
                 modifier = Modifier.fillMaxSize(),
             )
         }
     }
 }
 
+/** One line that scrolls itself while [focused] if it doesn't fit, so a long name can be read. */
+@Composable
+fun TvMarqueeText(
+    text: String,
+    style: TextStyle,
+    color: Color,
+    focused: Boolean,
+    modifier: Modifier = Modifier,
+    textAlign: TextAlign = TextAlign.Center,
+    /** Room either side for a scrolling line to fade out in, instead of being cut off. */
+    edge: Dp = 0.dp,
+) {
+    val scrolls = focused && !LocalTvMotion.current.reduced
+    Text(
+        text = text,
+        style = style,
+        color = color,
+        maxLines = 1,
+        softWrap = !scrolls,
+        overflow = if (scrolls) TextOverflow.Clip else TextOverflow.Ellipsis,
+        textAlign = textAlign,
+        modifier = modifier.then(
+            if (scrolls) {
+                Modifier
+                    .then(if (edge > 0.dp) Modifier.fadedEnds(edge) else Modifier)
+                    .basicMarquee(iterations = Int.MAX_VALUE, initialDelayMillis = 1_100, velocity = 26.dp)
+            } else {
+                Modifier
+            },
+        ).padding(horizontal = edge),
+    )
+}
+
+private fun Modifier.fadedEnds(edge: Dp): Modifier = graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+    .drawWithCache {
+        val at = (edge.toPx() / size.width).coerceIn(0f, 0.5f)
+        val fade = Brush.horizontalGradient(0f to Color.Transparent, at to Color.Black, 1f - at to Color.Black, 1f to Color.Transparent)
+        onDrawWithContent {
+            drawContent()
+            drawRect(fade, blendMode = BlendMode.DstIn)
+        }
+    }
+
 /**
- * The tvOS lockup: artwork that lifts on focus with its caption below. The
- * caption is never on a platter; it brightens and steps down out of the way
- * of the grown artwork instead.
+ * The tvOS lockup: artwork that lifts on focus with its caption centred below.
+ * The caption is never on a platter; it brightens and steps down out of the way
+ * of the grown artwork instead. [art] replaces the picture at [artworkUrl].
  */
 @Composable
 fun TvLockup(
@@ -428,34 +454,43 @@ fun TvLockup(
     artworkUrl: String?,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    width: Dp = 128.dp,
+    width: Dp = TvDimensions.CardWidth,
     circle: Boolean = false,
     aspectRatio: Float = 1f,
     onLongClick: (() -> Unit)? = null,
+    onFocused: (() -> Unit)? = null,
+    art: (@Composable () -> Unit)? = null,
     overlay: (@Composable BoxScope.() -> Unit)? = null,
 ) {
     val interaction = remember { MutableInteractionSource() }
     val focused by interaction.collectIsFocusedAsState()
-    val shape = if (circle) CircleShape else RoundedCornerShape(10.dp)
+    if (onFocused != null) LaunchedEffect(focused) { if (focused) onFocused() }
+    val shape = if (circle) CircleShape else RoundedCornerShape(TvDimensions.CardRadius)
     val captionDrop = animateDpAsState(if (focused) 7.dp else 0.dp, LiftDpSpring, label = "captionDrop")
 
     Column(
         // Dp.Unspecified fills the cell it's given — a grid column rather than a shelf slot.
         modifier = modifier.then(if (width != Dp.Unspecified) Modifier.width(width) else Modifier.fillMaxWidth()),
-        horizontalAlignment = if (circle) Alignment.CenterHorizontally else Alignment.Start,
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(aspectRatio)
-                .tvLift(interaction, shape)
-                .tvClick(interaction, onLongClick = onLongClick, onClick = onClick),
+                .tvLift(interaction, shape, parallax = true)
+                .tvClick(interaction, onLongClick = onLongClick, onClick = onClick)
+                .semantics { contentDescription = title },
         ) {
-            TvArtwork(
-                url = artworkUrl,
-                shape = shape,
-                modifier = Modifier.fillMaxSize(),
-            )
+            if (art != null) {
+                art()
+            } else {
+                TvArtwork(
+                    url = artworkUrl,
+                    shape = shape,
+                    px = tvArtPx(if (width != Dp.Unspecified) width else TvDimensions.CardWidth),
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
             overlay?.invoke(this)
         }
         Column(
@@ -463,24 +498,20 @@ fun TvLockup(
                 .fillMaxWidth()
                 .graphicsLayer { translationY = captionDrop.value.toPx() }
                 .padding(top = 8.dp),
-            horizontalAlignment = if (circle) Alignment.CenterHorizontally else Alignment.Start,
+            horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Text(
+            TvMarqueeText(
                 text = title,
                 style = TvType.CardTitle,
                 color = if (focused) TvGlass.TextPrimary else TvGlass.TextPrimary.copy(alpha = 0.86f),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                textAlign = if (circle) TextAlign.Center else TextAlign.Start,
+                focused = focused,
             )
             if (!subtitle.isNullOrBlank()) {
-                Text(
+                TvMarqueeText(
                     text = subtitle,
                     style = TvType.Caption,
                     color = TvGlass.TextSecondary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    textAlign = if (circle) TextAlign.Center else TextAlign.Start,
+                    focused = focused,
                 )
             }
         }
@@ -505,7 +536,7 @@ fun TvShelfTitle(
             Text(
                 text = title,
                 style = TvType.Headline,
-                color = TvGlass.TextPrimary.copy(alpha = 0.88f),
+                color = TvGlass.TextPrimary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -590,42 +621,10 @@ fun TvTabPill(
             style = TvType.Tab,
             color = when {
                 focused -> TvGlass.OnPlatter
-                selected -> TvGlass.TextPrimary
-                else -> TvGlass.TextPrimary.copy(alpha = 0.66f)
+                selected -> TvGlass.OnFill
+                else -> TvGlass.OnBar
             },
             maxLines = 1,
-        )
-    }
-}
-
-/** A round icon segment, for Search and Settings at the end of the tab bar. */
-@Composable
-fun TvTabIcon(
-    icon: ImageVector,
-    contentDescription: String,
-    selected: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    interactionSource: MutableInteractionSource = remember { MutableInteractionSource() },
-) {
-    val focused by interactionSource.collectIsFocusedAsState()
-    Box(
-        modifier = modifier
-            .size(29.dp)
-            .tvLift(interactionSource, CircleShape, focusedScale = 1f, elevation = 0.dp)
-            .tvPlatter(interactionSource, resting = if (selected) TvGlass.FillSelected else Color.Transparent)
-            .tvClick(interactionSource, onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = contentDescription,
-            tint = when {
-                focused -> TvGlass.OnPlatter
-                selected -> TvGlass.TextPrimary
-                else -> TvGlass.TextPrimary.copy(alpha = 0.66f)
-            },
-            modifier = Modifier.size(15.dp),
         )
     }
 }
@@ -671,7 +670,7 @@ fun TvListRow(
     trailingIcon: ImageVector? = null,
     destructive: Boolean = false,
     enabled: Boolean = true,
-    resting: Color = Color.White.copy(alpha = 0.06f),
+    resting: Color = TvGlass.Wash,
     onFocused: (() -> Unit)? = null,
 ) {
     val interaction = remember { MutableInteractionSource() }
@@ -758,7 +757,8 @@ fun TvListHeader(title: String, modifier: Modifier = Modifier) {
 
 /**
  * A track in an album, playlist or library list: number (or artwork), title and
- * artist, duration. Long-press opens the song's actions.
+ * artist, explicit mark, duration. Focus puts it on the white platter. Long-press
+ * opens the song's actions.
  */
 @Composable
 fun TvSongRow(
@@ -769,6 +769,7 @@ fun TvSongRow(
     isCurrent: Boolean = false,
     isPlaying: Boolean = false,
     showArtwork: Boolean = number == null,
+    showArtist: Boolean = true,
     onLongClick: (() -> Unit)? = null,
 ) {
     val interaction = remember { MutableInteractionSource() }
@@ -780,20 +781,30 @@ fun TvSongRow(
         modifier = modifier
             .fillMaxWidth()
             .height(if (showArtwork) 48.dp else 42.dp)
-            .tvLift(interaction, RoundedCornerShape(10.dp), focusedScale = 1.025f, elevation = 10.dp)
+            .tvLift(interaction, RoundedCornerShape(8.dp), focusedScale = 1.025f, elevation = 12.dp)
             .tvPlatter(interaction, resting = Color.Transparent)
             .tvClick(interaction, onLongClick = onLongClick, onClick = onClick)
-            .padding(horizontal = 11.dp),
+            .padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(11.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         if (showArtwork) {
-            TvArtwork(
-                url = song.thumbnailUrl,
-                px = 160,
-                shape = RoundedCornerShape(5.dp),
-                modifier = Modifier.size(34.dp),
-            )
+            Box(modifier = Modifier.size(34.dp), contentAlignment = Alignment.Center) {
+                TvArtwork(
+                    url = song.thumbnailUrl,
+                    px = 160,
+                    shape = RoundedCornerShape(4.dp),
+                    modifier = Modifier.fillMaxSize(),
+                )
+                if (isCurrent) {
+                    Box(
+                        modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(4.dp)).background(Color.Black.copy(alpha = 0.45f)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        TvMiniEqualizer(isPlaying = isPlaying, barColor = Color.White)
+                    }
+                }
+            }
         } else {
             Box(modifier = Modifier.width(21.dp), contentAlignment = Alignment.CenterStart) {
                 if (isCurrent) {
@@ -807,14 +818,18 @@ fun TvSongRow(
             }
         }
         Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = song.title,
-                style = TvType.Body.copy(fontSize = 13.sp),
-                color = if (isCurrent && !focused) TvGlass.AppleRed else primary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            if (song.artist.isNotBlank()) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                TvMarqueeText(
+                    text = song.title,
+                    style = TvType.CardTitle,
+                    color = primary,
+                    focused = focused,
+                    textAlign = TextAlign.Start,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+                if (song.isExplicit == true) TvExplicitBadge(color = secondary)
+            }
+            if (showArtist && song.artist.isNotBlank()) {
                 Text(
                     text = song.artist,
                     style = TvType.Caption,
@@ -826,8 +841,26 @@ fun TvSongRow(
         }
         val duration = song.durationText
         if (!duration.isNullOrBlank()) {
-            Text(text = duration, style = TvType.Caption, color = secondary)
+            Text(text = duration, style = TvType.Caption.copy(fontSize = 12.5.sp, fontFeatureSettings = "tnum"), color = secondary)
         }
+    }
+}
+
+/** The explicit mark: a small E in a filled tile. */
+@Composable
+fun TvExplicitBadge(color: Color, modifier: Modifier = Modifier) {
+    Box(
+        modifier = modifier
+            .size(12.dp)
+            .clip(RoundedCornerShape(2.5.dp))
+            .background(color.copy(alpha = color.alpha * 0.75f)),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = "E",
+            style = TvType.Caption.copy(fontSize = 8.5.sp, lineHeight = 10.sp, fontWeight = FontWeight.W700),
+            color = Color.White,
+        )
     }
 }
 
@@ -847,7 +880,7 @@ fun TvMoodCard(
         titleStyle = TvType.Body.copy(fontSize = 14.sp),
         modifier = modifier
             .aspectRatio(MOOD_CARD_ASPECT)
-            .tvLift(interaction, RoundedCornerShape(13.dp), focusedScale = 1.07f)
+            .tvLift(interaction, RoundedCornerShape(13.dp), focusedScale = 1.07f, parallax = true)
             .tvClick(interaction, onClick = onClick),
     )
 }
@@ -861,7 +894,7 @@ fun TvMoodCard(
 fun TvActivityIndicator(
     modifier: Modifier = Modifier,
     size: Dp = 24.dp,
-    color: Color = Color.White,
+    color: Color = TvGlass.TextPrimary,
 ) {
     val transition = rememberInfiniteTransition(label = "tvSpinner")
     val step = transition.animateFloat(
@@ -894,7 +927,8 @@ fun TvActivityIndicator(
 fun TvShelfPlaceholder(
     modifier: Modifier = Modifier,
     count: Int = 6,
-    width: Dp = 128.dp,
+    width: Dp = TvDimensions.CardWidth,
+    height: Dp = width,
 ) {
     Column(modifier = modifier.fillMaxWidth()) {
         Box(
@@ -902,7 +936,7 @@ fun TvShelfPlaceholder(
                 .padding(horizontal = TvDimensions.SafeMarginHorizontal)
                 .size(width = 144.dp, height = 14.dp)
                 .clip(RoundedCornerShape(5.dp))
-                .background(Color.White.copy(alpha = 0.06f)),
+                .background(TvGlass.Wash),
         )
         Spacer(modifier = Modifier.height(14.dp))
         Row(
@@ -912,10 +946,9 @@ fun TvShelfPlaceholder(
             repeat(count) {
                 Box(
                     modifier = Modifier
-                        .width(width)
-                        .aspectRatio(1f)
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(Color.White.copy(alpha = 0.06f)),
+                        .size(width, height)
+                        .clip(RoundedCornerShape(TvDimensions.CardRadius))
+                        .background(TvGlass.Wash),
                 )
             }
         }
@@ -945,7 +978,7 @@ fun TvTextField(
 ) {
     val interaction = remember { MutableInteractionSource() }
     val focused by interaction.collectIsFocusedAsState()
-    val textColor = if (focused) TvGlass.OnPlatter else TvGlass.TextPrimary
+    val textColor = if (focused) TvGlass.OnPlatter else TvGlass.OnFill
     val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
     androidx.compose.foundation.text.BasicTextField(
         value = value,
@@ -991,7 +1024,7 @@ fun TvTextField(
                     Icon(
                         imageVector = leadingIcon,
                         contentDescription = null,
-                        tint = if (focused) TvGlass.OnPlatterSecondary else TvGlass.TextSecondary,
+                        tint = if (focused) TvGlass.OnPlatterSecondary else TvGlass.OnFill,
                         modifier = Modifier.size(18.dp),
                     )
                 }
@@ -1000,7 +1033,7 @@ fun TvTextField(
                         Text(
                             text = placeholder,
                             style = TvType.Body.copy(fontSize = 14.sp),
-                            color = if (focused) TvGlass.OnPlatterSecondary else TvGlass.TextTertiary,
+                            color = if (focused) TvGlass.OnPlatterSecondary else TvGlass.OnFill.copy(alpha = 0.78f),
                             maxLines = 1,
                         )
                     }
