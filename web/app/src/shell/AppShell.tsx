@@ -59,11 +59,13 @@ export function AppShell() {
   const dismissBanner = useUi((s) => s.dismissInstallBanner);
   const fullScreen = useUi((s) => s.fullScreen);
   const carMode = useMatch('/car-mode');
+  const tvMode = useMatch('/tv');
+  const standalone = Boolean(carMode || tvMode);
   useEffect(() => {
-    if (carMode && fullScreen) useUi.getState().setFullScreen(false);
-  }, [carMode, fullScreen]);
+    if (standalone && fullScreen) useUi.getState().setFullScreen(false);
+  }, [standalone, fullScreen]);
 
-  if (carMode) return <Outlet />;
+  if (standalone) return <Outlet />;
 
   let banner = null;
   if (!online) {

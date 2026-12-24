@@ -318,6 +318,7 @@ private fun NowPlaying(
                 }
             }
             step > 0 && playerState.hasNext -> controller?.seekToNextMediaItem()
+            step < 0 && playerState.hasPrevious -> controller?.seekToPreviousMediaItem()
         }
     }
 
@@ -448,8 +449,14 @@ private fun NowPlaying(
                     if (event.type != KeyEventType.KeyDown || controls) return@onKeyEvent false
                     val native = event.nativeKeyEvent
                     when (native.keyCode) {
-                        KeyEvent.KEYCODE_DPAD_LEFT -> { scrubBy(-1, native.repeatCount); true }
-                        KeyEvent.KEYCODE_DPAD_RIGHT -> { scrubBy(1, native.repeatCount); true }
+                        KeyEvent.KEYCODE_DPAD_LEFT -> {
+                            if (panel == Panel.Lyrics) browse(-1) else scrubBy(-1, native.repeatCount)
+                            true
+                        }
+                        KeyEvent.KEYCODE_DPAD_RIGHT -> {
+                            if (panel == Panel.Lyrics) browse(1) else scrubBy(1, native.repeatCount)
+                            true
+                        }
                         KeyEvent.KEYCODE_BACK, KeyEvent.KEYCODE_ESCAPE -> false
                         KeyEvent.KEYCODE_VOLUME_UP, KeyEvent.KEYCODE_VOLUME_DOWN, KeyEvent.KEYCODE_VOLUME_MUTE -> false
                         else -> { controls = true; true }

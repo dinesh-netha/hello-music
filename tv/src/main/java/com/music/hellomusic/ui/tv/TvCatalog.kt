@@ -32,7 +32,8 @@ internal val OfferedLanguages = listOf(
 )
 
 internal fun activeLanguages(chosen: Set<String>): List<String> =
-    OfferedLanguages.filter { it in chosen }.ifEmpty { DefaultLanguages }.take(4)
+    (OfferedLanguages.filter { it in chosen } + chosen.filter { it !in OfferedLanguages })
+        .ifEmpty { DefaultLanguages }
 
 /**
  * The shelves Browse and Videos are made of, which the phone has no single page
@@ -63,9 +64,13 @@ class TvCatalog(private val scope: CoroutineScope) {
                 shelves = {
                     listOf(NEW_RELEASES, EXPLORE).map { id -> { YtMusicRepository.homeSupplement(id) } }
                 },
-                searches = languages.map { language ->
-                    HitsSearch("$language Hits", "$language hits", SearchFilter.SONGS)
+                searches = languages.flatMap { language ->
+                    listOf(
+                        HitsSearch("$language Hits", "$language hit songs", SearchFilter.SONGS),
+                        HitsSearch("Latest in $language", "$language new songs", SearchFilter.SONGS),
+                    )
                 },
+                searchesFirst = true,
             )
         }
     }
@@ -92,6 +97,7 @@ class TvCatalog(private val scope: CoroutineScope) {
     private suspend fun gather(
         shelves: () -> List<suspend () -> Result<List<HomeShelf>>>,
         searches: List<HitsSearch>,
+        searchesFirst: Boolean = false,
     ): UiState<List<HomeShelf>> = coroutineScope {
         val fromPages = shelves().map { load -> async { load() } }
         val fromSearch = searches.map { search ->
@@ -103,7 +109,8 @@ class TvCatalog(private val scope: CoroutineScope) {
                 }
             }
         }
-        val answers = (fromPages + fromSearch).awaitAll()
+        val ordered = if (searchesFirst) fromSearch + fromPages else fromPages + fromSearch
+        val answers = ordered.awaitAll()
         val found = answers.flatMap { it.getOrDefault(emptyList()) }.filter { it.items.isNotEmpty() }
         if (found.isNotEmpty()) {
             UiState.Success(found)

@@ -975,6 +975,7 @@ fun TvTextField(
     capitalization: androidx.compose.ui.text.input.KeyboardCapitalization =
         androidx.compose.ui.text.input.KeyboardCapitalization.Sentences,
     onImeAction: () -> Unit = {},
+    trailingPadding: Dp = 0.dp,
 ) {
     val interaction = remember { MutableInteractionSource() }
     val focused by interaction.collectIsFocusedAsState()
@@ -1016,7 +1017,7 @@ fun TvTextField(
             .tvPlatter(interaction, resting = TvGlass.Fill),
         decorationBox = { inner ->
             Row(
-                modifier = Modifier.padding(horizontal = 14.dp),
+                modifier = Modifier.padding(start = 14.dp, end = 14.dp + trailingPadding),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {

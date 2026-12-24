@@ -18,8 +18,9 @@ type BridgeHandler = (request: BridgeRequest) => Promise<BridgeResponse>;
 type EventBroadcaster = (event: BridgeEvent) => void;
 
 const HEARTBEAT_INTERVAL_MS = 10_000;
-const RECONNECT_DELAYS_MS = [1500, 3000, 6000, 12_000];
+const RECONNECT_DELAYS_MS = [500, 1500, 3000, 6000];
 const KEEPALIVE_ALARM_NAME = 'hellomusic-native-keepalive';
+const YTM_AUTO_OPEN_KEY = 'hellomusic.ytmAutoOpened';
 
 let bridgeHandler: BridgeHandler | null = null;
 let broadcastToPages: EventBroadcaster = () => {};
@@ -155,6 +156,41 @@ async function refreshOpenYtmTabs(): Promise<void> {
   } catch {
     // Ignore tab query errors during shutdown.
   }
+}
+
+let autoOpenAttempted = false;
+
+/**
+ * Ensures a YouTube Music tab is open and tracked so the web/desktop app
+ * connects automatically without asking the user to open it manually.
+ */
+export async function ensureYtmConnected(): Promise<YtmTabTrackState> {
+  await refreshOpenYtmTabs();
+  if (tabStates.size > 0 || autoOpenAttempted) {
+    return currentYtmState;
+  }
+  autoOpenAttempted = true;
+  try {
+    const stored = await browser.storage.session?.get?.(YTM_AUTO_OPEN_KEY).catch(() => undefined);
+    if (stored?.[YTM_AUTO_OPEN_KEY]) {
+      return currentYtmState;
+    }
+    await browser.storage.session?.set?.({ [YTM_AUTO_OPEN_KEY]: true }).catch(() => undefined);
+    const created = await browser.tabs.create({ url: 'https://music.youtube.com/', active: false });
+    if (typeof created?.id === 'number') {
+      tabStates.set(created.id, {
+        ...EMPTY_YTM_TAB_STATE,
+        available: true,
+        tabId: created.id,
+        updatedAt: Date.now(),
+      });
+      pushYtmStateToNative(true);
+      setTimeout(() => void refreshOpenYtmTabs(), 1500);
+    }
+  } catch {
+    // Ignore tab creation errors if browser restricts background tabs.
+  }
+  return currentYtmState;
 }
 
 export async function executeYtmCommand(command: YtmPlaybackCommand): Promise<boolean> {

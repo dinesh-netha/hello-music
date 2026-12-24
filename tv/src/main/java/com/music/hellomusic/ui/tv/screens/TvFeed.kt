@@ -25,6 +25,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.music.hellomusic.data.TopPicks
 import com.music.hellomusic.data.model.BrowseType
@@ -99,6 +100,7 @@ internal fun TvFeed(
     onNearEnd: (() -> Unit)? = null,
     onGenre: (MoodGenre) -> Unit = {},
     heading: String? = null,
+    topContentPadding: Dp = TvDimensions.ContentTop,
 ) {
     val listState = rememberLazyListState()
     TvChromeScrollEffect(listState)
@@ -114,12 +116,12 @@ internal fun TvFeed(
     }
 
     val picksLead = rows.firstOrNull() is TvFeedRow.Picks
-    val anchor = TvDimensions.ContentTop + TitleLine + RowTop + if (picksLead) CategoryLine else 0.dp
+    val anchor = topContentPadding + TitleLine + RowTop + if (picksLead) CategoryLine else 0.dp
     ProvideTvFeedScrolling(anchor = anchor) {
         LazyColumn(
             state = listState,
             modifier = modifier.fillMaxSize(),
-            contentPadding = PaddingValues(top = TvDimensions.ContentTop, bottom = 150.dp),
+            contentPadding = PaddingValues(top = topContentPadding, bottom = 150.dp),
             verticalArrangement = Arrangement.spacedBy(TvDimensions.ShelfSpacing - RowTop),
         ) {
             if (heading != null) {

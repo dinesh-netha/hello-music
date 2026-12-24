@@ -1,5 +1,19 @@
 package com.music.hellomusic.ui.tv.screens
 
+import android.Manifest
+import android.app.Activity
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Bundle
+import android.speech.RecognitionListener
+import android.speech.RecognizerIntent
+import android.speech.SpeechRecognizer
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -11,25 +25,38 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Mic
+import androidx.compose.material.icons.rounded.MicOff
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import com.music.hellomusic.data.model.BrowseItem
 import com.music.hellomusic.data.model.BrowseType
 import com.music.hellomusic.data.model.EntityType
@@ -52,7 +79,10 @@ import com.music.hellomusic.ui.tv.components.TvShelf
 import com.music.hellomusic.ui.tv.components.TvShelfTitle
 import com.music.hellomusic.ui.tv.components.TvSongRow
 import com.music.hellomusic.ui.tv.components.TvTextField
+import com.music.hellomusic.ui.tv.focus.tvClick
+import com.music.hellomusic.ui.tv.focus.tvLift
 import com.music.hellomusic.ui.tv.theme.TvDimensions
+import com.music.hellomusic.ui.tv.theme.TvGlass
 
 private val SearchFilters = listOf(
     SearchFilter.ALL,
@@ -75,7 +105,111 @@ fun TvSearchScreen(
     val suggestions by viewModel.suggestions.collectAsState()
     val loadingMore by viewModel.searchLoadingMore.collectAsState()
     val keyboard = LocalSoftwareKeyboardController.current
+    val context = LocalContext.current
     val actions = LocalTvActions.current
+
+    var isListening by remember { mutableStateOf(false) }
+    val speechRecognizer = remember(context) {
+        if (SpeechRecognizer.isRecognitionAvailable(context)) {
+            SpeechRecognizer.createSpeechRecognizer(context)
+        } else {
+            null
+        }
+    }
+
+    DisposableEffect(speechRecognizer) {
+        if (speechRecognizer != null) {
+            speechRecognizer.setRecognitionListener(object : RecognitionListener {
+                override fun onReadyForSpeech(params: Bundle?) { isListening = true }
+                override fun onBeginningOfSpeech() {}
+                override fun onRmsChanged(rmsdB: Float) {}
+                override fun onBufferReceived(buffer: ByteArray?) {}
+                override fun onEndOfSpeech() { isListening = false }
+                override fun onError(error: Int) { isListening = false }
+                override fun onPartialResults(partialResults: Bundle?) {
+                    val partial = partialResults
+                        ?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
+                        ?.firstOrNull()
+                        ?.trim()
+                        .orEmpty()
+                    if (partial.isNotEmpty()) {
+                        viewModel.onQueryChange(partial)
+                    }
+                }
+                override fun onResults(results: Bundle?) {
+                    isListening = false
+                    val spoken = results
+                        ?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
+                        ?.firstOrNull()
+                        ?.trim()
+                        .orEmpty()
+                    if (spoken.isNotEmpty()) {
+                        keyboard?.hide()
+                        viewModel.onQueryChange(spoken)
+                        viewModel.submitSearch()
+                    }
+                }
+                override fun onEvent(eventType: Int, params: Bundle?) {}
+            })
+        }
+        onDispose {
+            runCatching { speechRecognizer?.destroy() }
+        }
+    }
+
+    val voiceFallbackLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult(),
+    ) { result ->
+        isListening = false
+        if (result.resultCode == Activity.RESULT_OK) {
+            val spoken = result.data
+                ?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)
+                ?.firstOrNull()
+                ?.trim()
+                .orEmpty()
+            if (spoken.isNotEmpty()) {
+                keyboard?.hide()
+                viewModel.onQueryChange(spoken)
+                viewModel.submitSearch()
+            }
+        }
+    }
+
+    val startVoiceSearch = {
+        keyboard?.hide()
+        if (isListening) {
+            runCatching { speechRecognizer?.stopListening() }
+            isListening = false
+        } else if (speechRecognizer != null) {
+            val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+                putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
+            }
+            isListening = true
+            runCatching { speechRecognizer.startListening(intent) }.onFailure {
+                isListening = false
+            }
+        } else {
+            val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                putExtra(RecognizerIntent.EXTRA_PROMPT, "Speak a song, artist, or album")
+            }
+            runCatching { voiceFallbackLauncher.launch(intent) }.onFailure {
+                Toast.makeText(context, "Voice search is not available on this TV", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
+    val micPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        if (granted) {
+            startVoiceSearch()
+        } else {
+            Toast.makeText(context, "Microphone permission is needed for voice search", Toast.LENGTH_SHORT).show()
+        }
+    }
 
     val listState = rememberLazyListState()
     TvChromeScrollEffect(listState)
@@ -138,18 +272,65 @@ fun TvSearchScreen(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = TvDimensions.SafeMarginHorizontal),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                TvTextField(
-                    value = query,
-                    onValueChange = viewModel::onQueryChange,
-                    placeholder = "Artists, Songs, Albums and More",
-                    leadingIcon = Icons.Rounded.Search,
-                    imeAction = ImeAction.Search,
-                    onImeAction = {
-                        keyboard?.hide()
-                        viewModel.submitSearch()
-                    },
-                    modifier = Modifier.widthIn(max = 576.dp),
-                )
+                Box(
+                    modifier = Modifier.widthIn(max = 576.dp).fillMaxWidth(),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    TvTextField(
+                        value = query,
+                        onValueChange = viewModel::onQueryChange,
+                        placeholder = if (isListening) "Listening… speak a song or artist" else "Artists, Songs, Albums and More",
+                        leadingIcon = Icons.Rounded.Search,
+                        imeAction = ImeAction.Search,
+                        onImeAction = {
+                            keyboard?.hide()
+                            viewModel.submitSearch()
+                        },
+                        trailingPadding = 40.dp,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    val micInteraction = remember { MutableInteractionSource() }
+                    val micFocused by micInteraction.collectIsFocusedAsState()
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.CenterEnd)
+                            .padding(end = 6.dp)
+                            .size(32.dp)
+                            .tvLift(micInteraction, CircleShape, focusedScale = 1.15f, elevation = 8.dp)
+                            .tvClick(micInteraction) {
+                                val hasMic = ContextCompat.checkSelfPermission(
+                                    context,
+                                    Manifest.permission.RECORD_AUDIO,
+                                ) == PackageManager.PERMISSION_GRANTED
+                                if (hasMic || speechRecognizer == null) {
+                                    startVoiceSearch()
+                                } else {
+                                    micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                                }
+                            }
+                            .semantics { contentDescription = if (isListening) "Stop voice search" else "Voice search" }
+                            .background(
+                                when {
+                                    isListening -> Color(0xFFFA233B)
+                                    micFocused -> TvGlass.Platter
+                                    else -> TvGlass.Fill
+                                },
+                                CircleShape,
+                            ),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = if (isListening) Icons.Rounded.MicOff else Icons.Rounded.Mic,
+                            contentDescription = null,
+                            tint = when {
+                                isListening -> Color.White
+                                micFocused -> TvGlass.OnPlatter
+                                else -> TvGlass.OnFill
+                            },
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
+                }
                 if (resultsState != null) {
                     Spacer(modifier = Modifier.height(14.dp))
                     TvSegmented(

@@ -12,10 +12,10 @@ export type ExtensionStatus =
 export const extensionQueryKey = ['extension', 'detect'] as const;
 
 /** Re-pings after a miss: an MV3 service worker waking from sleep can miss the first one. */
-const RECHECKS = 4;
-const RECHECK_MS = 1500;
-/** After those, a still-missing extension is polled slowly, so one that wakes late (or is installed meanwhile) is picked up without a reload. */
-const SLOW_RECHECK_MS = 5000;
+const RECHECKS = 6;
+const RECHECK_MS = 1000;
+/** After those, a still-missing extension is polled every 3s, so one that wakes late is picked up quickly without a reload. */
+const SLOW_RECHECK_MS = 3000;
 
 /**
  * One ping. When the extension was already known, a miss gets a second, more
@@ -28,7 +28,7 @@ const SLOW_RECHECK_MS = 5000;
 async function detect(): Promise<DetectedExtension | null> {
   const known = queryClient.getQueryData<DetectedExtension | null>(extensionQueryKey) ?? null;
   // Prefer the real companion browser extension whenever installed (supports signed-in YouTube Music cookies).
-  const found = await detectExtension({ chromiumExtensionId: config.chromiumExtensionId, timeoutMs: 800 });
+  const found = await detectExtension({ chromiumExtensionId: config.chromiumExtensionId, timeoutMs: 2500 });
   if (found) return found;
   // Fall back to the local dev proxy bridge when the browser extension is not installed.
   const local = await detectLocalBridge();

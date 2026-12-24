@@ -15,6 +15,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+import java.util.concurrent.atomic.AtomicInteger
 import okhttp3.ConnectionPool
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.RequestBody.Companion.toRequestBody
@@ -75,7 +77,16 @@ object StreamResolver {
      */
     fun forgetResolved() {
         recent.clear()
+        innerTubeXCooldownUntilMs = 0L
+        innerTubeXConsecutiveFailures.set(0)
     }
+
+    private const val INNERTUBEX_TIMEOUT_MS = 8_000L
+    private const val INNERTUBEX_COOLDOWN_MS = 5 * 60_000L
+
+    @Volatile
+    private var innerTubeXCooldownUntilMs = 0L
+    private val innerTubeXConsecutiveFailures = AtomicInteger(0)
 
     private const val TAG = "HelloMusic"
 
@@ -441,7 +452,26 @@ object StreamResolver {
     private suspend fun resolveUncached(videoId: String): Stream {
         val resolveStart = MonotonicClock.nowMs()
         val stream = try {
-            timed("$videoId InnerTubeX") { innerTubeXStreamAllowingUploads(videoId) }
+            val now = MonotonicClock.nowMs()
+            val itxStream = if (now < innerTubeXCooldownUntilMs) {
+                TrackLog.d(TAG, "Skipping InnerTubeX for $videoId (in cooldown for ${(innerTubeXCooldownUntilMs - now) / 1000}s)")
+                null
+            } else {
+                var timedOut = false
+                val result = timed("$videoId InnerTubeX") {
+                    withTimeoutOrNull(INNERTUBEX_TIMEOUT_MS) {
+                        innerTubeXStreamAllowingUploads(videoId)
+                    }.also { if (it == null && MonotonicClock.nowMs() - now >= INNERTUBEX_TIMEOUT_MS - 100) timedOut = true }
+                }
+                if (result != null) {
+                    innerTubeXConsecutiveFailures.set(0)
+                } else if (timedOut || innerTubeXConsecutiveFailures.incrementAndGet() >= 2) {
+                    innerTubeXCooldownUntilMs = MonotonicClock.nowMs() + INNERTUBEX_COOLDOWN_MS
+                    TrackLog.w(TAG, "InnerTubeX unavailable for $videoId (timedOut=$timedOut); cooling down for ${INNERTUBEX_COOLDOWN_MS / 1000}s")
+                }
+                result
+            }
+            itxStream
                 ?.let { found ->
                     // A live broadcast's adaptive URL is one window of a stream
                     // that keeps growing: it plays the few seconds that exist

@@ -56,10 +56,10 @@ internal object TvStage {
     val Immersive = 276.dp
     val ImmersiveCentreY = 246.dp
 
-    /** With lyrics or the queue beside it. */
+    /** With lyrics or the queue beside it, vertically centred with its title & artist on 540 dp. */
     val Side = 272.dp
-    val SideCentreX = 212.dp
-    val SideCentreY = 226.dp
+    val SideCentreX = 206.dp
+    val SideCentreY = 245.dp
 }
 
 /**

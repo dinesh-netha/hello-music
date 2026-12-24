@@ -53,10 +53,19 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import androidx.media3.session.MediaController
 import com.music.hellomusic.R
+import com.music.hellomusic.data.YtMusicRepository
 import com.music.hellomusic.data.model.BrowseType
+import com.music.hellomusic.data.model.SearchFilter
+import com.music.hellomusic.data.model.SearchResult
 import com.music.hellomusic.data.model.Song
+import com.music.hellomusic.data.settings.AppSettings
 import com.music.hellomusic.data.settings.TvSettings
 import com.music.hellomusic.playback.PlayerState
+import com.music.hellomusic.playback.playSongs
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 import com.music.hellomusic.ui.MainViewModel
 import com.music.hellomusic.ui.theme.HelloMusicTheme
 import com.music.hellomusic.ui.tv.components.LocalTvChrome
@@ -86,12 +95,12 @@ import kotlinx.coroutines.delay
 
 /** The places the app can be. [isPage] is false for the player, which opens over the pages. */
 enum class TvDestination(val label: String, val isPage: Boolean = true) {
+    NOW_PLAYING("Now Playing", isPage = false),
     LISTEN_NOW("Listen Now"),
     BROWSE("Browse"),
     VIDEOS("Videos"),
     RADIO("Radio"),
     LIBRARY("Library"),
-    NOW_PLAYING("Now Playing", isPage = false),
     SEARCH("Search"),
 
     /** Reached from the profile menu, not the navigation bar. */
@@ -99,8 +108,16 @@ enum class TvDestination(val label: String, val isPage: Boolean = true) {
     ;
 
     companion object {
-        /** The navigation bar, in order. */
-        val tabs: List<TvDestination> = entries - SETTINGS
+        /** The navigation bar, in order (Search on the left of Listen Now). */
+        val tabs: List<TvDestination> = listOf(
+            SEARCH,
+            LISTEN_NOW,
+            BROWSE,
+            VIDEOS,
+            RADIO,
+            LIBRARY,
+            NOW_PLAYING,
+        )
     }
 }
 
@@ -125,7 +142,11 @@ fun TvApp(
     catalog: TvCatalog = rememberTvCatalog(),
 ) {
     val setupVersionCompleted by TvSettings.tvSetupVersionCompleted.collectAsState()
-    var isRunningSetup by remember(setupVersionCompleted) { mutableStateOf(setupVersionCompleted == 0) }
+    val savedLanguages by AppSettings.musicLanguages.collectAsState()
+    var isRunningSetup by remember(setupVersionCompleted) {
+        mutableStateOf(setupVersionCompleted < 2 || savedLanguages.isEmpty())
+    }
+    val appScope = androidx.compose.runtime.rememberCoroutineScope()
     var isNowPlayingOpen by remember { mutableStateOf(false) }
     // The video the player was opened for, until it has started showing it.
     var openedForVideo by remember { mutableStateOf<String?>(null) }
@@ -219,7 +240,37 @@ fun TvApp(
             if (setup) {
                 com.music.hellomusic.ui.tv.onboarding.TvSetupScreen(
                     viewModel = viewModel,
-                    onComplete = { isRunningSetup = false },
+                    onComplete = {
+                        isRunningSetup = false
+                        val chosen = AppSettings.musicLanguages.value
+                        if (chosen.isNotEmpty()) {
+                            viewModel.refresh(MainViewModel.Feed.HOME)
+                            catalog.showVideos(force = true)
+                            if (playerState.song == null) {
+                                appScope.launch {
+                                    val fetched = coroutineScope {
+                                        chosen.take(3).map { lang ->
+                                            async {
+                                                YtMusicRepository.search("$lang hit songs", SearchFilter.SONGS)
+                                                    .getOrDefault(emptyList())
+                                                    .mapNotNull { res ->
+                                                        when (res) {
+                                                            is SearchResult.TopTrack -> res.song
+                                                            is SearchResult.Track -> res.song
+                                                            is SearchResult.Browse -> null
+                                                        }
+                                                    }
+                                            }
+                                        }.awaitAll()
+                                    }
+                                    val tracks = fetched.flatten().distinctBy { it.videoId }.take(25)
+                                    if (tracks.isNotEmpty()) {
+                                        mediaController?.playSongs(tracks, 0)
+                                    }
+                                }
+                            }
+                        }
+                    },
                 )
             } else {
                 Box(modifier = Modifier.fillMaxSize()) {
@@ -590,6 +641,7 @@ private fun TvMainShell(
                 onSelect = select,
                 onOpenNowPlaying = { openNowPlaying(null) },
                 onOpenProfile = { profileOpen = true },
+                onOpenSettings = { select(TvDestination.SETTINGS) },
                 modifier = Modifier
                     .align(Alignment.TopCenter)
                     .zIndex(10f)

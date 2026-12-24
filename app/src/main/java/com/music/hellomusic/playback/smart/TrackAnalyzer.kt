@@ -223,7 +223,11 @@ class TrackAnalyzer(private val context: Context, private val cache: AudioCache)
 
     private fun discardsOf(key: String): Int = discarded[key] ?: 0
 
-    private val executor = Executors.newSingleThreadExecutor { runnable ->
+    private val releaseLock = Any()
+
+    // Two concurrent workers so the current track and the upcoming track
+    // analyze in parallel instead of serializing behind one long decode.
+    private val executor = Executors.newFixedThreadPool(2) { runnable ->
         Thread(runnable, "hellomusic-smart-analysis").apply {
             isDaemon = true
             priority = Thread.NORM_PRIORITY
@@ -396,7 +400,9 @@ class TrackAnalyzer(private val context: Context, private val cache: AudioCache)
             cache.requestAnalysisHead(analysisUri)
             return
         }
-        if (!running.add(trackId)) return
+        synchronized(releaseLock) {
+            if (!running.add(trackId)) return
+        }
 
         executor.execute {
             try {
@@ -485,14 +491,16 @@ class TrackAnalyzer(private val context: Context, private val cache: AudioCache)
                     provisional.remove(trackId)
                 }
             } finally {
-                running.remove(trackId)
-                // The session holds the model's arena and a parsed ONNX graph in native heap for
-                // as long as it is open, which a backgrounded music player cannot justify between
-                // transitions. Released the moment nothing is in flight; reloading costs under a
-                // second against an analysis that already takes several.
-                if (running.isEmpty()) {
-                    tracker.release()
-                    vocals.release()
+                synchronized(releaseLock) {
+                    running.remove(trackId)
+                    // The session holds the model's arena and a parsed ONNX graph in native heap for
+                    // as long as it is open, which a backgrounded music player cannot justify between
+                    // transitions. Released the moment nothing is in flight; reloading costs under a
+                    // second against an analysis that already takes several.
+                    if (running.isEmpty()) {
+                        tracker.release()
+                        vocals.release()
+                    }
                 }
             }
         }

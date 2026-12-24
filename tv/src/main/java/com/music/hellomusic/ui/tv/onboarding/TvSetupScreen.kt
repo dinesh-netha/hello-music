@@ -64,7 +64,17 @@ import com.music.hellomusic.ui.tv.theme.TvMidnightPalette
 import com.music.hellomusic.ui.tv.theme.TvOledPalette
 import com.music.hellomusic.ui.tv.theme.TvType
 
-private enum class SetupStep { Welcome, SignIn, Appearance, Preferences, Done }
+private enum class SetupStep { Welcome, Languages, SignIn, Appearance, Preferences, Done }
+
+private val TvMusicLanguageOptions = listOf(
+    "Telugu",
+    "Hindi",
+    "English",
+    "Tamil",
+    "Malayalam",
+    "Kannada",
+    "Punjabi",
+)
 
 /**
  * First-run setup, in the manner of Apple TV's: one decision per screen, a
@@ -79,12 +89,14 @@ fun TvSetupScreen(
 ) {
     var step by remember { mutableStateOf(SetupStep.Welcome) }
     var theme by remember { mutableStateOf(AppThemeOption.fromId(TvSettings.tvTheme.value)) }
+    var selectedLanguages by remember { mutableStateOf(AppSettings.musicLanguages.value) }
 
     val finish = {
+        AppSettings.setMusicLanguages(selectedLanguages)
         TvSettings.setTvPersonalization(
             nickname = TvSettings.tvNickname.value,
             themeId = theme.id,
-            version = 1,
+            version = 2,
         )
         onComplete()
     }
@@ -109,9 +121,19 @@ fun TvSetupScreen(
                 message = "Your music, made for the big screen.",
                 hero = { TvAppMark(size = 106.dp) },
             ) {
-                TvSetupButton("Continue", initialFocus = true) { step = SetupStep.SignIn }
+                TvSetupButton("Continue", initialFocus = true) { step = SetupStep.Languages }
                 TvSetupButton("Set Up Later") { finish() }
             }
+            SetupStep.Languages -> TvLanguagesStep(
+                selected = selectedLanguages,
+                onToggle = { lang ->
+                    selectedLanguages = if (lang in selectedLanguages) selectedLanguages - lang else selectedLanguages + lang
+                },
+                onContinue = {
+                    AppSettings.setMusicLanguages(selectedLanguages)
+                    step = SetupStep.SignIn
+                },
+            )
             SetupStep.SignIn -> TvSignInStep(
                 viewModel = viewModel,
                 onContinue = { step = SetupStep.Appearance },
@@ -200,6 +222,36 @@ private fun TvSetupButton(text: String, initialFocus: Boolean = false, onClick: 
             .fillMaxWidth()
             .tvInitialFocus(initialFocus),
     )
+}
+
+@Composable
+private fun TvLanguagesStep(
+    selected: Set<String>,
+    onToggle: (String) -> Unit,
+    onContinue: () -> Unit,
+) {
+    TvSetupPage(
+        title = "Favourite Music Languages",
+        message = "Pick one or more languages to personalize and play your favourite songs.",
+        hero = {
+            Column(
+                modifier = Modifier.width(416.dp),
+                verticalArrangement = Arrangement.spacedBy(5.dp),
+            ) {
+                TvMusicLanguageOptions.forEachIndexed { index, lang ->
+                    val isSelected = lang in selected
+                    TvListRow(
+                        title = lang,
+                        value = if (isSelected) "Selected" else "",
+                        modifier = if (index == 0) Modifier.tvInitialFocus() else Modifier,
+                        onClick = { onToggle(lang) },
+                    )
+                }
+            }
+        },
+    ) {
+        TvSetupButton(if (selected.isEmpty()) "Skip" else "Continue (${selected.size})", onClick = onContinue)
+    }
 }
 
 @Composable

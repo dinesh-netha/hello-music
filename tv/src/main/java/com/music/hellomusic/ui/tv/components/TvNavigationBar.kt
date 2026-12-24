@@ -10,6 +10,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -21,6 +22,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -88,6 +90,7 @@ fun TvNavigationBar(
     onSelect: (TvDestination) -> Unit,
     onOpenNowPlaying: () -> Unit,
     onOpenProfile: () -> Unit,
+    onOpenSettings: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     // Pages fill the screen from its top edge so they can scroll under this bar,
@@ -132,8 +135,8 @@ fun TvNavigationBar(
                     LaunchedEffect(focused) {
                         if (!focused) return@LaunchedEffect
                         focusedTab = tab
+                        delay(TAB_SETTLE_MS)
                         if (tab.isPage && destination != tab) {
-                            delay(TAB_SETTLE_MS)
                             onSelect(tab)
                         }
                     }
@@ -168,6 +171,11 @@ fun TvNavigationBar(
                 }
             }
         }
+        TvSettingsButton(
+            selected = destination == TvDestination.SETTINGS,
+            onClick = onOpenSettings,
+            modifier = Modifier.align(Alignment.CenterEnd).then(downToContent),
+        )
     }
 }
 
@@ -223,6 +231,33 @@ private fun Modifier.layoutWidth(width: () -> Dp): Modifier = layout { measurabl
     val px = width().roundToPx()
     val placeable = measurable.measure(constraints.copy(minWidth = px, maxWidth = px))
     layout(px, placeable.height) { placeable.place(0, 0) }
+}
+
+/** Settings button positioned directly to the left of Listen Now. */
+@Composable
+private fun TvSettingsButton(
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val interaction = remember { MutableInteractionSource() }
+    val focused by interaction.collectIsFocusedAsState()
+    Box(
+        modifier = modifier
+            .size(TvDimensions.NavHeight)
+            .tvLift(interaction, CircleShape, focusedScale = 1.12f, elevation = 12.dp, parallax = true)
+            .tvClick(interaction, onClick = onClick)
+            .semantics { contentDescription = "Settings" }
+            .background(if (focused) TvGlass.Platter else if (selected) TvGlass.FillSelected else TvGlass.Bar),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            imageVector = Icons.Rounded.Settings,
+            contentDescription = null,
+            tint = if (focused) TvGlass.OnPlatter else if (selected) Color.White else TvGlass.OnBar,
+            modifier = Modifier.size(18.dp),
+        )
+    }
 }
 
 /** The account's picture at the bar's leading edge; opens the profile menu. */
