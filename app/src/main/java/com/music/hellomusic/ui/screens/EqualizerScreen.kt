@@ -1,12 +1,14 @@
 package com.music.hellomusic.ui.screens
 
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.ui.semantics.Role
+import com.music.hellomusic.ui.components.SettingsRadio
 import com.music.hellomusic.ui.icons.SfIcons
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
@@ -21,7 +23,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.automirrored.rounded.ShowChart
 import androidx.compose.material.icons.rounded.Tune
@@ -111,7 +112,6 @@ fun EqualizerScreen(
             .verticalScroll(rememberScrollState())
             .padding(contentPadding),
     ) {
-        SettingsPageTitle(stringResource(R.string.equalizer))
         SettingsGroup(
             footer = stringResource(R.string.equalizer_footer),
             topSpacing = 0.dp,
@@ -295,7 +295,7 @@ private fun TonePad(
 ) {
     val haptics = rememberHaptics()
     val dotColor = MaterialTheme.colorScheme.onSurfaceVariant
-    val puckColor = MaterialTheme.colorScheme.background
+    val puckColor = Color.White
     val shadowColor = Color.Black.copy(alpha = 0.16f)
     val steps = EqLayout.TONE_STEPS
 
@@ -454,7 +454,7 @@ private fun ToneReadout(x: Int, y: Int) {
 /** Zero has no sign; anything else wears one, so the direction reads at a glance. */
 private fun signed(value: Int): String = if (value > 0) "+$value" else value.toString()
 
-/** A row that is one of a set, ticked when it is the one in force. */
+/** A row that is one of a set, marked when it is the one in force. */
 @Composable
 private fun ChoiceRow(
     label: String,
@@ -466,7 +466,7 @@ private fun ChoiceRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(enabled = enabled) {
+            .selectable(selected = selected, enabled = enabled, role = Role.RadioButton) {
                 if (!selected) {
                     haptics.play(Haptic.Select)
                     onClick()
@@ -481,14 +481,7 @@ private fun ChoiceRow(
             color = MaterialTheme.colorScheme.onBackground,
             modifier = Modifier.weight(1f),
         )
-        if (selected) {
-            Icon(
-                imageVector = SfIcons.Check,
-                contentDescription = stringResource(R.string.selected),
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(22.dp),
-            )
-        }
+        SettingsRadio(selected = selected)
     }
 }
 
@@ -565,7 +558,7 @@ private fun BandFader(
     val haptics = rememberHaptics()
     val trackColor = MaterialTheme.colorScheme.outline
     val fillColor = MaterialTheme.colorScheme.primary
-    val knobColor = MaterialTheme.colorScheme.background
+    val knobColor = Color.White
     val range = EqLayout.MANUAL_RANGE_DB
     // See [TonePad]: the gesture block outlives the composition that made it.
     // [onChange] too, and that one matters most: the caller's lambda closes
@@ -700,7 +693,7 @@ private fun BalanceControl(
     val haptics = rememberHaptics()
     val trackColor = MaterialTheme.colorScheme.outline
     val fillColor = MaterialTheme.colorScheme.primary
-    val knobColor = MaterialTheme.colorScheme.background
+    val knobColor = Color.White
     // See [TonePad]: the gesture block outlives the composition that made it.
     val latest by rememberUpdatedState(balance)
     val currentOnChange by rememberUpdatedState(onChange)
@@ -814,7 +807,6 @@ fun EqualizerPresetPage(
             .verticalScroll(rememberScrollState())
             .padding(contentPadding),
     ) {
-        SettingsPageTitle(stringResource(R.string.equalizer_preset))
         ChoiceGroup(
             // Custom is a state the bands can be in, not a curve anyone can
             // choose, so it is only ever listed when it is the one in force.

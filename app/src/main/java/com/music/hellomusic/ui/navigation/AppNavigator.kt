@@ -58,6 +58,22 @@ sealed interface AppRoute {
 
     /** Settings -> Appearance -> Dynamic Island customisation. */
     data object DynamicIslandSettings : AppRoute
+
+    /**
+     * Whether this is Settings or one of the pages of settings under it: those
+     * share a palette, a centred title in the bar and a slide between them. A
+     * new page of settings belongs in here.
+     */
+    val isSettingsPage: Boolean
+        get() = when (this) {
+            Settings, is SettingsSection, is SettingsChoice,
+            AccountScrobbling, Discord, Sources, ListenTogether,
+            DriveBackup, DriveDevices, Equalizer, EqualizerPresets, DynamicIslandSettings,
+            -> true
+            DrivingMode, Replay, History, Spotify, Downloads, Moods,
+            is LibraryShowAll, is ArtistShelf,
+            -> false
+        }
 }
 
 /**

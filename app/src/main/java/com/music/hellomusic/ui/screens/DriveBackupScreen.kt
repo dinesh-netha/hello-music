@@ -185,8 +185,6 @@ fun DriveBackupScreen(
             .verticalScroll(rememberScrollState())
             .padding(contentPadding),
     ) {
-        SettingsPageTitle(stringResource(R.string.drive_backup_title))
-
         if (!available) {
             SettingsGroup(topSpacing = 0.dp) {
                 SettingsRow(icon = SfIcons.CloudOff, title = stringResource(R.string.drive_backup_unavailable))
@@ -224,7 +222,7 @@ fun DriveBackupScreen(
             }
         }
 
-        Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 16.dp)) {
+        Column(Modifier.padding(start = GROUP_INSET, end = GROUP_INSET, top = 16.dp)) {
             PrimaryButton(
                 text = stringResource(R.string.drive_sync_now),
                 enabled = ready && !running,

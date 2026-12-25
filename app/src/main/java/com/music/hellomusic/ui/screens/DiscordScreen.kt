@@ -211,8 +211,6 @@ fun DiscordScreen(
             .verticalScroll(rememberScrollState())
             .padding(contentPadding),
     ) {
-        SettingsPageTitle(stringResource(R.string.discord))
-
         DiscordAccountCard(
             connected = connected,
             name = name,
@@ -420,7 +418,7 @@ private fun DiscordAccountCard(
             .clip(GroupShape)
             .background(cardColor)
             .then(if (connected) Modifier else Modifier.clickable(onClick = onConnect))
-            .padding(horizontal = 14.dp, vertical = 12.dp),
+            .padding(horizontal = ROW_INSET, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.size(52.dp)) {
@@ -490,10 +488,6 @@ private fun DiscordAccountCard(
                 overflow = TextOverflow.Ellipsis,
             )
         }
-        if (!connected) {
-            Spacer(Modifier.width(8.dp))
-            Chevron()
-        }
     }
 }
 
@@ -503,16 +497,16 @@ private fun NoticeCard(text: String, onDismiss: () -> Unit) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            // Same 26dp gap SettingsGroup leaves above itself, so this sits in
+            // Same 24dp gap SettingsGroup leaves above itself, so this sits in
             // the rhythm of the groups either side of it.
-            .padding(start = GROUP_INSET, end = GROUP_INSET, top = 26.dp),
+            .padding(start = GROUP_INSET, end = GROUP_INSET, top = 24.dp),
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(GroupShape)
                 .background(MaterialTheme.colorScheme.surfaceVariant)
-                .padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 4.dp),
+                .padding(start = ROW_INSET, end = ROW_INSET, top = 15.dp, bottom = 4.dp),
         ) {
             Text(
                 text = text,
