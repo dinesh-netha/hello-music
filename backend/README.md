@@ -338,8 +338,9 @@ Every one of these is optional — `config/config.go` carries the same defaults.
 | `JAM_REQUEST_MAX_BYTES` | `16384` | Maximum REST request size. |
 | `JAM_WEBSOCKET_MAX_BYTES` | `131072` | Maximum incoming WebSocket message size. |
 | `JAM_CONNECTION_IDLE_MS` | `900000` | Close a WebSocket that sends no message for 15 minutes. |
-| `JAM_ALLOWED_ORIGINS` | *(none)* | Comma-separated browser Origin allowlist. Native clients send no Origin and remain supported. |
-| `JAM_TRUST_PROXY` | `false` | Read `X-Forwarded-For` for rate limiting only when a trusted proxy terminates requests. |
+| `JAM_ALLOWED_ORIGINS` | *(none)* | Comma-separated browser origins to allow as well as Hello Music's own (`https://hellomusic.in` and the Windows app). Native clients send no Origin and remain supported. |
+| `JAM_TRUST_PROXY` | `false`, `true` on Render | Read the visitor's address from the proxy's headers, for rate limiting. Only for a server that a trusted proxy fronts. |
+| `JAM_CLIENT_IP_HEADER` | *(none)*, `CF-Connecting-IP` on Render | The header the proxy writes the visitor's address to. Without one, the last `X-Forwarded-For` entry is used. Name only a header that visitors can't set themselves. |
 | `JAM_PUBLIC_ORIGIN` | *(none)* | Public origin emitted verbatim in invite deep links, e.g. `https://party.example.com`. Set it when TLS terminates upstream and `X-Forwarded-Proto` may be rewritten or dropped along the way. |
 | `PORT` | `8000` | Port the server listens on. |
 | `RELEASE_ADMIN_TOKEN` | *(none)* | Signs in to `/admin`. At least 24 characters; shorter or unset turns the admin API off (`503`). The blueprint has Render generate it. |
