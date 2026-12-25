@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 
 	"github.com/dinesh-netha/hello-music/backend/config"
 )
@@ -115,5 +116,32 @@ func TestClientIPReadsTheConfiguredHeader(t *testing.T) {
 				t.Fatalf("clientIP = %q, want %q", got, c.want)
 			}
 		})
+	}
+}
+
+func TestIsBlockedReadsTheLimitWithoutSpendingIt(t *testing.T) {
+	limiter := newIPRateLimiter(time.Minute, 2, 10)
+	const ip, other = "203.0.113.7", "203.0.113.8"
+
+	for i := 0; i < 5; i++ {
+		if limiter.IsBlocked(ip) {
+			t.Fatal("asking must not use up the limit")
+		}
+	}
+	limiter.Allow(ip)
+	if limiter.IsBlocked(ip) {
+		t.Fatal("one of two tries used, yet blocked")
+	}
+	limiter.Allow(ip)
+	if !limiter.IsBlocked(ip) {
+		t.Fatal("both tries used, yet not blocked")
+	}
+	if limiter.IsBlocked(other) {
+		t.Fatal("another address was blocked too")
+	}
+
+	limiter.entries[ip] = ipRateEntry{started: time.Now().Add(-2 * time.Minute), count: 2}
+	if limiter.IsBlocked(ip) {
+		t.Fatal("still blocked after the window passed")
 	}
 }
