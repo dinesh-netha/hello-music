@@ -19,6 +19,7 @@ import com.music.hellomusic.data.canvas.SpotifyToken
 import com.music.hellomusic.data.innertube.StreamResolver
 import com.music.hellomusic.data.lyrics.LyricsSource
 import com.music.hellomusic.data.sources.SourceKind
+import com.music.hellomusic.data.sources.StreamFormat
 import com.music.hellomusic.playback.AutoMixVisualFeed
 import com.music.hellomusic.playback.EqLayout
 import com.music.hellomusic.playback.SpatialAudioMode
@@ -47,7 +48,7 @@ import kotlinx.coroutines.flow.asStateFlow
  * above it are skipped.
  */
 fun AudioQuality.permits(kind: SourceKind): Boolean = when (this) {
-    AudioQuality.LOSSLESS -> true
+    AudioQuality.LOSSLESS, AudioQuality.HI_RES_LOSSLESS -> true
     // No lossless answer is wanted here, and a source that can serve one is
     // the slow half of the list: an addon fronting several catalogues walks
     // all of them before it answers, which is seconds spent to land on a
@@ -55,6 +56,16 @@ fun AudioQuality.permits(kind: SourceKind): Boolean = when (this) {
     AudioQuality.HIGH -> !kind.canServeLossless
     AudioQuality.MEDIUM, AudioQuality.LOW -> kind == SourceKind.YOUTUBE
 }
+
+/**
+ * Whether a stream of [format] fits under this ceiling, for a source [permits]
+ * has already let through. Only [AudioQuality.LOSSLESS] has anything to say: it
+ * promises no more than 24-bit/48 kHz, and a 24/192 copy costs four times that.
+ * A format that states no sample rate is let through, since refusing on a guess
+ * would turn away the CD-quality copies most sources serve without saying so.
+ */
+fun AudioQuality.permits(format: StreamFormat): Boolean =
+    this != AudioQuality.LOSSLESS || !format.exceedsLosslessTier
 
 /**
  * PCM format requested from Media3's AudioTrack sink.
@@ -143,16 +154,39 @@ enum class DownloadQuality(
     val perTrack: String,
     /** Whether a source's bit-exact file is worth keeping, or a transcode will do. */
     val keepsLossless: Boolean,
+    /** As [AudioQuality.typicalKbps]. */
+    val typicalKbps: Int,
+    /** What a pick is saved as; see [AudioQuality.stored] for why the top rung is "LOSSLESS". */
+    val stored: String,
 ) {
-    STANDARD(128, "Standard", "~128 kbps Opus · fits more on the device", "~4 MB", false),
-    HIGH(Int.MAX_VALUE, "High", "Best audio on offer; source quality first", "~8 MB", false),
+    STANDARD(128, "Standard", "~128 kbps Opus · fits more on the device", "~4 MB", false, 128, "STANDARD"),
+    HIGH(Int.MAX_VALUE, "High Quality", "Best audio on offer; source quality first", "~8 MB", false, 320, "HIGH"),
     LOSSLESS(
         Int.MAX_VALUE,
         "Lossless",
-        "Bit-exact if a source has it, best Opus if not",
-        "~35 MB",
+        "Up to 24-bit/48 kHz if a source has it, best Opus if not",
+        "≤ 48 MB",
         true,
+        losslessKbps(24, 48_000),
+        "LOSSLESS_48",
     ),
+    HI_RES_LOSSLESS(
+        Int.MAX_VALUE,
+        "Hi-Res Lossless",
+        "Up to 24-bit/192 kHz if a source has it, best Opus if not",
+        "≤ 194 MB",
+        true,
+        losslessKbps(24, 192_000),
+        "LOSSLESS",
+    ),
+    ;
+
+    /** As [AudioQuality.estimatedMegabytes]. */
+    fun estimatedMegabytes(seconds: Int): Int = megabytesFor(typicalKbps, seconds)
+
+    companion object {
+        fun fromStored(value: String?): DownloadQuality? = entries.firstOrNull { it.stored == value }
+    }
 }
 
 enum class ThemeMode(val label: String) {
@@ -235,11 +269,11 @@ object AppSettings {
     /**
      * Quality ceilings, one per kind of connection — the point of the split is
      * that Wi-Fi can stay on Lossless while mobile data is capped. Both
-     * default to Lossless; the mobile plan is the user's to budget, not ours
+     * default to the top rung; the mobile plan is the user's to budget, not ours
      * to assume.
      */
-    val audioQualityWifi = MutableStateFlow(AudioQuality.LOSSLESS)
-    val audioQualityCellular = MutableStateFlow(AudioQuality.LOSSLESS)
+    val audioQualityWifi = MutableStateFlow(AudioQuality.HI_RES_LOSSLESS)
+    val audioQualityCellular = MutableStateFlow(AudioQuality.HI_RES_LOSSLESS)
 
     /** Allowed duration difference when replacing a playing stream with one from a source. */
     val upgradeLengthSlackSeconds = MutableStateFlow(DEFAULT_UPGRADE_LENGTH_SLACK_SECONDS)
@@ -257,11 +291,11 @@ object AppSettings {
      * Data spend on a download is [wifiOnlyDownloads]' problem, not this
      * setting's, which is what lets this one be purely about the file.
      *
-     * Defaults to [DownloadQuality.LOSSLESS] because that is what the download
+     * Defaults to [DownloadQuality.HI_RES_LOSSLESS] because that is what the download
      * path already did on an uncapped connection, and [migrateDownloadQuality]
      * keeps it that way for the people it didn't.
      */
-    val downloadQuality = MutableStateFlow(DownloadQuality.LOSSLESS)
+    val downloadQuality = MutableStateFlow(DownloadQuality.HI_RES_LOSSLESS)
 
     /**
      * Refuse to start a download while the connection charges for data.
@@ -1430,8 +1464,7 @@ object AppSettings {
     }
 
     private fun readQuality(key: String): AudioQuality {
-        val stored = prefs.getString(key, null) ?: return AudioQuality.LOSSLESS
-        return runCatching { AudioQuality.valueOf(stored) }.getOrDefault(AudioQuality.LOSSLESS)
+        return AudioQuality.fromStored(prefs.getString(key, null)) ?: AudioQuality.HI_RES_LOSSLESS
     }
 
     /**
@@ -1452,14 +1485,14 @@ object AppSettings {
     private fun migrateDownloadQuality() {
         if (prefs.contains(KEY_QUALITY_DOWNLOAD)) return
         // Was derived from the old `losslessAudio` switch, which defaulted to
-        // on; LOSSLESS is what that produced for all but the few installs that
+        // on; the top rung is what that produced for all but the few installs that
         // had turned it off, and is the default a fresh install gets anyway.
-        prefs.edit().putString(KEY_QUALITY_DOWNLOAD, DownloadQuality.LOSSLESS.name).apply()
+        prefs.edit().putString(KEY_QUALITY_DOWNLOAD, DownloadQuality.HI_RES_LOSSLESS.stored).apply()
     }
 
     private fun readDownloadQuality(): DownloadQuality {
-        val stored = prefs.getString(KEY_QUALITY_DOWNLOAD, null) ?: return DownloadQuality.LOSSLESS
-        return runCatching { DownloadQuality.valueOf(stored) }.getOrDefault(DownloadQuality.LOSSLESS)
+        return DownloadQuality.fromStored(prefs.getString(KEY_QUALITY_DOWNLOAD, null))
+            ?: DownloadQuality.HI_RES_LOSSLESS
     }
 
     /**
@@ -1507,12 +1540,12 @@ object AppSettings {
 
     fun setAudioQualityWifi(value: AudioQuality) {
         audioQualityWifi.value = value
-        prefs.edit().putString(KEY_QUALITY_WIFI, value.name).apply()
+        prefs.edit().putString(KEY_QUALITY_WIFI, value.stored).apply()
     }
 
     fun setAudioQualityCellular(value: AudioQuality) {
         audioQualityCellular.value = value
-        prefs.edit().putString(KEY_QUALITY_CELLULAR, value.name).apply()
+        prefs.edit().putString(KEY_QUALITY_CELLULAR, value.stored).apply()
     }
 
     fun setUpgradeLengthSlackSeconds(value: Int) {
@@ -1526,7 +1559,7 @@ object AppSettings {
 
     fun setDownloadQuality(value: DownloadQuality) {
         downloadQuality.value = value
-        prefs.edit().putString(KEY_QUALITY_DOWNLOAD, value.name).apply()
+        prefs.edit().putString(KEY_QUALITY_DOWNLOAD, value.stored).apply()
     }
 
     fun setWifiOnlyDownloads(value: Boolean) {

@@ -35,9 +35,6 @@ import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.FileDownloadOff
 import androidx.compose.material.icons.rounded.DragHandle
 import androidx.compose.material.icons.rounded.Storage
-import androidx.compose.material.icons.rounded.Extension
-import androidx.compose.material.icons.rounded.GraphicEq
-import androidx.compose.material.icons.rounded.PlayCircle
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -170,7 +167,7 @@ fun SourcesScreen(
     val ceiling = if (metered == true) cellularQuality else wifiQuality
 
     /** Whether the ceiling in force right now would cap a lossless stream anyway. */
-    val cappedByQuality = ceiling != AudioQuality.LOSSLESS
+    val cappedByQuality = !ceiling.wantsLossless
     // Asked of the kinds themselves rather than of the module specifically, so
     // a source added later answers this on its own terms instead of being
     // invisible to it.
@@ -182,8 +179,6 @@ fun SourcesScreen(
             .verticalScroll(rememberScrollState())
             .padding(contentPadding),
     ) {
-        SettingsPageTitle(stringResource(R.string.source))
-
         SettingsGroup(
             header = stringResource(R.string.sources_order_header),
             footer = buildString {
@@ -488,6 +483,10 @@ private fun ReorderableAddons(
  */
 private const val SWAP_THRESHOLD = 0.6f
 
+/** The column each source's place in the order is written in, and the gap after it. */
+private val POSITION_WIDTH = 18.dp
+private val POSITION_GAP = 12.dp
+
 /**
  * The one row on this screen that adds something rather than describing
  * something.
@@ -504,19 +503,18 @@ private fun AddSourceRow(onClick: () -> Unit) {
             .fillMaxWidth()
             .clickable(onClick = onClick)
             .heightIn(min = 60.dp)
-            .padding(horizontal = ROW_INSET, vertical = 10.dp),
+            .padding(horizontal = ROW_INSET, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        // Aligned with the numbers above it rather than with their icons, so
-        // the plus reads as belonging to the same column the list is indexed by.
-        Spacer(Modifier.width(24.dp))
+        // In the column of the numbers above it, so the plus reads as
+        // belonging to the list they index.
         Icon(
             imageVector = SfIcons.Add,
             contentDescription = null,
             tint = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.size(ICON_SIZE),
+            modifier = Modifier.size(POSITION_WIDTH),
         )
-        Spacer(Modifier.width(ICON_GAP))
+        Spacer(Modifier.width(POSITION_GAP))
         Column(Modifier.weight(1f)) {
             Text(
                 text = stringResource(R.string.add_addon),
@@ -527,7 +525,6 @@ private fun AddSourceRow(onClick: () -> Unit) {
                 text = stringResource(R.string.add_addon_detail),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 2,
             )
         }
     }
@@ -582,17 +579,16 @@ private fun BluetoothCodecPermissionRow() {
                 }
             }
             .heightIn(min = 60.dp)
-            .padding(horizontal = ROW_INSET, vertical = 10.dp),
+            .padding(horizontal = ROW_INSET, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Spacer(Modifier.width(24.dp))
         Icon(
             imageVector = SfIcons.Bluetooth,
             contentDescription = null,
             tint = if (denied) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
-            modifier = Modifier.size(ICON_SIZE),
+            modifier = Modifier.size(POSITION_WIDTH),
         )
-        Spacer(Modifier.width(ICON_GAP))
+        Spacer(Modifier.width(POSITION_GAP))
         Column(Modifier.weight(1f)) {
             Text(
                 text = stringResource(
@@ -627,7 +623,7 @@ private fun SourceRow(
     awaitingOutput: LosslessOutput.State? = null,
     /** Which of the two ceilings [ceiling] is, so the row can name it. */
     onMetered: Boolean = false,
-    ceiling: AudioQuality = AudioQuality.LOSSLESS,
+    ceiling: AudioQuality = AudioQuality.HI_RES_LOSSLESS,
     /**
      * The drag grip, for a row whose position is the user's to set. Passed in
      * rather than drawn here because the gesture belongs to the list that knows
@@ -645,7 +641,7 @@ private fun SourceRow(
             .fillMaxWidth()
             .clickable(enabled = onClick != null) { onClick?.invoke() }
             .heightIn(min = 60.dp)
-            .padding(horizontal = ROW_INSET, vertical = 10.dp),
+            .padding(horizontal = ROW_INSET, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
@@ -653,25 +649,10 @@ private fun SourceRow(
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier
-                .width(18.dp)
+                .width(POSITION_WIDTH)
                 .alpha(if (dimmed) 0.4f else 1f),
         )
-        Spacer(Modifier.width(6.dp))
-        Icon(
-            imageVector = when (config.kind) {
-                SourceKind.ADDON -> SfIcons.Extension
-                SourceKind.CUSTOM_MODULE -> SfIcons.Extension
-                SourceKind.MODULE -> SfIcons.Extension
-                SourceKind.JIOSAAVN -> SfIcons.GraphicEq // or some other icon
-                SourceKind.YOUTUBE -> SfIcons.PlayCircle
-            },
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onBackground,
-            modifier = Modifier
-                .size(ICON_SIZE)
-                .alpha(if (dimmed) 0.4f else 1f),
-        )
-        Spacer(Modifier.width(ICON_GAP))
+        Spacer(Modifier.width(POSITION_GAP))
         Column(
             Modifier
                 .weight(1f)
@@ -816,16 +797,6 @@ private fun SourceRow(
         }
     }
 }
-
-@Composable
-private fun AudioQuality.localizedLabel(): String = stringResource(
-    when (this) {
-        AudioQuality.LOW -> R.string.low
-        AudioQuality.MEDIUM -> R.string.medium
-        AudioQuality.HIGH -> R.string.high
-        AudioQuality.LOSSLESS -> R.string.lossless
-    },
-)
 
 /** The second line of a row: what this source is, or what is wrong with it. */
 @Composable

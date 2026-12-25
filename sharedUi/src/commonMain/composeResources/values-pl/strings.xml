@@ -29,6 +29,7 @@
     <string name="downgraded_from">↓ z %1$s</string>
     <string name="drag_to_reorder">Przeciągnij, aby zmienić kolejność</string>
     <string name="failed">Błąd</string>
+    <string name="audio_info">Informacje o dźwięku</string>
     <string name="hi_res_lossless">Hi-Res Lossless</string>
     <string name="high_quality">Wysoka jakość</string>
     <string name="high_quality_upgrading">Wysoka jakość, uaktualnianie</string>
@@ -122,7 +123,6 @@
     <string name="translate_lyrics">Przetłumacz tekst</string>
     <string name="translating_lyrics_to">Tłumaczenie na %1$s…</string>
     <string name="up_next">Następne</string>
-    <string name="upgrading_quality">Uaktualnianie jakości</string>
     <string name="waiting">oczekiwanie</string>
     <string name="widget_next">Dalej</string>
     <string name="widget_previous">Poprzedni</string>

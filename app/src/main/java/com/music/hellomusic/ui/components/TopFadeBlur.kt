@@ -110,6 +110,70 @@ fun TopFadeBlur(
     )
 }
 
+/** How much of the page's colour lies over the blur behind a pinned title. */
+private const val TITLE_VEIL = 0.78f
+
+/** The same with no blur under it, where only the colour keeps the rows off the title. */
+private const val TITLE_VEIL_SOLID = 0.96f
+
+/**
+ * The scroll edge of a page whose title stays up in the bar — Settings and
+ * everything under it.
+ *
+ * [TopFadeBlur] is spent by the time it reaches the controls, which suits
+ * circles that carry their own material and not a line of bare text. This one
+ * holds its blur, and the page's colour over it, for the whole of the bar and
+ * gives out only below it. At rest there is nothing behind it but the page, so
+ * it cannot be seen until a row scrolls under it.
+ *
+ * With [blurred] off it is the colour alone.
+ */
+@OptIn(ExperimentalHazeApi::class)
+@Composable
+fun PinnedTitleBackdrop(
+    hazeState: HazeState,
+    pageColor: Color,
+    blurred: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(topBarHeight() + TopBarContentGap)
+            .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+            .drawWithContent {
+                drawContent()
+                drawRect(pageColor, alpha = if (blurred) TITLE_VEIL else TITLE_VEIL_SOLID)
+                // Whole behind the bar, then eased out across the gap under it.
+                val run = TopBarContentGap.toPx() * 1.5f
+                drawRect(
+                    Brush.verticalGradient(
+                        colorStops = Array(FOOT_FADE_STOPS + 1) { i ->
+                            val t = i / FOOT_FADE_STOPS.toFloat()
+                            t to Color.Black.copy(alpha = 1f - EaseInOut.transform(t))
+                        },
+                        startY = size.height - run,
+                        endY = size.height,
+                    ),
+                    blendMode = BlendMode.DstIn,
+                )
+            }
+            .then(
+                if (blurred) {
+                    Modifier.hazeEffect(state = hazeState) {
+                        backgroundColor = pageColor
+                        tints = emptyList()
+                        blurRadius = BLUR_MAX
+                        noiseFactor = 0f
+                        inputScale = HazeInputScale.Fixed(0.33f)
+                    }
+                } else {
+                    Modifier
+                },
+            ),
+    )
+}
+
 /**
  * The uniform glass used by ordinary top bars.
  *

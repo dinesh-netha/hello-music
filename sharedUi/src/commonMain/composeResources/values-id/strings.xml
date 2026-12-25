@@ -29,6 +29,7 @@
     <string name="downgraded_from">↓ dari %1$s</string>
     <string name="drag_to_reorder">Seret untuk mengatur ulang urutan</string>
     <string name="failed">Gagal</string>
+    <string name="audio_info">Info Audio</string>
     <string name="hi_res_lossless">Hi-Res Lossless</string>
     <string name="high_quality">Kualitas tinggi</string>
     <string name="high_quality_upgrading">Kualitas tinggi, meningkatkan</string>
@@ -122,7 +123,6 @@
     <string name="translate_lyrics">Terjemahkan lirik</string>
     <string name="translating_lyrics_to">Menerjemahkan ke %1$s…</string>
     <string name="up_next">Berikutnya</string>
-    <string name="upgrading_quality">Meningkatkan kualitas</string>
     <string name="waiting">menunggu</string>
     <string name="widget_next">Berikutnya</string>
     <string name="widget_previous">Sebelumnya</string>

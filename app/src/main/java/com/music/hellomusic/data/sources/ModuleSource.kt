@@ -352,7 +352,7 @@ class ModuleSource(
      */
     private fun settingsFor(request: StreamRequest): Map<String, String> = mapOf(
         "quality" to request.tier,
-        "fallbackMode" to if (request is StreamRequest.Lossless) "strict" else "flexible",
+        "fallbackMode" to if (request.wantsLossless) "strict" else "flexible",
         // Whether an immersive rendition is wanted at all, which the tier
         // above cannot express: `LOSSLESS` is a statement about bit-exactness
         // and Atmos is not bit-exact, so a module reading only the tier has to
@@ -371,7 +371,7 @@ class ModuleSource(
 
     private val StreamRequest.tier: String
         get() = when (this) {
-            is StreamRequest.Lossless -> LOSSLESS
+            is StreamRequest.Lossless, is StreamRequest.HiResLossless -> LOSSLESS
             is StreamRequest.Best -> HIGH
             is StreamRequest.Capped -> if (maxKbps <= LOW_CEILING_KBPS) LOW else HIGH
         }

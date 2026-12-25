@@ -33,6 +33,7 @@
     <string name="downgraded_from">↓ from %1$s</string>
     <string name="drag_to_reorder">Drag to reorder</string>
     <string name="failed">Failed</string>
+    <string name="audio_info">Audio Info</string>
     <string name="hi_res_lossless">Hi-Res Lossless</string>
     <string name="high_quality">High quality</string>
     <string name="high_quality_upgrading">High quality, upgrading</string>
@@ -128,7 +129,6 @@
     <string name="translate_lyrics">Translate lyrics</string>
     <string name="translating_lyrics_to">Translating to %1$s…</string>
     <string name="up_next">Up next</string>
-    <string name="upgrading_quality">Upgrading quality</string>
     <string name="waiting">waiting</string>
     <string name="widget_next">Next</string>
     <string name="widget_previous">Previous</string>

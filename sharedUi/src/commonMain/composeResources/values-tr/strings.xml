@@ -29,6 +29,7 @@
     <string name="downgraded_from">↓ %1$s kaynağından</string>
     <string name="drag_to_reorder">Yeniden sıralamak için sürükleyin</string>
     <string name="failed">Başarısız</string>
+    <string name="audio_info">Ses Bilgisi</string>
     <string name="hi_res_lossless">Hi-Res Kayıpsız</string>
     <string name="high_quality">Yüksek kalite</string>
     <string name="high_quality_upgrading">Yüksek kalite, yükseltiliyor</string>
@@ -122,7 +123,6 @@
     <string name="translate_lyrics">Sözleri çevir</string>
     <string name="translating_lyrics_to">%1$s diline çevriliyor…</string>
     <string name="up_next">Sıradaki</string>
-    <string name="upgrading_quality">Kalite yükseltiliyor</string>
     <string name="waiting">bekliyor</string>
     <string name="widget_next">Sonraki</string>
     <string name="widget_previous">Önceki</string>

@@ -177,6 +177,17 @@ func (l *ipRateLimiter) Allow(ip string) bool {
 	return true
 }
 
+// IsBlocked reports whether ip has used up its limit, without counting this call.
+func (l *ipRateLimiter) IsBlocked(ip string) bool {
+	if l.limit <= 0 {
+		return false
+	}
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	entry, known := l.entries[ip]
+	return known && time.Since(entry.started) < l.window && entry.count >= l.limit
+}
+
 // rateKey is who a per-address limit counts against. One IPv6 customer is given
 // at least a whole /64, so counting single addresses would limit nobody.
 func rateKey(r *http.Request) string {

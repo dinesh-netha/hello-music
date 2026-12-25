@@ -2,11 +2,8 @@ package com.music.hellomusic.ui.player
 
 import android.content.Intent
 import android.graphics.Bitmap
-import androidx.annotation.StringRes
-import androidx.compose.ui.draw.blur
-import com.music.hellomusic.data.canvas.CanvasArtwork
-import com.music.hellomusic.data.canvas.CanvasRepository
-import com.music.hellomusic.data.canvas.CanvasSource
+import android.net.Uri
+import android.widget.Toast
 import com.music.hellomusic.ui.components.PillSegmentedControl
 import java.io.File
 import androidx.compose.foundation.Image
@@ -24,7 +21,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.IosShare
-import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -43,6 +39,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.semantics.Role
+import androidx.core.content.IntentCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.music.hellomusic.data.settings.AppSettings
 import com.music.hellomusic.ui.components.IosSwitch
@@ -68,12 +65,14 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.ui.platform.LocalConfiguration
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
- * The picked lines, drawn, with the two things you can do to the picture.
+ * The picked lines, drawn, and the ways to send the picture: straight to an
+ * Instagram story, to the gallery, or to any other app.
  *
  * Built on [PlayerDrawer] rather than on a `ModalBottomSheet` for the same reason
  * as every other sheet in this package: it is inside the player, which is itself
@@ -82,8 +81,9 @@ import kotlinx.coroutines.withContext
  * material, the drag-to-dismiss gesture and the scrim fade for free.
  *
  * The render happens on a background dispatcher and the preview is a plain
- * `Image` of the result — no second layout pass, no offscreen Compose, and the
- * identical pixels that the Save and Share buttons then write to disk.
+ * `Image` of the result — no second layout pass, no offscreen Compose. Save and
+ * Share draw the same layout again at up to twice the size, so what is written
+ * out is what the preview showed, only sharper.
  */
 @Composable
 internal fun AndroidLyricsShareSheet(
@@ -112,10 +112,12 @@ internal fun AndroidLyricsShareSheet(
     val videoPossible = timeline != null
     val isVideo = asVideo && timeline != null
     var saving by remember(request) { mutableStateOf(false) }
+    var preparing by remember(request) { mutableStateOf(false) }
 
     var painter by remember(request) { mutableStateOf<LyricsCardPainter?>(null) }
     LaunchedEffect(request, story, showLogo, background, asVideo) {
-        image = null
+        // The last picture stays up until the new one is ready: blanking it
+        // made every change of a setting flash. No painter means "drawing".
         painter = null
         failed = false
         saved = false
@@ -123,7 +125,11 @@ internal fun AndroidLyricsShareSheet(
             val paint = lyricsCardPainter(context, request, story, showLogo, transparent = false, simple = simple)
             image = withContext(Dispatchers.Default) { paint.render(null) }
             painter = paint
-        }.onFailure { failed = true }
+        }.onFailure {
+            // Another setting was tapped before this one was drawn: not a failure.
+            if (it is CancellationException) throw it
+            failed = true
+        }
     }
 
     // One export per look, reused by Save and Share alike.
@@ -141,13 +147,21 @@ internal fun AndroidLyricsShareSheet(
             exporting = false
         }
     }
+    val ready = image != null && painter != null && !exporting && !saving && !preparing
+    suspend fun fullSizeImage(): Bitmap? = runCatching {
+        renderLyricsShareExport(context, request, story, showLogo, simple)
+    }.getOrNull()
+
+    fun chooseApp(send: Intent) = context.startActivity(
+        Intent.createChooser(send, context.getString(R.string.share_your_lyrics)),
+    )
 
     PlayerDrawer(
         hazeState = hazeState,
         title = stringResource(R.string.lyrics_share_title),
         onDismiss = onDismiss,
         modifier = modifier,
-        titleGap = 2.dp,
+        titleGap = 12.dp,
         // Tall enough that Save and Share are on screen without a scroll.
         maxHeight = (LocalConfiguration.current.screenHeightDp * DRAWER_SCREEN_SHARE).dp,
         lightFrost = true,
@@ -157,38 +171,6 @@ internal fun AndroidLyricsShareSheet(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Text(
-                text = stringResource(R.string.lyrics_share_description),
-                style = MaterialTheme.typography.bodyMedium,
-                color = LightFrostInk.copy(alpha = 0.68f),
-                textAlign = TextAlign.Start,
-                modifier = Modifier.fillMaxWidth().padding(start = 4.dp),
-            )
-
-            PillSegmentedControl(
-                options = listOf(
-                    stringResource(R.string.lyrics_share_video),
-                    stringResource(R.string.lyrics_share_image),
-                ),
-                selectedIndex = if (asVideo && videoPossible) 0 else 1,
-                onSelect = {
-                    haptics.play(Haptic.Tap)
-                    asVideo = it == 0
-                },
-                disabled = if (videoPossible) emptySet() else setOf(0),
-                lightSurface = true,
-            )
-
-            PillSegmentedControl(
-                options = ShareBackground.entries.map { it.label },
-                selectedIndex = ShareBackground.entries.indexOf(background).coerceAtLeast(0),
-                onSelect = {
-                    haptics.play(Haptic.Tap)
-                    background = ShareBackground.entries[it]
-                },
-                lightSurface = true,
-            )
-
             val bitmap = image
             // The card is only as tall as its lines, so the frame follows it:
             // a strip comes out wide, a full verse narrow. Sized off the
@@ -216,23 +198,51 @@ internal fun AndroidLyricsShareSheet(
             } else {
                 Box(modifier = preview, contentAlignment = Alignment.Center) {
                     CardPreview(painter, bitmap, timeline.takeIf { isVideo }, Modifier.matchParentSize())
-                    if (exporting) ExportSpinner()
+                    if (exporting || painter == null && !failed) ExportSpinner()
                 }
             }
 
-            // Opens as a story; this switches between the two shapes.
-            ShareAction(
-                label = stringResource(if (story) R.string.lyrics_share_story_revert else R.string.lyrics_share_story),
-                icon = if (story) Icons.Rounded.Image else ImageVector.vectorResource(R.drawable.ic_instagram),
-                accent = false,
-                enabled = image != null,
-                plainFill = PlainFill,
-                plainForeground = LightFrostInk,
+            Row(
                 modifier = Modifier.fillMaxWidth(),
-                onClick = {
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                PillSegmentedControl(
+                    options = listOf(
+                        stringResource(R.string.lyrics_share_format_story),
+                        stringResource(R.string.lyrics_share_format_card),
+                    ),
+                    selectedIndex = if (story) 0 else 1,
+                    onSelect = {
+                        haptics.play(Haptic.Tap)
+                        story = it == 0
+                    },
+                    lightSurface = true,
+                    modifier = Modifier.weight(1f),
+                )
+                PillSegmentedControl(
+                    options = listOf(
+                        stringResource(R.string.lyrics_share_video),
+                        stringResource(R.string.lyrics_share_image),
+                    ),
+                    selectedIndex = if (asVideo && videoPossible) 0 else 1,
+                    onSelect = {
+                        haptics.play(Haptic.Tap)
+                        asVideo = it == 0
+                    },
+                    disabled = if (videoPossible) emptySet() else setOf(0),
+                    lightSurface = true,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+
+            PillSegmentedControl(
+                options = ShareBackground.entries.map { it.label },
+                selectedIndex = ShareBackground.entries.indexOf(background).coerceAtLeast(0),
+                onSelect = {
                     haptics.play(Haptic.Tap)
-                    story = !story
+                    background = ShareBackground.entries[it]
                 },
+                lightSurface = true,
             )
 
             Row(
@@ -270,6 +280,46 @@ internal fun AndroidLyricsShareSheet(
                 )
             }
 
+            // Only for the 9:16 picture: a strip of a card is not a story.
+            if (story) {
+                ShareAction(
+                    label = stringResource(R.string.lyrics_share_instagram),
+                    icon = ImageVector.vectorResource(R.drawable.ic_instagram),
+                    accent = false,
+                    enabled = ready,
+                    plainFill = LightFrostInk,
+                    plainForeground = Color.White,
+                    modifier = Modifier.fillMaxWidth(),
+                    onClick = {
+                        val drawn = image
+                        if (drawn != null) {
+                            haptics.play(Haptic.Tap)
+                            failed = false
+                            scope.launch {
+                                // The picture at 1080×1920, a story's own size:
+                                // anything larger Instagram only scales down again.
+                                val file = if (isVideo) {
+                                    videoFile()?.let { shareVideoIntent(context, it) }
+                                } else {
+                                    cacheForSharing(context, drawn, STORY_FILE_NAME)?.let(::sendIntent)
+                                }
+                                val media = file?.let { IntentCompat.getParcelableExtra(it, Intent.EXTRA_STREAM, Uri::class.java) }
+                                if (file == null || media == null) {
+                                    failed = true
+                                    return@launch
+                                }
+                                val opened = instagramStoryIntent(context, media, file.type.orEmpty())
+                                    ?.let { runCatching { context.startActivity(it) }.isSuccess } == true
+                                if (!opened) {
+                                    Toast.makeText(context, R.string.lyrics_share_no_instagram, Toast.LENGTH_SHORT).show()
+                                    chooseApp(file)
+                                }
+                            }
+                        }
+                    },
+                )
+            }
+
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -278,7 +328,7 @@ internal fun AndroidLyricsShareSheet(
                     label = stringResource(R.string.save),
                     icon = Icons.Rounded.Download,
                     accent = false,
-                    enabled = image != null && !exporting && !saving,
+                    enabled = ready,
                     plainFill = PlainFill,
                     plainForeground = LightFrostInk,
                     modifier = Modifier.weight(1f),
@@ -290,25 +340,24 @@ internal fun AndroidLyricsShareSheet(
                     busy = saving,
                     busyLabel = stringResource(R.string.lyrics_share_saving),
                     onClick = {
-                        val drawn = image
-                        if (drawn != null) {
-                            haptics.play(Haptic.Tap)
-                            saved = false
-                            saving = true
-                            scope.launch {
-                                val done = try {
-                                    if (isVideo) {
-                                        val video = videoFile()
-                                        video != null && saveVideoToGallery(context, video, request.song.title)
-                                    } else {
-                                        saveToGallery(context, drawn, request.song.title, LYRICS_FILE_PREFIX)
-                                    }
-                                } finally {
-                                    saving = false
+                        haptics.play(Haptic.Tap)
+                        failed = false
+                        saved = false
+                        saving = true
+                        scope.launch {
+                            val done = try {
+                                if (isVideo) {
+                                    val video = videoFile()
+                                    video != null && saveVideoToGallery(context, video, request.song.title)
+                                } else {
+                                    val full = fullSizeImage()
+                                    full != null && saveToGallery(context, full, request.song.title, LYRICS_FILE_PREFIX)
                                 }
-                                if (!done) failed = true
-                                saved = done
+                            } finally {
+                                saving = false
                             }
+                            if (!done) failed = true
+                            saved = done
                         }
                     },
                 )
@@ -316,28 +365,34 @@ internal fun AndroidLyricsShareSheet(
                     label = stringResource(R.string.share),
                     icon = Icons.Rounded.IosShare,
                     accent = false,
-                    enabled = image != null && !exporting && !saving,
-                    plainFill = LightFrostInk,
-                    plainForeground = Color.White,
+                    enabled = ready,
+                    // One solid button: Instagram's while it is there, else this one.
+                    plainFill = if (story) PlainFill else LightFrostInk,
+                    plainForeground = if (story) LightFrostInk else Color.White,
+                    busy = preparing,
+                    busyLabel = stringResource(R.string.share),
                     modifier = Modifier.weight(1f),
                     onClick = {
-                        val drawn = image
-                        if (drawn != null) {
-                            haptics.play(Haptic.Tap)
-                            scope.launch {
-                                val send = if (isVideo) {
+                        haptics.play(Haptic.Tap)
+                        failed = false
+                        preparing = true
+                        scope.launch {
+                            val send = try {
+                                if (isVideo) {
                                     videoFile()?.let { shareVideoIntent(context, it) }
                                 } else {
-                                    cacheForSharing(context, drawn, LYRICS_FILE_NAME)?.let(::sendIntent)
+                                    fullSizeImage()
+                                        ?.let { cacheForSharing(context, it, LYRICS_FILE_NAME) }
+                                        ?.let(::sendIntent)
                                 }
-                                if (send == null) {
-                                    failed = true
-                                    saved = false
-                                } else {
-                                    context.startActivity(
-                                        Intent.createChooser(send, context.getString(R.string.share_your_lyrics)),
-                                    )
-                                }
+                            } finally {
+                                preparing = false
+                            }
+                            if (send == null) {
+                                failed = true
+                                saved = false
+                            } else {
+                                chooseApp(send)
                             }
                         }
                     },
@@ -356,9 +411,12 @@ internal fun AndroidLyricsShareSheet(
  */
 private const val LYRICS_FILE_NAME = "lyrics.png"
 
+/** Instagram's copy, so a share to another app can't replace it mid-read. */
+private const val STORY_FILE_NAME = "lyrics-story.png"
+
 /**
- * What the card sits on: the player's gradient, or one of the song's animated
- * covers — which turns Save and Share into a video.
+ * What the words sit on: the song's colours — its artwork blurred for a story,
+ * the player's own backdrop for a card — or a plain dark ground.
  */
 private enum class ShareBackground(val label: String) {
     GRADIENT("Gradient"),
@@ -424,16 +482,10 @@ private fun CardPreview(
 private const val DRAWER_SCREEN_SHARE = 0.92f
 
 /** The preview's height, as a share of the screen's. */
-private const val PREVIEW_SCREEN_SHARE = 0.3f
+private const val PREVIEW_SCREEN_SHARE = 0.39f
 
 /** A beat on the finished verse before the preview loops back to the start. */
 private const val PREVIEW_REST_MS = 1_200L
-
-/** The black over the Canvas clip in the preview: the export's 60% dim. */
-private const val CLIP_SCRIM = 0.4f
-
-/** About the blur the export draws, at the preview's size. */
-private val PREVIEW_BLUR = 10.dp
 
 /** One fill for the sheet's plain controls on white frosted glass. */
 private val PlainFill = Color.Black.copy(alpha = 0.06f)

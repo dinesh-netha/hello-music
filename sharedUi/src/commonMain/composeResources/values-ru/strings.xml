@@ -29,6 +29,7 @@
     <string name="downgraded_from">↓ с %1$s</string>
     <string name="drag_to_reorder">Перетащите, чтобы изменить порядок</string>
     <string name="failed">Ошибка</string>
+    <string name="audio_info">Об аудио</string>
     <string name="hi_res_lossless">Hi-Res Lossless</string>
     <string name="high_quality">Высокое качество</string>
     <string name="high_quality_upgrading">Высокое качество, улучшение</string>
@@ -122,7 +123,6 @@
     <string name="translate_lyrics">Перевести текст</string>
     <string name="translating_lyrics_to">Перевод на %1$s…</string>
     <string name="up_next">Далее</string>
-    <string name="upgrading_quality">Улучшение качества</string>
     <string name="waiting">ожидание</string>
     <string name="widget_next">Далее</string>
     <string name="widget_previous">Назад</string>

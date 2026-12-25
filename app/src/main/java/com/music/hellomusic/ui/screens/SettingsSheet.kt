@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -46,7 +47,6 @@ import androidx.compose.material.icons.rounded.BlurOn
 import androidx.compose.material.icons.rounded.Brightness4
 import androidx.compose.material.icons.rounded.Cached
 import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.DeleteSweep
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.FileDownload
@@ -89,15 +89,14 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
 import com.music.hellomusic.ui.components.IosSwitch
+import com.music.hellomusic.ui.components.SettingsRadio
+import com.music.hellomusic.ui.components.SettingsSlider
+import com.music.hellomusic.ui.components.overhang
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -122,6 +121,7 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -132,6 +132,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.viewinterop.AndroidView
 import com.music.hellomusic.AppIcon
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLinkStyles
@@ -142,6 +145,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -195,7 +199,7 @@ import java.util.Locale
 
 /**
  * Grouped settings, in the shape phones have taught people to expect: inset
- * cards of rows, a leading glyph per row, the current value on the right, and a
+ * cards of rows, each its title over what it does and is set to, and a
  * plain-language footer under any group whose effect isn't obvious from its
  * title. Anything with more than two choices opens a sheet rather than pushing
  * a row of chips into the layout.
@@ -485,14 +489,13 @@ fun SettingsScreen(
             .verticalScroll(scrollState)
             .padding(contentPadding),
     ) {
-        SettingsPageTitle(stringResource(section?.title ?: R.string.settings))
         if (section == null) {
             SearchField(
                 query = searchQuery,
                 onQueryChange = { searchQuery = it },
                 onSubmit = {},
                 placeholder = stringResource(R.string.settings_search_hint),
-                modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 4.dp),
+                modifier = Modifier.padding(horizontal = GROUP_INSET),
             )
 
             SearchableSettingsGroup(search) {
@@ -558,7 +561,7 @@ fun SettingsScreen(
                 // being a setting of its own, so it reads as part of Sources.
                 val directSourceTitle = stringResource(R.string.direct_source_stream)
                 // Drawn like the animated-cover cellular line: no icon, no divider.
-                row(directSourceTitle, "addon", "direct", "prefetch", "read-ahead", divided = false) {
+                row(directSourceTitle, "addon", "direct", "prefetch", "read-ahead") {
                     // Off for the length of a party: holding every fetch until a
                     // track is about to play would leave this phone behind the
                     // others at each sync — see [DirectSourceGate.isActive].
@@ -682,7 +685,7 @@ fun SettingsScreen(
                     availableUpdateVersion = availableUpdate?.version,
                     checkingUpdates = checkingUpdates,
                     onBadgeClick = triggerUpdateCheck,
-                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 14.dp),
+                    modifier = Modifier.padding(horizontal = GROUP_INSET, vertical = 24.dp),
                 )
             }
         }
@@ -707,7 +710,7 @@ fun SettingsScreen(
             // of its own — same treatment as Play animated cover over
             // cellular gets under Animated cover art.
             val downloadWifiOnlyTitle = stringResource(R.string.download_wifi_only)
-            row(downloadWifiOnlyTitle, "wi-fi", "cellular", divided = false) {
+            row(downloadWifiOnlyTitle, "wi-fi", "cellular") {
                 SettingsSubRow(
                     title = downloadWifiOnlyTitle,
                     checked = wifiOnlyDownloads,
@@ -834,7 +837,7 @@ fun SettingsScreen(
                     options = OutputPcmMode.entries.map(OutputPcmMode::label),
                     selectedIndex = OutputPcmMode.entries.indexOf(outputPcmMode),
                     onSelect = { AppSettings.setOutputPcmMode(OutputPcmMode.entries[it]) },
-                    modifier = Modifier.padding(start = TEXT_INSET, end = ROW_INSET, bottom = 14.dp),
+                    modifier = CONTROL_PADDING,
                 )
             }
             val preferUsbDacTitle = stringResource(R.string.prefer_usb_dac)
@@ -878,7 +881,7 @@ fun SettingsScreen(
             // belong to Bit-perfect output, so neither is divided from it.
             dacVolume?.let { volume ->
                 val dacVolumeTitle = stringResource(R.string.dac_volume)
-                row(dacVolumeTitle, "volume", "usb", "dac", divided = false) {
+                row(dacVolumeTitle, "volume", "usb", "dac") {
                     SliderRow(
                         icon = SfIcons.VolumeUp,
                         title = dacVolumeTitle,
@@ -893,7 +896,7 @@ fun SettingsScreen(
             }
             if (bitPerfectMode == BitPerfectMode.USB_DIRECT) {
                 val fixedVolumeTitle = stringResource(R.string.usb_allow_fixed_volume)
-                row(fixedVolumeTitle, "volume", "usb", "dac", divided = false) {
+                row(fixedVolumeTitle, "volume", "usb", "dac") {
                     SettingsSubRow(
                         title = fixedVolumeTitle,
                         subtitle = stringResource(R.string.usb_allow_fixed_volume_subtitle),
@@ -906,7 +909,7 @@ fun SettingsScreen(
             }
             if (bitPerfectMode != BitPerfectMode.OFF && bitPerfectMode.isSupported) {
                 val convertTitle = stringResource(R.string.convert_for_limited_dac)
-                row(convertTitle, "convert", "resample", "usb", "dac", "bitperfect", divided = false) {
+                row(convertTitle, "convert", "resample", "usb", "dac", "bitperfect") {
                     SettingsSubRow(
                         title = convertTitle,
                         subtitle = stringResource(R.string.convert_for_limited_dac_subtitle),
@@ -986,22 +989,21 @@ fun SettingsScreen(
                     )
                     if (smartFade) {
                         val artwork by AppSettings.autoMixArtwork.collectAsStateWithLifecycle()
+                        RowDivider()
                         SettingsSubRow(
                             title = artTransitionTitle,
                             subtitle = stringResource(R.string.automix_art_transition_subtitle),
                             checked = artwork.artTransition,
                             onCheckedChange = AppSettings::setAutoMixArtTransition,
                             enabled = !bitPerfectReady,
-                            subtitleEndPadding = 12.dp,
                         )
+                        RowDivider()
                         SettingsSubRow(
                             title = miniArtTransitionTitle,
                             subtitle = stringResource(R.string.automix_mini_art_transition_subtitle),
                             checked = artwork.miniPlayerTransition,
                             onCheckedChange = AppSettings::setAutoMixMiniPlayerTransition,
                             enabled = !bitPerfectReady,
-                            titleMaxLines = 2,
-                            subtitleEndPadding = 12.dp,
                         )
                     }
                 }
@@ -1275,7 +1277,7 @@ fun SettingsScreen(
                     options = ThemeMode.entries.map { it.localizedLabel() },
                     selectedIndex = ThemeMode.entries.indexOf(theme),
                     onSelect = { AppSettings.setThemeMode(ThemeMode.entries[it]) },
-                    modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),
+                    modifier = CONTROL_PADDING,
                 )
             }
             val fontTitle = stringResource(R.string.font)
@@ -1346,11 +1348,7 @@ fun SettingsScreen(
                         onSelect = { index ->
                             AppSettings.setPerformanceRefreshRate(supportedRefreshRates[index])
                         },
-                        modifier = Modifier.padding(
-                            start = TEXT_INSET,
-                            end = ROW_INSET,
-                            bottom = 14.dp,
-                        ),
+                        modifier = CONTROL_PADDING,
                     )
                 }
             }
@@ -1440,7 +1438,7 @@ fun SettingsScreen(
             // frames of its own. Reduce dynamic blur turns it off.
             if (liquidGlass && liquidGlassSupported) {
                 val glassPerformanceTitle = stringResource(R.string.glass_performance)
-                row(glassPerformanceTitle, "glass", "performance", "refraction", "frosted", "lag", divided = false) {
+                row(glassPerformanceTitle, "glass", "performance", "refraction", "frosted", "lag") {
                     SettingsSubRow(
                         title = glassPerformanceTitle,
                         checked = glassPerformance,
@@ -1448,7 +1446,7 @@ fun SettingsScreen(
                     )
                 }
                 val progressiveBlurTitle = stringResource(R.string.progressive_blur)
-                row(progressiveBlurTitle, "blur", "status bar", "top", divided = false) {
+                row(progressiveBlurTitle, "blur", "status bar", "top") {
                     SettingsSubRow(
                         icon = SfIcons.BlurOn,
                         title = progressiveBlurTitle,
@@ -1522,7 +1520,7 @@ fun SettingsScreen(
                     options = PlayerTheme.entries.map { it.localizedLabel() },
                     selectedIndex = PlayerTheme.entries.indexOf(playerTheme),
                     onSelect = { AppSettings.setPlayerTheme(PlayerTheme.entries[it]) },
-                    modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),
+                    modifier = CONTROL_PADDING,
                 )
             }
             val animatedCoverArtTitle = stringResource(R.string.animated_cover_art)
@@ -1550,7 +1548,7 @@ fun SettingsScreen(
             // that cost repeated on every loop — see AppSettings.canvasOverCellular.
             if (animatedCanvas) {
                 val coverCellularTitle = stringResource(R.string.animated_cover_cellular)
-                row(coverCellularTitle, "canvas", "cellular", divided = false) {
+                row(coverCellularTitle, "canvas", "cellular") {
                     SettingsSubRow(
                         title = coverCellularTitle,
                         checked = canvasOverCellular,
@@ -1558,24 +1556,8 @@ fun SettingsScreen(
                     )
                 }
                 val spotifyCanvasTitle = stringResource(R.string.integrate_spotify_canvas)
-                row(spotifyCanvasTitle, "spotify", "canvas", divided = false) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable(onClick = onSpotifyCanvasAuth)
-                            .padding(start = ROW_INSET, end = ROW_INSET, top = 4.dp, bottom = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            text = spotifyCanvasTitle,
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = MaterialTheme.colorScheme.onBackground,
-                            modifier = Modifier.weight(1f),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        Chevron()
-                    }
+                row(spotifyCanvasTitle, "spotify", "canvas") {
+                    SettingsRow(title = spotifyCanvasTitle, onClick = onSpotifyCanvasAuth)
                 }
             }
             val artistSignaturesTitle = stringResource(R.string.artist_signatures)
@@ -1595,26 +1577,13 @@ fun SettingsScreen(
             }
             if (signatureApiEnabled) {
                 val signatureUrlTitle = stringResource(R.string.artist_signatures_url)
-                row(signatureUrlTitle, "signature", "api", "url", divided = false) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable(onClick = onEditSignatureApi)
-                            .padding(start = ROW_INSET, end = ROW_INSET, top = 4.dp, bottom = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            text = signatureApiUrl.ifBlank {
-                                stringResource(R.string.artist_signatures_unconfigured)
-                            },
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = MaterialTheme.colorScheme.onBackground,
-                            modifier = Modifier.weight(1f),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        Chevron()
-                    }
+                row(signatureUrlTitle, "signature", "api", "url") {
+                    SettingsRow(
+                        title = signatureApiUrl.ifBlank {
+                            stringResource(R.string.artist_signatures_unconfigured)
+                        },
+                        onClick = onEditSignatureApi,
+                    )
                 }
             }
             // This row replaced the old "Synced lyrics" switch, which is still
@@ -1670,7 +1639,6 @@ fun SettingsScreen(
                             .sortedBy { it.ordinal }
                             .joinToString(", ") { it.label }
                             .ifEmpty { stringResource(R.string.no_lyrics_sources_enabled) },
-                        trailing = { Chevron() },
                         onClick = onLyricsSources,
                     )
                 }
@@ -1687,7 +1655,6 @@ fun SettingsScreen(
                                 AppCompatDelegate.getApplicationLocales().get(0) ?: Locale.getDefault(),
                             )
                         },
-                        trailing = { Chevron() },
                         onClick = onTranslationLanguage,
                     )
                 }
@@ -2308,25 +2275,6 @@ internal fun Context.countOfMonths(months: Int): String = if (months == 0) {
 }
 
 @Composable
-private fun AudioQuality.localizedLabel(): String = stringResource(
-    when (this) {
-        AudioQuality.LOW -> R.string.low
-        AudioQuality.MEDIUM -> R.string.medium
-        AudioQuality.HIGH -> R.string.high
-        AudioQuality.LOSSLESS -> R.string.lossless
-    },
-)
-
-@Composable
-private fun DownloadQuality.localizedLabel(): String = stringResource(
-    when (this) {
-        DownloadQuality.STANDARD -> R.string.standard
-        DownloadQuality.HIGH -> R.string.high
-        DownloadQuality.LOSSLESS -> R.string.lossless
-    },
-)
-
-@Composable
 private fun ThemeMode.localizedLabel(): String = stringResource(
     when (this) {
         ThemeMode.SYSTEM -> R.string.system
@@ -2443,7 +2391,7 @@ internal fun AccountCard(
                     else -> Modifier
                 },
             )
-            .padding(horizontal = 14.dp, vertical = 12.dp),
+            .padding(horizontal = ROW_INSET, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (account?.thumbnailUrl != null) {
@@ -2489,10 +2437,6 @@ internal fun AccountCard(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-        }
-        if (!signedIn) {
-            Spacer(Modifier.width(8.dp))
-            Chevron()
         }
     }
 }
@@ -2609,17 +2553,36 @@ private fun bitPerfectSubtitle(mode: BitPerfectMode, status: BitPerfectOutput.St
 
 // ---- Building blocks --------------------------------------------------------
 
-internal val GroupShape = RoundedCornerShape(14.dp)
-internal val GROUP_INSET = 16.dp
-internal val ROW_INSET = 16.dp
+internal val GroupShape = RoundedCornerShape(16.dp)
+internal val GROUP_INSET = 18.dp
+internal val ROW_INSET = 18.dp
 internal val ICON_SIZE = 22.dp
 internal val ICON_GAP = 14.dp
 
-/** Where a row's text starts — dividers are inset to match, as on iOS. */
-internal val TEXT_INSET = ROW_INSET + ICON_SIZE + ICON_GAP
+/** Above and below a row's text. */
+private val ROW_AIR = 15.dp
+
+/** Tall enough for a one-line row to be a comfortable target. */
+private val ROW_HEIGHT = 56.dp
+
+/** How much of its row a trailing switch takes up; the rest of its touch target overhangs. */
+private val TRAILING_HEIGHT = 30.dp
+
+/** Round a control drawn under the row that names it — a segmented control, the app icons. */
+private val CONTROL_PADDING = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 16.dp)
 
 /**
- * What is typed into the field under the Settings title, and whether anything
+ * Whether rows lead with their glyph. Off: rows are set as text alone, with the
+ * dividers starting where the text does. The glyphs stay named on every row, so
+ * turning this on is all it takes to have them back.
+ */
+private const val ROW_GLYPHS = false
+
+/** Where a row's text starts — dividers are inset to match. */
+private val TEXT_INSET = if (ROW_GLYPHS) ROW_INSET + ICON_SIZE + ICON_GAP else ROW_INSET
+
+/**
+ * What is typed into the field at the head of Settings, and whether anything
  * on the screen has answered to it.
  *
  * A blank query matches everything, so the screen with the field untouched is
@@ -2654,28 +2617,21 @@ private class SettingsGroupScope(
     private val search: SettingsSearch,
     private val header: String?,
 ) {
-    class Entry(val divided: Boolean, val content: @Composable () -> Unit)
-
-    val entries = mutableListOf<Entry>()
+    val entries = mutableListOf<@Composable () -> Unit>()
 
     /**
      * One searchable setting. [keywords] is everything somebody might type
      * looking for it: its title at least, plus whatever its subtitle or the
      * controls under it say that the title doesn't — "Spotify", say, for the
      * canvas link that lives under Animated cover art.
-     *
-     * [divided] is false for the rows drawn as part of the row above them
-     * rather than as settings in their own right, so they keep hugging their
-     * parent when both survive the filter.
      */
     fun row(
         vararg keywords: String?,
-        divided: Boolean = true,
         content: @Composable () -> Unit,
     ) {
         // The header counts for every row beneath it: searching "playback"
         // should turn up the playback group entire, not nothing at all.
-        if (search.matches(header, *keywords)) entries += Entry(divided, content)
+        if (search.matches(header, *keywords)) entries += content
     }
 }
 
@@ -2696,49 +2652,29 @@ private inline fun SearchableSettingsGroup(
     search: SettingsSearch,
     header: String? = null,
     footer: String? = null,
-    topSpacing: Dp = 26.dp,
+    topSpacing: Dp = GROUP_GAP,
     content: @Composable SettingsGroupScope.() -> Unit,
 ) {
     val scope = SettingsGroupScope(search, header)
     scope.content()
     if (scope.entries.isEmpty()) return
-    // A category's page is titled by its large heading; the header over its
-    // first card would only say the same word again. The card takes the
-    // header's place, straight under the heading, as on Account's page.
+    // A category's page is titled by the bar; the header over its first card
+    // would only say the same word again, so the card takes its place.
     val inPageHeader = header != null && search.inPage
     SettingsGroup(
         header = header.takeUnless { inPageHeader },
         footer = footer,
         topSpacing = if (inPageHeader) 0.dp else topSpacing,
     ) {
-        scope.entries.forEachIndexed { index, entry ->
-            when {
-                index > 0 && entry.divided -> RowDivider()
-                // An undivided row is drawn tight to the top because something
-                // it belongs to is usually above it. Filtered down to itself it
-                // has nothing to sit under, so it is given that room back.
-                index == 0 && !entry.divided -> Spacer(Modifier.height(10.dp))
-            }
-            CompositionLocalProvider(LocalSubRowStandalone provides entry.divided) {
-                entry.content()
-            }
+        scope.entries.forEachIndexed { index, row ->
+            if (index > 0) RowDivider()
+            row()
         }
     }
 }
 
-/**
- * The large heading a Settings page leads with, under the bar's own small one —
- * the main page's "Settings", and every page opened from it.
- */
-@Composable
-internal fun SettingsPageTitle(text: String) {
-    Text(
-        text = text,
-        style = MaterialTheme.typography.displayLarge,
-        color = MaterialTheme.colorScheme.onBackground,
-        modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 14.dp),
-    )
-}
+/** Between a group and the header or the group after it. */
+private val GROUP_GAP = 24.dp
 
 /**
  * One inset card of rows, with an uppercase header above and an optional
@@ -2749,20 +2685,22 @@ internal fun SettingsGroup(
     header: String? = null,
     footer: String? = null,
     /** Room above the card, where there is no [header] to provide it. */
-    topSpacing: Dp = 26.dp,
+    topSpacing: Dp = GROUP_GAP,
     content: @Composable () -> Unit,
 ) {
     if (header != null) {
         Text(
             text = header.uppercase(Locale.ROOT),
-            style = MaterialTheme.typography.labelSmall,
+            style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp, fontWeight = FontWeight.W600),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(
-                start = GROUP_INSET + 4.dp,
-                end = GROUP_INSET,
-                top = 26.dp,
-                bottom = 8.dp,
-            ),
+            modifier = Modifier
+                .padding(
+                    start = GROUP_INSET + ROW_INSET,
+                    end = GROUP_INSET + ROW_INSET,
+                    top = GROUP_GAP,
+                    bottom = 9.dp,
+                )
+                .semantics { heading() },
         )
     } else {
         Spacer(Modifier.height(topSpacing))
@@ -2782,9 +2720,9 @@ internal fun SettingsGroup(
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(
-                start = GROUP_INSET + 4.dp,
-                end = GROUP_INSET + 4.dp,
-                top = 8.dp,
+                start = GROUP_INSET + ROW_INSET,
+                end = GROUP_INSET + ROW_INSET,
+                top = 9.dp,
             ),
         )
     }
@@ -2794,7 +2732,7 @@ internal fun SettingsGroup(
 internal fun RowDivider() {
     HorizontalDivider(
         modifier = Modifier.padding(start = TEXT_INSET),
-        thickness = 0.5.dp,
+        thickness = 1.dp,
         color = MaterialTheme.colorScheme.outline,
     )
 }
@@ -2813,7 +2751,7 @@ private fun SubtitleWithAction(
         text = subtitle,
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
-        maxLines = 5,
+        modifier = Modifier.padding(top = 2.dp),
     )
     Text(
         text = action,
@@ -2825,16 +2763,15 @@ private fun SubtitleWithAction(
 }
 
 /**
- * The standard row: glyph, title, optional subtitle, and on the right either
- * [trailing] (a switch, say) or the current [value] followed by a chevron.
+ * The standard row: title, what it does, and the [value] it is set to, one
+ * under the other, with [trailing] — a switch, say — on the right.
  *
- * [iconPainter] is for the handful of rows whose glyph is a drawable rather
- * than a Material icon — the Dolby double-D, which is a mark and not something
- * to approximate with the nearest speaker outline. Exactly one of it and [icon]
- * is expected; the painter wins where both are given.
+ * [value] follows the description in a heavier cut of the same grey; with no
+ * description it takes its place.
  *
- * [iconContent] takes the glyph's place outright — the account row's avatar —
- * and wins over both.
+ * [icon] and [iconPainter] name the row's glyph, drawn only under [ROW_GLYPHS].
+ * [iconContent] is for a picture that says something the text doesn't — the
+ * account row's avatar — and is always drawn.
  */
 @Composable
 internal fun SettingsRow(
@@ -2856,36 +2793,30 @@ internal fun SettingsRow(
             .fillMaxWidth()
             .then(if (onClick != null && enabled) Modifier.clickable(onClick = onClick) else Modifier)
             .alpha(if (enabled) 1f else 0.45f)
-            .heightIn(min = 52.dp)
-            .padding(horizontal = ROW_INSET, vertical = 12.dp),
+            .heightIn(min = ROW_HEIGHT)
+            .padding(horizontal = ROW_INSET, vertical = ROW_AIR),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        val painter = iconPainter ?: icon?.let { rememberVectorPainter(it) }
         if (iconContent != null) {
             iconContent()
-        } else if (iconPainter != null) {
+            Spacer(Modifier.width(ICON_GAP))
+        } else if (ROW_GLYPHS && painter != null) {
             Icon(
-                painter = iconPainter,
+                painter = painter,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.onBackground,
                 modifier = Modifier.size(ICON_SIZE),
             )
-        } else if (icon != null) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onBackground,
-                modifier = Modifier.size(ICON_SIZE),
-            )
+            Spacer(Modifier.width(ICON_GAP))
         }
-        Spacer(Modifier.width(ICON_GAP))
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     text = title,
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onBackground,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false),
                 )
                 if (badge != null) {
                     Spacer(Modifier.width(8.dp))
@@ -2899,43 +2830,28 @@ internal fun SettingsRow(
                     text = subtitle,
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 5,
+                    modifier = Modifier.padding(top = 2.dp),
+                )
+            }
+            if (value != null) {
+                val described = subtitle != null || subtitleContent != null
+                Text(
+                    text = value,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = if (described) FontWeight.W600 else null,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = if (described) 4.dp else 2.dp),
                 )
             }
         }
-        Spacer(Modifier.width(12.dp))
         if (trailing != null) {
-            trailing()
-        } else if (value != null || onClick != null) {
-            if (value != null) {
-                Text(
-                    text = value,
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                )
-                Spacer(Modifier.width(4.dp))
-            }
-            Chevron()
+            Spacer(Modifier.width(14.dp))
+            Box(Modifier.overhang(TRAILING_HEIGHT)) { trailing() }
         }
     }
 }
 
-/**
- * Whether the [SettingsSubRow] being drawn is a row of its own, under a
- * divider or at the top of its card, rather than hanging off the row above.
- * Set per row by [SearchableSettingsGroup], which knows which rows are divided.
- */
-private val LocalSubRowStandalone = staticCompositionLocalOf { false }
-
-/**
- * A toggle that reads as part of the option above it rather than a setting
- * of its own: no icon, no divider, and pulled up close against its parent
- * instead of getting the same breathing room a full [SettingsRow] gets.
- *
- * Also drawn as a plain toggle row of its own, under a divider. There it gets
- * the same gap above its title as below it, or the title sits on the line.
- */
+/** A row that is one switch: the whole of it toggles, and [enabled] greys it out. */
 @Composable
 internal fun SettingsSubRow(
     title: String,
@@ -2945,62 +2861,24 @@ internal fun SettingsSubRow(
     badge: String? = null,
     subtitle: String? = null,
     enabled: Boolean = true,
-    indent: Dp = 0.dp,
-    titleMaxLines: Int = 1,
-    subtitleEndPadding: Dp = 0.dp,
 ) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(enabled = enabled) { onCheckedChange(!checked) }
-            .alpha(if (enabled) 1f else 0.45f)
-            .padding(
-                start = ROW_INSET + indent,
-                end = ROW_INSET,
-                top = if (LocalSubRowStandalone.current) 10.dp else 0.dp,
-                bottom = 10.dp,
-            ),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        if (icon != null) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onBackground,
-                modifier = Modifier.size(ICON_SIZE),
+    SettingsRow(
+        icon = icon,
+        title = title,
+        subtitle = subtitle,
+        badge = badge,
+        enabled = enabled,
+        // Still a button when it is off limits, so TalkBack says that it is.
+        modifier = if (enabled) Modifier else Modifier.clickable(enabled = false, onClick = {}),
+        onClick = { onCheckedChange(!checked) },
+        trailing = {
+            // The row is already dimmed, so the switch is not dimmed again.
+            IosSwitch(
+                checked = checked,
+                onCheckedChange = onCheckedChange.takeIf { enabled },
             )
-            Spacer(Modifier.width(ICON_GAP))
-        }
-        Column(modifier = Modifier.weight(1f)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onBackground,
-                    maxLines = titleMaxLines,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                if (badge != null) {
-                    Spacer(Modifier.width(8.dp))
-                    Badge(badge)
-                }
-            }
-            if (subtitle != null) {
-                Text(
-                    text = subtitle,
-                    modifier = Modifier.padding(end = subtitleEndPadding),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 5,
-                )
-            }
-        }
-        IosSwitch(
-            checked = checked,
-            onCheckedChange = onCheckedChange,
-            enabled = enabled,
-        )
-    }
+        },
+    )
 }
 
 /** Marks the connection whose ceiling is actually in force right now. */
@@ -3010,6 +2888,7 @@ internal fun Badge(text: String) {
         text = text.uppercase(Locale.ROOT),
         style = MaterialTheme.typography.labelSmall,
         color = MaterialTheme.colorScheme.primary,
+        maxLines = 1,
         modifier = Modifier
             .clip(RoundedCornerShape(5.dp))
             .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.16f))
@@ -3017,18 +2896,7 @@ internal fun Badge(text: String) {
     )
 }
 
-@Composable
-internal fun Chevron() {
-    Icon(
-        SfIcons.ChevronRight,
-        contentDescription = null,
-        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
-        modifier = Modifier.size(20.dp),
-    )
-}
-
 /** A continuous setting: label and current value on one line, track beneath. */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun SliderRow(
     icon: ImageVector,
@@ -3040,63 +2908,48 @@ internal fun SliderRow(
     steps: Int,
     subtitle: String? = null,
 ) {
-    val colors = SliderDefaults.colors(
-        thumbColor = MaterialTheme.colorScheme.primary,
-        activeTrackColor = MaterialTheme.colorScheme.primary,
-        inactiveTrackColor = MaterialTheme.colorScheme.outline,
-    )
-    Column(Modifier.padding(start = ROW_INSET, end = ROW_INSET, top = 12.dp, bottom = 4.dp)) {
+    Column(Modifier.padding(start = ROW_INSET, end = ROW_INSET, top = ROW_AIR, bottom = 6.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onBackground,
-                modifier = Modifier.size(ICON_SIZE),
-            )
-            Spacer(Modifier.width(ICON_GAP))
-            Column(Modifier.weight(1f)) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onBackground,
+            if (ROW_GLYPHS) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onBackground,
+                    modifier = Modifier.size(ICON_SIZE),
                 )
-                if (subtitle != null) {
-                    Text(
-                        text = subtitle,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
+                Spacer(Modifier.width(ICON_GAP))
             }
+            Text(
+                text = title,
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onBackground,
+                modifier = Modifier.weight(1f),
+            )
             Spacer(Modifier.width(12.dp))
             Text(
                 text = value,
-                style = MaterialTheme.typography.bodyLarge,
+                style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        Slider(
+        if (subtitle != null) {
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 2.dp),
+            )
+        }
+        SettingsSlider(
             value = sliderValue,
             onValueChange = onSliderValue,
             valueRange = valueRange,
             steps = steps,
-            colors = colors,
-            // Bare track: the step ticks and the end-stop dot are noise when the
-            // value is already spelled out on the line above.
-            track = { state ->
-                SliderDefaults.Track(
-                    sliderState = state,
-                    colors = colors,
-                    drawStopIndicator = null,
-                    drawTick = { _, _ -> },
-                )
-            },
-            modifier = Modifier.padding(start = ICON_SIZE + ICON_GAP),
         )
     }
 }
 
-/** Sign out: centered, accent-coloured, no glyph — the shape of a real one. */
+/** Sign out: centered, red, no glyph — the shape of a real one. */
 @Composable
 internal fun DestructiveRow(
     label: String,
@@ -3113,7 +2966,7 @@ internal fun DestructiveRow(
         Text(
             text = label,
             style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.primary,
+            color = MaterialTheme.colorScheme.error,
         )
     }
 }
@@ -3167,9 +3020,10 @@ enum class SettingsCategory(@param:StringRes val title: Int) {
 
 /** The settings whose options are a page of their own — see [SettingsChoicePage]. */
 enum class SettingsChoiceKind(@param:StringRes val title: Int) {
-    AUDIO_QUALITY_WIFI(R.string.on_wifi),
-    AUDIO_QUALITY_CELLULAR(R.string.on_mobile_data),
+    AUDIO_QUALITY_WIFI(R.string.wifi_streaming),
+    AUDIO_QUALITY_CELLULAR(R.string.mobile_data_streaming),
     DOWNLOAD_QUALITY(R.string.download_quality),
+    ABOUT_LOSSLESS(R.string.about_lossless_audio),
     AUTOMIX_PERFORMANCE(R.string.automix_performance),
     BIT_PERFECT(R.string.bit_perfect_output),
     FONT(R.string.font),
@@ -3180,7 +3034,7 @@ enum class SettingsChoiceKind(@param:StringRes val title: Int) {
     SPATIAL_MODE(R.string.spatial_audio_mode),
 }
 
-/** The main page's list of categories: a glyph and a name each, sorted alphabetically, and a chevron into it. */
+/** The main page's list of categories by name, sorted alphabetically. */
 @Composable
 private fun SettingsCategoryList(onOpen: (SettingsCategory) -> Unit) {
     val locale = Locale.getDefault()
@@ -3201,9 +3055,10 @@ private fun SettingsCategoryList(onOpen: (SettingsCategory) -> Unit) {
 
 /**
  * One of [SettingsChoiceKind]'s settings as a page: its options in a card,
- * the one in force ticked, and what the choice is about in the footer. A pick
+ * the one in force marked, and what the choice is about in the footer. A pick
  * is saved at once and [onChosen] then leaves the page, as the drawer this
- * replaces closed on one.
+ * replaces closed on one. The audio quality pages stay put — see
+ * [StreamingQualityPage].
  */
 @Composable
 fun SettingsChoicePage(
@@ -3211,6 +3066,8 @@ fun SettingsChoicePage(
     onChosen: () -> Unit,
     /** Asks before a bit-perfect mode is turned on — see [SettingsScreen]. */
     onConfirmBitPerfect: (BitPerfectMode) -> Unit,
+    /** Opens [SettingsChoiceKind.ABOUT_LOSSLESS], from the audio quality pages. */
+    onAboutLossless: () -> Unit,
     contentPadding: PaddingValues,
     modifier: Modifier = Modifier,
 ) {
@@ -3220,47 +3077,14 @@ fun SettingsChoicePage(
             .verticalScroll(rememberScrollState())
             .padding(contentPadding),
     ) {
-        SettingsPageTitle(stringResource(choice.title))
         when (choice) {
-            SettingsChoiceKind.AUDIO_QUALITY_WIFI, SettingsChoiceKind.AUDIO_QUALITY_CELLULAR -> {
-                val wifi = choice == SettingsChoiceKind.AUDIO_QUALITY_WIFI
-                val wifiQuality by AppSettings.audioQualityWifi.collectAsStateWithLifecycle()
-                val cellularQuality by AppSettings.audioQualityCellular.collectAsStateWithLifecycle()
-                ChoiceGroup(
-                    // Best first — the option most people want shouldn't be last.
-                    options = AudioQuality.entries.reversed(),
-                    selected = if (wifi) wifiQuality else cellularQuality,
-                    label = { it.localizedLabel() },
-                    detail = { stringResource(R.string.quality_hourly, it.detail, it.hourly) },
-                    footer = stringResource(
-                        R.string.audio_quality_connection,
-                        stringResource(if (wifi) R.string.wifi else R.string.mobile_data).lowercase(Locale.getDefault()),
-                    ),
-                ) { quality ->
-                    // Writes the one ceiling being edited and nothing else —
-                    // which sources a rung consults is read per stream off the
-                    // connection in force; see [AudioQuality.permits].
-                    if (wifi) AppSettings.setAudioQualityWifi(quality) else AppSettings.setAudioQualityCellular(quality)
-                    onChosen()
-                }
-            }
+            SettingsChoiceKind.AUDIO_QUALITY_WIFI -> StreamingQualityPage(wifi = true, onAbout = onAboutLossless)
 
-            // Priced per track rather than per hour, unlike the streaming
-            // ceilings: a stream is paid for again on every replay, a download
-            // once. Same list, different question.
-            SettingsChoiceKind.DOWNLOAD_QUALITY -> {
-                val selected by AppSettings.downloadQuality.collectAsStateWithLifecycle()
-                ChoiceGroup(
-                    options = DownloadQuality.entries.reversed(),
-                    selected = selected,
-                    label = { it.localizedLabel() },
-                    detail = { stringResource(R.string.quality_per_track, it.detail, it.perTrack) },
-                    footer = stringResource(R.string.download_quality_dialog_subtitle),
-                ) { quality ->
-                    AppSettings.setDownloadQuality(quality)
-                    onChosen()
-                }
-            }
+            SettingsChoiceKind.AUDIO_QUALITY_CELLULAR -> StreamingQualityPage(wifi = false, onAbout = onAboutLossless)
+
+            SettingsChoiceKind.DOWNLOAD_QUALITY -> DownloadQualityPage(onAbout = onAboutLossless)
+
+            SettingsChoiceKind.ABOUT_LOSSLESS -> AboutLosslessPage()
 
             SettingsChoiceKind.AUTOMIX_PERFORMANCE -> {
                 val selected by AppSettings.automixPerformanceMode.collectAsStateWithLifecycle()
@@ -3424,7 +3248,7 @@ fun SettingsChoicePage(
 }
 
 /**
- * A card of options, one of them ticked: the body of every choice page. A
+ * A card of options, one of them marked: the body of every choice page. A
  * label and a dimmer line under it per option; [enabled] greys out the ones
  * this device can't take.
  */
@@ -3441,28 +3265,21 @@ internal fun <T> ChoiceGroup(
     onSelect: (T) -> Unit,
 ) {
     val haptics = LocalHapticFeedback.current
-    // Every page it is the body of leads with its large heading — see
-    // [SettingsPageTitle], whose own bottom padding is all the room it needs.
+    // It is the whole of most pages it is on, straight under the bar, whose own
+    // gap is all the room it needs.
     SettingsGroup(header = header, footer = footer, topSpacing = 0.dp) {
-        options.forEachIndexed { index, option ->
-            if (index > 0) {
-                HorizontalDivider(
-                    modifier = Modifier.padding(start = ROW_INSET),
-                    thickness = 0.5.dp,
-                    color = MaterialTheme.colorScheme.outline,
-                )
-            }
+        options.forEach { option ->
             val available = enabled(option)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clickable(enabled = available) {
+                    .selectable(selected = option == selected, enabled = available, role = Role.RadioButton) {
                         haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         onSelect(option)
                     }
                     .alpha(if (available) 1f else 0.45f)
-                    .heightIn(min = 52.dp)
-                    .padding(horizontal = ROW_INSET, vertical = 12.dp),
+                    .heightIn(min = ROW_HEIGHT)
+                    .padding(horizontal = ROW_INSET, vertical = 13.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column(Modifier.weight(1f)) {
@@ -3476,18 +3293,12 @@ internal fun <T> ChoiceGroup(
                             text = it(option),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(top = 1.dp),
                         )
                     }
                 }
-                if (option == selected) {
-                    Spacer(Modifier.width(12.dp))
-                    Icon(
-                        SfIcons.Check,
-                        contentDescription = stringResource(R.string.selected),
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(20.dp),
-                    )
-                }
+                Spacer(Modifier.width(14.dp))
+                SettingsRadio(selected = option == selected)
             }
         }
     }
