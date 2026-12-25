@@ -507,8 +507,6 @@ fun ListenTogetherScreen(
             .verticalScroll(rememberScrollState())
             .padding(contentPadding),
     ) {
-        SettingsPageTitle(stringResource(R.string.listen_together))
-
         if (!signedIn) {
             SettingsGroup(footer = stringResource(R.string.listen_together_sign_in_footer), topSpacing = 0.dp) {
                 SettingsRow(
@@ -563,7 +561,7 @@ fun ListenTogetherScreen(
                     text = message,
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.error,
-                    modifier = Modifier.padding(start = GROUP_INSET + 4.dp, end = GROUP_INSET + 4.dp, top = 12.dp),
+                    modifier = Modifier.padding(start = GROUP_INSET + ROW_INSET, end = GROUP_INSET + ROW_INSET, top = 12.dp),
                 )
             }
         }
@@ -915,7 +913,7 @@ private fun InAParty(
     ) {
         if (state.you?.isHost == true) {
             Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = ROW_INSET, vertical = 8.dp),
+                modifier = Modifier.fillMaxWidth().padding(start = ROW_INSET, end = 6.dp, top = 8.dp, bottom = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column(Modifier.weight(1f)) {
@@ -1126,7 +1124,6 @@ private fun PartyActivityList(entries: List<PartyActivity>) {
             modifier = Modifier
                 .fillMaxWidth()
                 .height(156.dp)
-                .background(MaterialTheme.colorScheme.surface)
                 .verticalScroll(logScroll)
                 .padding(horizontal = ROW_INSET, vertical = 8.dp),
         ) {
