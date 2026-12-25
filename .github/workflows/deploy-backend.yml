@@ -25,8 +25,37 @@ jobs:
       - run: go vet ./... && go test ./...
         working-directory: backend
 
-  deploy:
+  # Without the VM's address and key there is nowhere to deploy to: a push then
+  # skips the deploy with a warning, and a run started by hand fails and says
+  # what to add.
+  target:
     needs: test
+    runs-on: ubuntu-latest
+    outputs:
+      ready: ${{ steps.check.outputs.ready }}
+    steps:
+      - id: check
+        env:
+          ORACLE_DEPLOY_KEY: ${{ secrets.ORACLE_DEPLOY_KEY }}
+          ORACLE_HOST: ${{ secrets.ORACLE_HOST }}
+          ORACLE_KNOWN_HOSTS: ${{ secrets.ORACLE_KNOWN_HOSTS }}
+        run: |
+          missing=""
+          for name in ORACLE_DEPLOY_KEY ORACLE_HOST ORACLE_KNOWN_HOSTS; do
+            [ -n "${!name}" ] || missing="$missing $name"
+          done
+          if [ -z "$missing" ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          elif [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then
+            echo "::error::Add these repository secrets to deploy:$missing"
+            exit 1
+          else
+            echo "::warning::The live server was not updated. Missing repository secrets:$missing"
+          fi
+
+  deploy:
+    needs: target
+    if: needs.target.outputs.ready == 'true'
     runs-on: ubuntu-latest
     steps:
       - name: Deploy to the Oracle VM
