@@ -209,4 +209,13 @@
     <string name="queue_add_all_to_playlist">เพิ่มทั้งหมดลงเพลย์ลิสต์</string>
     <string name="mixes_yours">มิกซ์ของคุณ</string>
     <string name="mixes_none">ยังไม่มีมิกซ์ ฟังต่อไปแล้ว YouTube Music จะสร้างมิกซ์ให้คุณ</string>
+    <string name="recently_added">เพิ่มล่าสุด</string>
+    <string name="favorite_songs">เพลงโปรด</string>
+    <string name="pin_card_title">ปักหมุดเพลงที่ฟังประจำ</string>
+    <string name="pin_card_body">เพลงในคลังที่คุณปักหมุดจะปรากฏที่นี่</string>
+    <string name="library_nothing_here">ยังไม่มีอะไรที่นี่</string>
+    <string name="move_earlier">ย้ายไปก่อนหน้า</string>
+    <string name="move_later">ย้ายไปถัดไป</string>
+    <string name="unpin">เลิกปักหมุด</string>
+    <string name="close">ปิด</string>
 </resources>

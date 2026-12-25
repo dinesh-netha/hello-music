@@ -9,12 +9,13 @@ import com.music.hellomusic.data.canvas.AppleArtistArtRepository
 import com.music.hellomusic.data.canvas.CanvasArtwork
 import com.music.hellomusic.data.canvas.CanvasRepository
 import com.music.hellomusic.data.settings.AppSettings
+import com.music.hellomusic.data.settings.LibraryPins
 import com.music.hellomusic.download.Downloads
 
 /** The shared pages' settings and downloads, answered from the phone's own stores. */
 object AndroidAppUiHost : AppUiHost {
     override val swipeToPlayNext = AppSettings.swipeToPlayNext
-    override val pinnedPlaylists = AppSettings.pinnedPlaylists
+    override val pinnedPlaylists = LibraryPins.ids
     override val librarySort = AppSettings.librarySort
 
     @Composable

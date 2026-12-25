@@ -348,7 +348,6 @@
     <string name="mobile_data">Mobile Daten</string>
     <string name="couldnt_load_tracks">Diese Titel konnten nicht geladen werden</string>
     <string name="wifi_only_download_refusal">Downloads sind auf WLAN beschränkt. Schalte das in den Einstellungen aus, um mobile Daten zu nutzen.</string>
-    <string name="pinned_playlist_limit">Es können nur %1$d Playlists angeheftet werden</string>
     <string name="downloaded_playlist">Heruntergeladene Playlist</string>
     <string name="library_sign_in_description">Melde dich mit deinem Google-Konto an, um deine gelikten Songs, Playlists und den YouTube-Music-Verlauf zu sehen.</string>
     <string name="downloads_progress">Downloads · %1$d%%</string>
@@ -1697,4 +1696,10 @@
     <string name="replay_not_enough_listening">Noch nicht genug gehört</string>
     <string name="replay_sign_in_prompt">Melde dich an, um deine Hörstatistiken zu sehen</string>
     <string name="top_on_spotify">Top auf Spotify</string>
+    <string name="library_pin_limit">Es können nur %1$d Elemente angeheftet werden</string>
+    <string name="edit_categories">Kategorien bearbeiten</string>
+    <string name="downloaded_music">Geladene Musik</string>
+    <string name="library_songs_subtitle">In deiner Mediathek</string>
+    <string name="move_up">Nach oben</string>
+    <string name="move_down">Nach unten</string>
 </resources>

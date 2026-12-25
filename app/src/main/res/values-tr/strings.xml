@@ -373,7 +373,6 @@
     <string name="mobile_data">Mobil veri</string>
     <string name="couldnt_load_tracks">Bu parçalar yüklenemedi</string>
     <string name="wifi_only_download_refusal">İndirmeler yalnızca Wi-Fi ile sınırlıdır. Mobil veri kullanmak için Ayarlar\'dan bunu kapatın.</string>
-    <string name="pinned_playlist_limit">Yalnızca %1$d çalma listesi sabitlenebilir</string>
     <string name="downloaded_playlist">İndirilen çalma listesi</string>
     <string name="library_sign_in_description">Beğendiğin şarkıları, çalma listelerini ve YouTube Music geçmişini görmek için Google hesabınla giriş yap.</string>
     <string name="downloads_progress">İndirmeler · %1$d%%</string>
@@ -1654,4 +1653,10 @@
     <string name="replay_not_enough_listening">Henüz yeterli dinleme yok</string>
     <string name="replay_sign_in_prompt">Dinleme istatistiklerinizi görmek için oturum açın</string>
     <string name="top_on_spotify">Spotify’da En İyiler</string>
+    <string name="library_pin_limit">En fazla %1$d öğe sabitlenebilir</string>
+    <string name="edit_categories">Kategorileri Düzenle</string>
+    <string name="downloaded_music">İndirilen Müzik</string>
+    <string name="library_songs_subtitle">Kitaplığınızda</string>
+    <string name="move_up">Yukarı taşı</string>
+    <string name="move_down">Aşağı taşı</string>
 </resources>

@@ -343,7 +343,6 @@
     <string name="mobile_data">移動資料</string>
     <string name="couldnt_load_tracks">無法載入這些曲目</string>
     <string name="wifi_only_download_refusal">下載已限制為僅使用 Wi-Fi。請在設定中關閉此項以使用移動資料。</string>
-    <string name="pinned_playlist_limit">最多隻能固定 %1$d 個播放列表</string>
     <string name="downloaded_playlist">已下載的播放列表</string>
     <string name="library_sign_in_description">登入 Google 賬號即可檢視你喜歡的歌曲、播放列表和 YouTube Music 歷史記錄。</string>
     <string name="downloads_progress">下載 · %1$d%%</string>
@@ -1668,4 +1667,10 @@
     <string name="replay_not_enough_listening">聆聽紀錄還不夠多</string>
     <string name="replay_sign_in_prompt">登入以查看你的聆聽統計</string>
     <string name="top_on_spotify">Spotify 熱門</string>
+    <string name="library_pin_limit">最多只能釘選 %1$d 個項目</string>
+    <string name="edit_categories">編輯類別</string>
+    <string name="downloaded_music">已下載的音樂</string>
+    <string name="library_songs_subtitle">在你的資料庫中</string>
+    <string name="move_up">上移</string>
+    <string name="move_down">下移</string>
 </resources>

@@ -358,7 +358,6 @@
     <string name="mobile_data">Мобильные данные</string>
     <string name="couldnt_load_tracks">Не удалось загрузить эти треки</string>
     <string name="wifi_only_download_refusal">Загрузки ограничены сетью Wi-Fi. Отключите это в настройках, чтобы использовать мобильные данные.</string>
-    <string name="pinned_playlist_limit">Можно закрепить не более %1$d плейлистов</string>
     <string name="downloaded_playlist">Загруженный плейлист</string>
     <string name="library_sign_in_description">Войдите в свой аккаунт Google, чтобы видеть понравившиеся песни, плейлисты и историю YouTube Music.</string>
     <string name="downloads_progress">Загрузки · %1$d%%</string>
@@ -1741,4 +1740,10 @@
     <string name="replay_not_enough_listening">Пока недостаточно прослушиваний</string>
     <string name="replay_sign_in_prompt">Войдите, чтобы увидеть статистику прослушивания</string>
     <string name="top_on_spotify">Топ в Spotify</string>
+    <string name="library_pin_limit">Можно закрепить не более %1$d элементов</string>
+    <string name="edit_categories">Изменить категории</string>
+    <string name="downloaded_music">Загруженная музыка</string>
+    <string name="library_songs_subtitle">В вашей медиатеке</string>
+    <string name="move_up">Переместить вверх</string>
+    <string name="move_down">Переместить вниз</string>
 </resources>

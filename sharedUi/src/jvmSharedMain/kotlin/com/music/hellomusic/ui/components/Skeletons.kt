@@ -248,13 +248,6 @@ fun ReplayCardRowSkeleton(modifier: Modifier = Modifier) {
     }
 }
 
-/** The signed-in library: saved collections, then the run of liked tracks. */
-fun LazyListScope.librarySkeleton() {
-    item(key = "skeleton:library:shelf") { ShelfSkeleton() }
-    item(key = "skeleton:library:header") { SectionHeaderSkeleton(index = 1) }
-    songListSkeleton(count = 7, keyPrefix = "skeleton:library:song")
-}
-
 /** The Play / Shuffle pair, which only appears once there is something to play. */
 @Composable
 private fun DetailActionsSkeleton(isArtist: Boolean) {

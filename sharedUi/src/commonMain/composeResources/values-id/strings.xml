@@ -209,4 +209,13 @@
     <string name="queue_add_all_to_playlist">Tambahkan semua ke playlist</string>
     <string name="mixes_yours">Mix Anda</string>
     <string name="mixes_none">Belum ada mix. Terus dengarkan dan YouTube Music akan membuatkannya untuk Anda.</string>
+    <string name="recently_added">Baru Ditambahkan</string>
+    <string name="favorite_songs">Lagu Favorit</string>
+    <string name="pin_card_title">Sematkan Musik Andalan</string>
+    <string name="pin_card_body">Musik di pustaka yang Anda sematkan akan muncul di sini.</string>
+    <string name="library_nothing_here">Belum ada apa pun di sini</string>
+    <string name="move_earlier">Pindah lebih awal</string>
+    <string name="move_later">Pindah lebih akhir</string>
+    <string name="unpin">Lepas Sematan</string>
+    <string name="close">Tutup</string>
 </resources>

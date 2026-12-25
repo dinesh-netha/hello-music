@@ -391,7 +391,6 @@
     <string name="mobile_data">Dati mobili</string>
     <string name="couldnt_load_tracks">Impossibile caricare questi brani</string>
     <string name="wifi_only_download_refusal">I download sono limitati al Wi-Fi. Disattivalo nelle Impostazioni per usare i dati mobili.</string>
-    <string name="pinned_playlist_limit">È possibile fissare solo %1$d playlist</string>
     <string name="downloaded_playlist">Playlist scaricata</string>
     <string name="library_sign_in_description">Accedi al tuo account Google per vedere i brani che ti piacciono, le playlist e la cronologia di YouTube Music.</string>
     <string name="downloads_progress">Download · %1$d%%</string>
@@ -1641,4 +1640,10 @@
     <string name="replay_not_enough_listening">Non hai ancora ascoltato abbastanza</string>
     <string name="replay_sign_in_prompt">Accedi per vedere le tue statistiche di ascolto</string>
     <string name="top_on_spotify">Top su Spotify</string>
+    <string name="library_pin_limit">Si possono fissare solo %1$d elementi</string>
+    <string name="edit_categories">Modifica categorie</string>
+    <string name="downloaded_music">Musica scaricata</string>
+    <string name="library_songs_subtitle">Nella tua libreria</string>
+    <string name="move_up">Sposta su</string>
+    <string name="move_down">Sposta giù</string>
 </resources>

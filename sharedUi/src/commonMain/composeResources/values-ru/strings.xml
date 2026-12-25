@@ -209,4 +209,13 @@
     <string name="queue_add_all_to_playlist">Добавить все в плейлист</string>
     <string name="mixes_yours">Ваши миксы</string>
     <string name="mixes_none">Миксов пока нет. Продолжайте слушать, и YouTube Music создаст их для вас.</string>
+    <string name="recently_added">Недавно добавленные</string>
+    <string name="favorite_songs">Любимые песни</string>
+    <string name="pin_card_title">Закрепите любимую музыку</string>
+    <string name="pin_card_body">Закреплённая музыка из вашей медиатеки появится здесь.</string>
+    <string name="library_nothing_here">Здесь пока ничего нет</string>
+    <string name="move_earlier">Переместить раньше</string>
+    <string name="move_later">Переместить позже</string>
+    <string name="unpin">Открепить</string>
+    <string name="close">Закрыть</string>
 </resources>

@@ -246,7 +246,7 @@ private const val LIBRARY_GRID_MAX_COLUMNS = 5
  * The shelf's own preview row on the Library page itself is unrelated — it
  * keeps the fixed [SHELF_CARD_WIDTH] every other shelf uses and a flat
  * five-card cap rather than a width-derived one, so a card is the same size
- * whether the row it's in scrolls or not. See `LibraryGridShelf`.
+ * whether the row it's in scrolls or not.
  */
 fun libraryGrid(available: Dp): LibraryGridSpec {
     val raw = ((available + LIBRARY_GRID_SPACING) / (LIBRARY_GRID_MIN_CARD_WIDTH + LIBRARY_GRID_SPACING))

@@ -506,7 +506,7 @@ private const val LOGO_ASPECT = 730f / 484f
  * Shared by the home feed, Explore and Library so headings line up across tabs.
  *
  * [onShowAll] is only ever set on Library, whose rows stop at five cards
- * rather than running the shelf's whole length — see [LibraryGridShelf].
+ * rather than running the shelf's whole length.
  * Home and Explore never pass it, so their heading is unchanged.
  */
 @Composable
@@ -550,7 +550,7 @@ internal fun SectionHeader(title: String, subtitle: String = "", onShowAll: (() 
     }
 }
 @Composable
-internal fun localizeShelfTitle(title: String): String {
+fun localizeShelfTitle(title: String): String {
     val trimmed = title.trim()
     return when {
         trimmed.equals("Recents", ignoreCase = true) ||
@@ -574,6 +574,7 @@ internal fun localizeShelfTitle(title: String): String {
             trimmed.equals("Đã đăng ký", ignoreCase = true) ||
             trimmed.equals("登録チャンネル", ignoreCase = true) ->
             stringResource(Res.string.subscriptions)
+        trimmed.equals("On Device", ignoreCase = true) -> stringResource(Res.string.on_device)
         trimmed.equals("Trending community playlists", ignoreCase = true) ||
             trimmed.equals("Danh sách phát cộng đồng thịnh hành", ignoreCase = true) ||
             trimmed.equals("Danh sách phát thịnh hành trong cộng đồng người dùng", ignoreCase = true) ||

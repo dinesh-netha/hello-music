@@ -44,6 +44,7 @@ import com.music.hellomusic.data.flow.HelloScene
 import com.music.hellomusic.data.flow.NaturalLanguageSearch
 import com.music.hellomusic.data.flow.TimeOfDayBucket
 import com.music.hellomusic.data.settings.AppSettings
+import com.music.hellomusic.data.settings.LibrarySeen
 import com.music.hellomusic.ui.navigation.AppNavigator
 import com.music.hellomusic.data.innertube.Innertube
 import com.music.hellomusic.data.innertube.PlaybackTracker
@@ -3789,6 +3790,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun removeAccount(accountId: String) {
         val fallback = authStore.removeAccount(accountId)
         forgetListenerCache(accountId)
+        LibrarySeen.forget(getApplication(), accountId)
         _googleAccounts.value = authStore.sessions
         if (fallback == null) { signOut(); return }
         selectProfile(fallback.accountId, fallback.activeProfileId ?: fallback.profiles.firstOrNull()?.profileId ?: return)

@@ -209,4 +209,13 @@
     <string name="queue_add_all_to_playlist">सभी को प्लेलिस्ट में जोड़ें</string>
     <string name="mixes_yours">आपके मिक्स</string>
     <string name="mixes_none">अभी कोई मिक्स नहीं है। सुनते रहें, YouTube Music आपके लिए मिक्स बनाएगा।</string>
+    <string name="recently_added">हाल ही में जोड़े गए</string>
+    <string name="favorite_songs">पसंदीदा गाने</string>
+    <string name="pin_card_title">अपना पसंदीदा संगीत पिन करें</string>
+    <string name="pin_card_body">आपकी लाइब्रेरी का जो संगीत आप पिन करेंगे, वह यहाँ दिखेगा।</string>
+    <string name="library_nothing_here">यहाँ अभी कुछ नहीं है</string>
+    <string name="move_earlier">पहले ले जाएँ</string>
+    <string name="move_later">बाद में ले जाएँ</string>
+    <string name="unpin">अनपिन करें</string>
+    <string name="close">बंद करें</string>
 </resources>

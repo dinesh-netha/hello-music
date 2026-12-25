@@ -349,7 +349,6 @@
     <string name="mobile_data">נתונים סלולריים</string>
     <string name="couldnt_load_tracks">לא ניתן היה לטעון רצועות אלו</string>
     <string name="wifi_only_download_refusal">הורדות מוגבלות ל-Wi-Fi. כבה זאת בהגדרות כדי להשתמש בנתונים סלולריים.</string>
-    <string name="pinned_playlist_limit">ניתן לנעוץ רק %1$d רשימות השמעה</string>
     <string name="downloaded_playlist">רשימת השמעה שהורדה</string>
     <string name="library_sign_in_description">היכנס לחשבון הגוגל שלך כדי לראות את השירים שאהבת, רשימות ההשמעה והיסטוריית ה-YouTube Music.</string>
     <string name="downloads_progress">הורדות · %1$d%%</string>
@@ -1707,4 +1706,10 @@
     <string name="replay_not_enough_listening">אין עדיין מספיק האזנות</string>
     <string name="replay_sign_in_prompt">התחבר כדי לראות את נתוני ההאזנה שלך</string>
     <string name="top_on_spotify">מוביל ב-Spotify</string>
+    <string name="library_pin_limit">ניתן לנעוץ רק %1$d פריטים</string>
+    <string name="edit_categories">עריכת קטגוריות</string>
+    <string name="downloaded_music">מוזיקה שהורדה</string>
+    <string name="library_songs_subtitle">בספרייה שלך</string>
+    <string name="move_up">הזזה למעלה</string>
+    <string name="move_down">הזזה למטה</string>
 </resources>

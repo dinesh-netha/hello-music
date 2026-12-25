@@ -1,171 +1,190 @@
 package com.music.hellomusic.ui.screens
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
+import android.content.Context
+import android.widget.Toast
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.ChevronRight
-import androidx.compose.material.icons.rounded.Cloud
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Folder
-import androidx.compose.material.icons.rounded.Lan
-import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.Storage
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.music.hellomusic.R
-import com.music.hellomusic.sharedui.resources.Res
-import com.music.hellomusic.sharedui.resources.spotify_logo
+import com.music.hellomusic.data.LikeState
+import com.music.hellomusic.data.YtMusicRepository
+import com.music.hellomusic.data.library.MAX_PINS
+import com.music.hellomusic.data.library.PinnedItem
+import com.music.hellomusic.data.library.RecentItem
+import com.music.hellomusic.data.library.RecentSource
+import com.music.hellomusic.data.model.HomeShelf
+import com.music.hellomusic.data.model.LibraryPage
+import com.music.hellomusic.data.model.LikeStatus
 import com.music.hellomusic.data.model.ShelfItem
-import com.music.hellomusic.data.moments.MusicMomentsRepository
 import com.music.hellomusic.data.settings.AppSettings
+import com.music.hellomusic.data.settings.LibraryPins
+import com.music.hellomusic.data.settings.LibrarySeen
 import com.music.hellomusic.download.Downloads
 import com.music.hellomusic.download.SavedCollection
-import com.music.hellomusic.ui.components.PAGE_GUTTER
-import com.music.hellomusic.ui.components.ReplayCardRowSkeleton
-import com.music.hellomusic.ui.replay.EmptyReplayCard
-import com.music.hellomusic.ui.replay.ReplayCardRow
-import com.music.hellomusic.ui.replay.ReplayHeroCard
-import com.music.hellomusic.ui.replay.ReplayStoryPage
-import com.music.hellomusic.ui.replay.SignedOutReplayCard
+import com.music.hellomusic.sharedui.resources.Res
+import com.music.hellomusic.sharedui.resources.spotify_logo
+import com.music.hellomusic.ui.icons.SfIcons
+import java.util.Locale
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
-// The phone's halves of the shared Library page: its list of folders, what
-// sits on its "On device" shelf, and the way in to Replay at its head.
+// The phone's halves of the shared Library page: the places it lists, what is
+// kept on the device, and what joined it last.
 
-/**
- * The phone's folders, drawn as a list under the Replay cards: Downloads and
- * Local Music, the song cache when Settings has it shown, and the two remote
- * libraries it can reach.
- */
+/** The Hello Moments row, which opens its own overlay rather than a page. */
 const val MOMENTS_BROWSE_ID = "local:moments"
 
+/**
+ * Every place the phone's Library can open, in the order it first shows them.
+ *
+ * [LibraryPins] has the listener's own order and what they have hidden; see
+ * [arranged]. Those that are only there sometimes (a feed with nothing in it,
+ * a service not signed in to) are left out while they lead nowhere.
+ */
 @Composable
-fun libraryLinks(): List<LibraryLink> {
+fun libraryCategories(
+    shelves: List<HomeShelf>,
+    deviceItems: List<ShelfItem>,
+    onOpenShelf: (title: String) -> Unit,
+    onOpenSongs: () -> Unit,
+    onOpenReplay: () -> Unit,
+    onOpen: (ShelfItem) -> Unit,
+): List<LibraryCategory> {
     val showCacheFolder by AppSettings.showCacheFolder.collectAsStateWithLifecycle()
     val spotifyConnected by AppSettings.spotifySpdcToken.collectAsStateWithLifecycle()
-    fun link(title: String, subtitle: String, browseId: String, icon: ImageVector = deviceFolderIcon(browseId) ?: Icons.Rounded.Cloud) = LibraryLink(
-        item = ShelfItem(
-            title = title,
-            subtitle = subtitle,
-            thumbnailUrl = null,
-            videoId = null,
-            browseId = browseId,
-        ),
-        icon = icon,
-    )
+
+    fun place(browseId: String, title: String, subtitle: String, icon: ImageVector, name: String = title) =
+        LibraryCategory(
+            id = browseId,
+            title = name,
+            icon = icon,
+            onClick = { onOpen(ShelfItem(title, subtitle, thumbnailUrl = null, videoId = null, browseId = browseId)) },
+        )
+
+    @Composable
+    fun shelf(title: String, icon: ImageVector) =
+        LibraryCategory(title.lowercase(Locale.ROOT), localizeShelfTitle(title), icon, onClick = { onOpenShelf(title) })
+
     return listOfNotNull(
-        link(
-            stringResource(R.string.downloads),
-            stringResource(R.string.downloaded_songs),
+        shelf(YtMusicRepository.PLAYLISTS_SHELF, SfIcons.PlaylistPlay),
+        shelf(YtMusicRepository.ARTISTS_SHELF, SfIcons.Artist),
+        shelf(YtMusicRepository.ALBUMS_SHELF, SfIcons.Album),
+        LibraryCategory("songs", stringResource(R.string.songs), SfIcons.MusicNote, onClick = onOpenSongs),
+        place(
             "local:downloads",
+            title = stringResource(R.string.downloads),
+            subtitle = stringResource(R.string.downloaded_songs),
+            icon = SfIcons.Download,
+            name = stringResource(R.string.downloaded_music),
         ),
-        link(
-            stringResource(R.string.local_music),
-            stringResource(R.string.audio_files_on_device),
+        place(
             "local:all",
+            title = stringResource(R.string.local_music),
+            subtitle = stringResource(R.string.audio_files_on_device),
+            icon = SfIcons.Folder,
         ),
+        // The releases kept on this device whole, and the playlists that live only here.
+        LibraryCategory(
+            id = ON_DEVICE,
+            title = localizeShelfTitle(ON_DEVICE),
+            icon = SfIcons.Phone,
+            onClick = { onOpenShelf(ON_DEVICE) },
+        ).takeIf { deviceItems.isNotEmpty() },
         // Opt-in from Settings → Storage: what the song cache is holding from
         // YouTube and JioSaavn. See [com.music.hellomusic.playback.AudioCache.cachedSongs].
-        link(
-            stringResource(R.string.cached_songs),
-            stringResource(R.string.cached_songs_subtitle),
+        place(
             CACHE_FOLDER_BROWSE_ID,
+            title = stringResource(R.string.cached_songs),
+            subtitle = stringResource(R.string.cached_songs_subtitle),
+            icon = SfIcons.Storage,
         ).takeIf { showCacheFolder },
         // Only while signed in to Spotify in Settings → Accounts; it opens that
         // account's playlists rather than a browse page.
-        link(
-            stringResource(R.string.spotify),
-            stringResource(R.string.spotify_library_subtitle),
+        place(
             SPOTIFY_BROWSE_ID,
+            title = stringResource(R.string.spotify),
+            subtitle = stringResource(R.string.spotify_library_subtitle),
+            icon = SfIcons.Cloud,
         ).takeIf { spotifyConnected.isNotBlank() }?.copy(logo = Res.drawable.spotify_logo),
+        shelf(YtMusicRepository.SUBSCRIPTIONS_SHELF, SfIcons.Groups)
+            .takeIf { shelves.any { it.title == YtMusicRepository.SUBSCRIPTIONS_SHELF } },
+        shelf(YtMusicRepository.PODCASTS_SHELF, SfIcons.Radio)
+            .takeIf { shelves.any { it.title == YtMusicRepository.PODCASTS_SHELF } },
+        place(MOMENTS_BROWSE_ID, title = "Hello Moments", subtitle = "", icon = SfIcons.Star),
+        LibraryCategory("replay", stringResource(R.string.replay), SfIcons.BarChart, onClick = onOpenReplay),
     )
 }
 
+/** The id and shelf name of the "On Device" category. */
+const val ON_DEVICE = "On Device"
+
+/** In [order], with anything it doesn't mention after, as it came. */
+fun List<LibraryCategory>.arranged(order: List<String>): List<LibraryCategory> =
+    if (order.isEmpty()) this else sortedBy { order.indexOf(it.id).let { at -> if (at < 0) Int.MAX_VALUE else at } }
+
 /**
- * Separate "Hello Moments" section rendered directly under the Library links
- * (below Cached songs) so saved song clips have their own dedicated section.
+ * What the Recently Added grid shows, newest first; null until it is worked
+ * out the first time. See [LibrarySeen] for how the app knows.
  */
 @Composable
-fun HelloMomentsLibrarySection(
-    onOpenMoments: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val savedMoments by MusicMomentsRepository.moments.collectAsStateWithLifecycle()
-    val subtitle = if (savedMoments.isEmpty()) {
-        "Saved favorite song clips"
-    } else {
-        "${savedMoments.size} saved ${if (savedMoments.size == 1) "clip" else "clips"}"
-    }
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = PAGE_GUTTER)
-            .padding(top = 18.dp, bottom = 6.dp),
-    ) {
-        Text(
-            text = "Hello Moments",
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onBackground,
-        )
-        Spacer(Modifier.height(10.dp))
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(16.dp))
-                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f))
-                .clickable(onClick = onOpenMoments)
-                .padding(horizontal = 14.dp, vertical = 14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(
-                imageVector = Icons.Rounded.Star,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(24.dp),
-            )
-            Spacer(Modifier.width(14.dp))
-            Column(Modifier.weight(1f)) {
-                Text(
-                    text = "My Moments [BETA]",
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onBackground,
-                )
-                Text(
-                    text = subtitle,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+fun rememberRecentlyAdded(listener: String, library: LibraryPage?, deviceItems: List<ShelfItem>): List<RecentItem>? {
+    val context = LocalContext.current.applicationContext
+    val collections by Downloads.collections.collectAsStateWithLifecycle()
+    val saved by Downloads.saved.collectAsStateWithLifecycle()
+    val ratings by LikeState.overrides.collectAsStateWithLifecycle()
+    var recents by remember(listener) { mutableStateOf<List<RecentItem>?>(null) }
+    LaunchedEffect(listener, library, deviceItems, collections, saved, ratings) {
+        recents = withContext(Dispatchers.IO) {
+            val items = recentCandidates(library, deviceItems, collections.keys, saved.keys) {
+                ratings[it] == LikeStatus.LIKE
             }
-            Icon(
-                imageVector = Icons.Rounded.ChevronRight,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(20.dp),
-            )
+            LibrarySeen.arrange(context, listener, items)
         }
     }
+    return recents
+}
+
+/** Everything that can stand in Recently Added, each marked with what is true of it. */
+internal fun recentCandidates(
+    library: LibraryPage?,
+    deviceItems: List<ShelfItem>,
+    downloadedReleases: Set<String>,
+    downloadedSongs: Set<String>,
+    isLiked: (String) -> Boolean,
+): List<RecentItem> {
+    fun shelf(title: String, source: RecentSource) = library?.shelves
+        ?.firstOrNull { it.title == title }?.items.orEmpty()
+        // Liked Music has a card of its own.
+        .filter { it.browseId != null && it.browseId != YtMusicRepository.LIKED_MUSIC }
+        .map { RecentItem(it, source, downloaded = it.browseId in downloadedReleases) }
+
+    val saved = shelf(YtMusicRepository.PLAYLISTS_SHELF, RecentSource.PLAYLIST) +
+        shelf(YtMusicRepository.ALBUMS_SHELF, RecentSource.ALBUM)
+    val listed = saved.mapNotNullTo(HashSet()) { it.item.browseId }
+    val songs = library?.librarySongs.orEmpty().map { song ->
+        RecentItem(
+            item = ShelfItem(song.title, song.artist, song.thumbnailUrl, song.videoId, browseId = null, isVideo = song.isVideo),
+            source = RecentSource.SONG,
+            downloaded = song.videoId in downloadedSongs,
+            favorite = isLiked(song.videoId),
+        )
+    }
+    // A downloaded release that is in the library too is that card, marked.
+    val device = deviceItems
+        .filter { item -> item.browseId?.let { Downloads.recordIdOf(it) } !in listed }
+        .map { RecentItem(it, RecentSource.DEVICE, downloaded = it.browseId?.let(Downloads::recordIdOf) != null) }
+    return saved + songs + device
 }
 
 /**
@@ -213,50 +232,11 @@ const val SPOTIFY_BROWSE_ID = "app:spotify"
 const val CACHE_FOLDER_BROWSE_ID = "local:cache"
 
 /**
- * The phone's way in to Replay: its row of headline cards, placeholders for
- * them while the history is read, and nothing at all while there is not yet
- * enough listening to deal them — Settings still opens Replay either way.
+ * Pins [item] to the top of the Library, or unpins it, and says so when there
+ * is no room left. What every menu's Pin row does.
  */
-@Composable
-fun LibraryReplayEntry(
-    cards: List<ReplayHeroCard>,
-    loading: Boolean,
-    importing: Boolean,
-    signedIn: Boolean,
-    spotifyConnected: Boolean,
-    holder: String,
-    holderAvatarUrl: String?,
-    memberSince: String?,
-    onSignIn: () -> Unit,
-    onOpenReplay: (ReplayStoryPage) -> Unit,
-) {
-    if (!signedIn && !spotifyConnected) {
-        SignedOutReplayCard(
-            prompt = stringResource(R.string.replay_sign_in_prompt),
-            signInLabel = stringResource(R.string.sign_in),
-            onSignIn = onSignIn,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = PAGE_GUTTER, vertical = 6.dp),
-        )
-    } else if ((loading || importing) && cards.isEmpty()) {
-        ReplayCardRowSkeleton()
-    } else if (cards.isEmpty()) {
-        EmptyReplayCard(
-            message = stringResource(R.string.replay_not_enough_listening),
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = PAGE_GUTTER, vertical = 6.dp),
-        )
-    } else {
-        ReplayCardRow(
-            cards = cards,
-            holder = holder,
-            holderAvatarUrl = holderAvatarUrl,
-            memberSince = memberSince,
-            onCardClick = onOpenReplay,
-            modifier = Modifier.padding(vertical = 6.dp),
-            contentPadding = PaddingValues(horizontal = PAGE_GUTTER),
-        )
+fun togglePin(context: Context, item: PinnedItem) {
+    if (!LibraryPins.toggle(item)) {
+        Toast.makeText(context, context.getString(R.string.library_pin_limit, MAX_PINS), Toast.LENGTH_SHORT).show()
     }
 }
