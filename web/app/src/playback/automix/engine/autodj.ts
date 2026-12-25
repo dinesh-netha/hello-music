@@ -14,7 +14,7 @@ import type { Deck } from './deck';
 import type { Candidate } from './selector';
 import { scheduleTransition, plannedBars, MIN_GRID_CONFIDENCE, type TransitionPlan } from './transition-scheduler';
 import { asOutgoing, gridOf, phraseAtOrAfter, phraseAtOrBefore } from './grid';
-import { computeMixWindow, FALLBACK_CROSSFADE_SEC } from './mixWindow';
+import { computeMixWindow, FALLBACK_CROSSFADE_SEC, TAIL_SILENCE_GUARD_SEC } from './mixWindow';
 import type { LoopDeck } from './loopDeck';
 import {
   IN_REGION_SEC,
@@ -104,7 +104,12 @@ const LOOP_PREPARE_SEC = OUT_SEARCH_SEC + 40;
 /** Hello Music: the outgoing loop starts at least this far ahead of the playhead when it's planned. */
 const LOOP_SETUP_SEC = 15;
 const SCHEDULE_WINDOW_SEC = 12;
-const EMERGENCY_REMAINING_SEC = 10;
+const EMERGENCY_REMAINING_SEC = FALLBACK_CROSSFADE_SEC + TAIL_SILENCE_GUARD_SEC;
+/** Fast tick so silence detection, volume crossfade, and UI artwork/title handoff happen without 1s lag. */
+const TICK_MS = 200;
+/** Pre-fader RMS threshold (~-36 dBFS) indicating the outgoing song has dropped into near-silence. */
+const LIVE_SILENCE_RMS = 0.015;
+const LIVE_SILENCE_HOLD_MS = 180;
 
 /**
  * The auto-mix loop: preload the queue's next track into the idle deck as
@@ -141,6 +146,7 @@ export class AutoDJ {
   private outLastLyricEndSec: number | null = null;
   private scheduledWallMs: number | null = null;
   private scheduledCtxAt = 0;
+  private silentSinceMs: number | null = null;
 
   constructor(
     private host: AutomixHost,
@@ -209,7 +215,7 @@ export class AutoDJ {
 
   start(): void {
     if (this.state === 'idle') this.state = 'playing';
-    this.timer ??= setInterval(() => void this.tick(), 1000);
+    this.timer ??= setInterval(() => void this.tick(), TICK_MS);
     void this.tick();
   }
 
@@ -263,6 +269,7 @@ export class AutoDJ {
     this.blend = null;
     this.plan = null;
     this.scheduledWallMs = null;
+    this.silentSinceMs = null;
     this.nextKey = null;
     this.nextLoadedKey = null;
     this.candidates = [];
@@ -295,13 +302,24 @@ export class AutoDJ {
         }
         const wallElapsedSec =
           this.scheduledWallMs !== null ? (performance.now() - this.scheduledWallMs) / 1000 : 0;
-        const handoffAt = this.loopTimes?.handoffAt ?? this.plan.t0 + this.plan.durationSec / 2;
-        const wallHandoffSec = Math.max(0, handoffAt - this.scheduledCtxAt);
+        // For deck blends, switch artwork, title, and song time right after the next song starts playing audible music
+        // (~1.2–1.8s into the fade-in), with midpoint as fallback if the tab is backgrounded.
+        const incomingAudibleAt =
+          this.loopTimes?.handoffAt ??
+          this.plan.t0 + Math.min(1.8, Math.max(0.9, this.plan.durationSec * 0.25));
+        const fallbackHandoffAt = this.loopTimes?.handoffAt ?? this.plan.t0 + this.plan.durationSec / 2;
+        const wallFallbackHandoffSec = Math.max(0, fallbackHandoffAt - this.scheduledCtxAt);
         const wallEndSec = Math.max(0, this.plan.t0 - this.scheduledCtxAt) + this.plan.durationSec;
+        const incomingPlaying =
+          this.loopTimes !== null ||
+          (!this.blend.to.audio.paused &&
+            this.blend.to.audio.currentTime >= Math.max(0, this.plan.mixInTrackTime - 0.05));
 
         if (
           !this.blend.handedOff &&
-          (now >= handoffAt || (this.scheduledWallMs !== null && wallElapsedSec >= wallHandoffSec))
+          ((now >= incomingAudibleAt && incomingPlaying) ||
+            now >= fallbackHandoffAt ||
+            (this.scheduledWallMs !== null && wallElapsedSec >= wallFallbackHandoffSec))
         ) {
           this.blend.handedOff = true;
           this.host.handoff();
@@ -331,6 +349,7 @@ export class AutoDJ {
         this.loopPlan = null;
         this.outSungKey = null;
         this.outLastLyricEndSec = null;
+        this.silentSinceMs = null;
       }
       if (this.outSungKey !== playing.videoId) {
         const lyricKey = playing.videoId;
@@ -373,31 +392,55 @@ export class AutoDJ {
       // aren't ready in time the song plays to its end and crossfades there
       // (a stub has no grid and no outro, so AutoMix's fallback lands at the
       // last 12 s) rather than cutting away mid-song.
-      this.bothAnalyzed = this.currentAnalysis() !== null && analyzer.get(queued.videoId) !== null;
-      const cur = asOutgoing(
-        this.bothAnalyzed ? this.currentAnalysis()! : stubAnalysis(playing, front.durationSec),
-      );
+      const curAnalysis = this.currentAnalysis();
+      const nextAnalysis = analyzer.get(queued.videoId);
+      this.bothAnalyzed = curAnalysis !== null && nextAnalysis !== null;
+      const cur = asOutgoing(curAnalysis ?? stubAnalysis(playing, front.durationSec));
       if (this.bothAnalyzed && !this.loopPlan && this.trackRemaining() < LOOP_PREPARE_SEC) {
-        void this.prepareLoopMix(cur, analyzer.get(queued.videoId)!);
+        void this.prepareLoopMix(cur, nextAnalysis!);
       }
-      const remaining = this.timeToMixOut(cur);
-      if (!this.bothAnalyzed) this.window = null;
+      const remaining = this.timeToMixOut(cur, curAnalysis !== null);
+      const trackRem = this.trackRemaining();
+      if (!curAnalysis) this.window = null;
 
-      if (this.nextKey && this.nextLoadedKey !== this.nextKey && remaining < PRELOAD_WINDOW_SEC) {
+      // Always preload the next song ahead of the end even if computeMixWindow returned Infinity.
+      if (this.nextKey && this.nextLoadedKey !== this.nextKey && Math.min(remaining, trackRem) < PRELOAD_WINDOW_SEC) {
         await this.loadNext(this.nextKey);
       }
 
       const ready = this.nextKey !== null && this.nextLoadedKey === this.nextKey;
-      const trackRem = this.trackRemaining();
-      const canEmergencyMix =
-        Number.isFinite(remaining) &&
-        trackRem < EMERGENCY_REMAINING_SEC &&
-        (this.outLastLyricEndSec === null || (front.expectedTrackTime ?? 0) >= this.outLastLyricEndSec + 1.5);
-      if (ready && remaining < SCHEDULE_WINDOW_SEC && this.loopPlan) {
+      const pos = front.expectedTrackTime ?? front.reportedTrackTime ?? 0;
+      const dur = front.durationSec;
+      const inOutroRegion = Number.isFinite(dur) && dur > 0 && (trackRem <= 25 || pos >= dur * 0.78);
+      const pastLyrics = this.outLastLyricEndSec === null || pos >= this.outLastLyricEndSec + 0.4;
+
+      // Real-time pre-fader audio level check: catch fade-outs before the listener hears 3s of no music.
+      let liveSilenceDetected = false;
+      if (inOutroRegion && pastLyrics && trackRem > 0.4) {
+        const rms = front.signalRms();
+        if (rms > 0 && rms < LIVE_SILENCE_RMS) {
+          this.silentSinceMs ??= performance.now();
+          if (performance.now() - this.silentSinceMs >= LIVE_SILENCE_HOLD_MS) {
+            liveSilenceDetected = true;
+          }
+        } else if (rms >= LIVE_SILENCE_RMS) {
+          this.silentSinceMs = null;
+        }
+      } else {
+        this.silentSinceMs = null;
+      }
+
+      const approachingSilentTail =
+        (trackRem <= EMERGENCY_REMAINING_SEC && pastLyrics) ||
+        trackRem <= TAIL_SILENCE_GUARD_SEC + 3.5;
+
+      if (ready && liveSilenceDetected) {
+        this.scheduleBlend(cur, true);
+      } else if (ready && remaining < SCHEDULE_WINDOW_SEC && this.loopPlan) {
         await this.scheduleLoop(cur);
       } else if (ready && remaining < SCHEDULE_WINDOW_SEC) {
         this.scheduleBlend(cur, false);
-      } else if (ready && canEmergencyMix) {
+      } else if (ready && approachingSilentTail) {
         this.scheduleBlend(cur, true);
       }
       this.push();
@@ -407,7 +450,7 @@ export class AutoDJ {
   }
 
   /** Output seconds until the natural blend start on the active deck. */
-  private timeToMixOut(cur: TrackAnalysis): number {
+  private timeToMixOut(cur: TrackAnalysis, hasOutgoingAnalysis = this.bothAnalyzed): number {
     const front = this.host.front();
     const now = this.host.ctx.currentTime;
     const pos = front.expectedTrackTime ?? 0;
@@ -421,8 +464,9 @@ export class AutoDJ {
     if (this.loopPlan && this.loopPlan.out.loop[0] > pos + 1) {
       const safeLoop = computeMixWindow({
         actualDurationSec: actualDur,
-        analysisDurationSec: this.bothAnalyzed ? cur.durationSec : null,
+        analysisDurationSec: hasOutgoingAnalysis ? cur.durationSec : null,
         outroStartSec: this.loopPlan.out.loop[0],
+        audibleEndSec: cur.audibleEndSec ?? null,
         lastLyricEndSec: this.outLastLyricEndSec,
         desiredBlendSec: this.loopPlan.out.loop[1] - this.loopPlan.out.loop[0],
       });
@@ -442,8 +486,9 @@ export class AutoDJ {
     if (!grid || cur.gridConfidence < MIN_GRID_CONFIDENCE) {
       const safeWindow = computeMixWindow({
         actualDurationSec: actualDur,
-        analysisDurationSec: this.bothAnalyzed ? cur.durationSec : null,
+        analysisDurationSec: hasOutgoingAnalysis ? cur.durationSec : null,
         outroStartSec: cur.outroStartSec,
+        audibleEndSec: cur.audibleEndSec ?? null,
         lastLyricEndSec: this.outLastLyricEndSec,
         desiredBlendSec: FALLBACK_CROSSFADE_SEC,
       });
@@ -465,8 +510,9 @@ export class AutoDJ {
     const blendInputSec = blendOutputSec * outRate;
     const safeWindow = computeMixWindow({
       actualDurationSec: actualDur,
-      analysisDurationSec: this.bothAnalyzed ? cur.durationSec : null,
+      analysisDurationSec: hasOutgoingAnalysis ? cur.durationSec : null,
       outroStartSec: cur.outroStartSec,
+      audibleEndSec: cur.audibleEndSec ?? null,
       lastLyricEndSec: this.outLastLyricEndSec,
       desiredBlendSec: blendInputSec,
     });
@@ -475,11 +521,15 @@ export class AutoDJ {
       this.beatSec = null;
       return Infinity;
     }
+    const effectiveEnd = Math.min(
+      Math.max(2, actualDur - TAIL_SILENCE_GUARD_SEC),
+      cur.audibleEndSec ?? actualDur,
+    );
     const phraseTarget = phraseAtOrBefore(grid, safeWindow.startSec);
     let mixOut = phraseTarget >= safeWindow.earliestAllowedSec
       ? phraseTarget
       : phraseAtOrAfter(grid, safeWindow.earliestAllowedSec);
-    const latestPhrase = phraseAtOrBefore(grid, actualDur - blendInputSec - grid.barSec);
+    const latestPhrase = phraseAtOrBefore(grid, effectiveEnd - blendInputSec);
     if (latestPhrase >= safeWindow.earliestAllowedSec) {
       mixOut = Math.min(mixOut, latestPhrase);
     }
@@ -509,7 +559,7 @@ export class AutoDJ {
     if (!this.nextKey || queued?.videoId !== this.nextKey) return;
     const from = this.host.front();
     const to = this.host.back();
-    const next = (this.bothAnalyzed ? analyzer.get(this.nextKey) : null) ?? stubAnalysis(queued, to.durationSec);
+    const next = analyzer.get(this.nextKey) ?? stubAnalysis(queued, to.durationSec);
     // The outgoing deck runs free (only its scheduled stop applies); the incoming one follows it.
     to.lock(from);
     to.setVolume(1);
@@ -531,7 +581,7 @@ export class AutoDJ {
       startSec: this.plan.mixOutTrackTime,
       endSec: this.plan.mixOutTrackTime + this.plan.durationSec * outRate,
     };
-    if (!this.bothAnalyzed) this.window = null;
+    if (this.currentAnalysis() === null) this.window = null;
     const grid = this.plan.style === 'crossfade' ? null : gridOf(cur);
     this.beatSec = grid ? grid.beatSec / outRate : null;
     this.scheduledCtxAt = this.host.ctx.currentTime;
@@ -663,6 +713,7 @@ export class AutoDJ {
     this.plan = null;
     this.blend = null;
     this.window = null;
+    this.silentSinceMs = null;
     this.candidates = [];
 
     this.state = 'playing';

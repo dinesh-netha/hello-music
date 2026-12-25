@@ -33,9 +33,26 @@ internal object EncryptedPrefs {
     /** One store per file per process; every failed open was a Keystore round trip. */
     private val opened = HashMap<String, SharedPreferences>()
 
+    /** Names currently backed by an in-memory store because Keystore was unavailable. */
+    private val volatileStores = HashSet<String>()
+
+    @Synchronized
+    fun isVolatileFallback(name: String): Boolean = name in volatileStores
+
     @Synchronized
     fun open(context: Context, name: String, plainName: String): SharedPreferences =
         opened.getOrPut(name) { resolve(context.applicationContext, name, plainName) }
+
+    /**
+     * Encrypted-only store for high-value credentials (session cookies, bearer
+     * tokens, passwords). Never writes a plaintext copy to disk: migrates and
+     * deletes any legacy [legacyPlainName] file when Keystore succeeds, and
+     * falls back to an in-memory-only store (failing closed on persistence)
+     * when Keystore cannot be used.
+     */
+    @Synchronized
+    fun openStrictOrMemory(context: Context, name: String, legacyPlainName: String): SharedPreferences =
+        opened.getOrPut(name) { resolveStrict(context.applicationContext, name, legacyPlainName) }
 
     /**
      * Encrypted-only store for secrets that must never have a plaintext
@@ -44,6 +61,31 @@ internal object EncryptedPrefs {
      */
     fun openSecure(context: Context, name: String): SharedPreferences? =
         runCatching { create(context.applicationContext, name) }.getOrNull()
+
+    private fun resolveStrict(context: Context, name: String, legacyPlainName: String): SharedPreferences {
+        val encrypted = try {
+            create(context, name)
+        } catch (e: Throwable) {
+            val staleKeyset = isUnverifiable(e) &&
+                context.getSharedPreferences(name, Context.MODE_PRIVATE).contains(KEYSET_ENTRY)
+            if (!staleKeyset) {
+                Log.w(TAG, "EncryptedSharedPreferences unavailable for $name; using in-memory store (no plaintext disk write): ${describe(e)}")
+                volatileStores.add(name)
+                return InMemorySharedPreferences()
+            }
+            Log.w(TAG, "$name's keyset no longer matches this device's Keystore (${describe(e)}); recreating it")
+            context.deleteSharedPreferences(name)
+            try {
+                create(context, name)
+            } catch (retry: Throwable) {
+                Log.w(TAG, "$name could not be recreated; using in-memory store (no plaintext disk write): ${describe(retry)}")
+                volatileStores.add(name)
+                return InMemorySharedPreferences()
+            }
+        }
+        moveIn(context, legacyPlainName, encrypted, name)
+        return encrypted
+    }
 
     private fun resolve(context: Context, name: String, plainName: String): SharedPreferences {
         val encrypted = try {
@@ -136,4 +178,79 @@ internal object EncryptedPrefs {
 
     private fun causes(e: Throwable): List<Throwable> =
         generateSequence(e) { it.cause?.takeIf { cause -> cause !== it } }.take(8).toList()
+
+    /** Ephemeral in-memory [SharedPreferences] so broken-Keystore devices never persist secrets in plaintext. */
+    private class InMemorySharedPreferences : SharedPreferences {
+        private val data = LinkedHashMap<String, Any?>()
+        private val listeners = LinkedHashSet<SharedPreferences.OnSharedPreferenceChangeListener>()
+
+        @Synchronized override fun getAll(): MutableMap<String, *> = LinkedHashMap(data)
+        @Synchronized override fun getString(key: String?, defValue: String?): String? =
+            (data[key] as? String) ?: defValue
+        @Synchronized override fun getStringSet(key: String?, defValues: MutableSet<String>?): MutableSet<String>? {
+            @Suppress("UNCHECKED_CAST")
+            return (data[key] as? Set<String>)?.toMutableSet() ?: defValues
+        }
+        @Synchronized override fun getInt(key: String?, defValue: Int): Int = (data[key] as? Int) ?: defValue
+        @Synchronized override fun getLong(key: String?, defValue: Long): Long = (data[key] as? Long) ?: defValue
+        @Synchronized override fun getFloat(key: String?, defValue: Float): Float = (data[key] as? Float) ?: defValue
+        @Synchronized override fun getBoolean(key: String?, defValue: Boolean): Boolean = (data[key] as? Boolean) ?: defValue
+        @Synchronized override fun contains(key: String?): Boolean = data.containsKey(key)
+        override fun edit(): SharedPreferences.Editor = EditorImpl()
+        @Synchronized override fun registerOnSharedPreferenceChangeListener(listener: SharedPreferences.OnSharedPreferenceChangeListener?) {
+            if (listener != null) listeners.add(listener)
+        }
+        @Synchronized override fun unregisterOnSharedPreferenceChangeListener(listener: SharedPreferences.OnSharedPreferenceChangeListener?) {
+            if (listener != null) listeners.remove(listener)
+        }
+
+        private inner class EditorImpl : SharedPreferences.Editor {
+            private val pending = LinkedHashMap<String, Any?>()
+            private val removals = HashSet<String>()
+            private var clearAll = false
+
+            override fun putString(key: String?, value: String?) = apply { if (key != null) { pending[key] = value; removals.remove(key) } }
+            override fun putStringSet(key: String?, values: MutableSet<String>?) = apply {
+                if (key != null) { pending[key] = values?.toSet(); removals.remove(key) }
+            }
+            override fun putInt(key: String?, value: Int) = apply { if (key != null) { pending[key] = value; removals.remove(key) } }
+            override fun putLong(key: String?, value: Long) = apply { if (key != null) { pending[key] = value; removals.remove(key) } }
+            override fun putFloat(key: String?, value: Float) = apply { if (key != null) { pending[key] = value; removals.remove(key) } }
+            override fun putBoolean(key: String?, value: Boolean) = apply { if (key != null) { pending[key] = value; removals.remove(key) } }
+            override fun remove(key: String?) = apply { if (key != null) { pending.remove(key); removals.add(key) } }
+            override fun clear() = apply { clearAll = true; pending.clear(); removals.clear() }
+            override fun commit(): Boolean { applyChanges(); return true }
+            override fun apply() { applyChanges() }
+
+            private fun applyChanges() {
+                val changedKeys: List<String>
+                val snapshotListeners: List<SharedPreferences.OnSharedPreferenceChangeListener>
+                synchronized(this@InMemorySharedPreferences) {
+                    val changed = LinkedHashSet<String>()
+                    if (clearAll) {
+                        changed.addAll(data.keys)
+                        data.clear()
+                    }
+                    for (key in removals) {
+                        if (data.remove(key) != null || changed.contains(key)) changed.add(key)
+                    }
+                    for ((key, value) in pending) {
+                        if (value == null) {
+                            data.remove(key)
+                        } else {
+                            data[key] = value
+                        }
+                        changed.add(key)
+                    }
+                    changedKeys = changed.toList()
+                    snapshotListeners = listeners.toList()
+                }
+                for (listener in snapshotListeners) {
+                    for (key in changedKeys) {
+                        listener.onSharedPreferenceChanged(this@InMemorySharedPreferences, key)
+                    }
+                }
+            }
+        }
+    }
 }

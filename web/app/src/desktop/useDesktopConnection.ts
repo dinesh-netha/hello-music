@@ -211,7 +211,8 @@ export function startDesktopConnectionMonitor(): () => void {
     );
     unlisteners.push(
       tauriListen<YtmTabTrackState>('desktop://ytm-state', (ytm) => {
-        applyYtmUpdate(ytm, true);
+        const connected = ytm.available ? true : useDesktopConnection.getState().extensionConnected;
+        applyYtmUpdate(ytm, connected);
       }),
     );
     const onVisibility = () => {
