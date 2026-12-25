@@ -1,6 +1,7 @@
 import { Readable } from 'node:stream';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { Connect, Plugin } from 'vite';
+import { LYRIC_ORIGINS } from '../extension/lib/lyricHosts';
 
 /**
  * Stands in for the companion extension, so the site plays without it.
@@ -16,7 +17,8 @@ import type { Connect, Plugin } from 'vite';
  * - `/__bridge`: the bridge methods the extension served for playback and
  *   lyrics, as JSON. Sign-in, Spotify and Discord stay extension-only.
  *
- * Everything is anonymous: no cookies are sent or kept.
+ * Everything is anonymous: no cookies are sent or kept. Only this server's own
+ * pages are answered: another site open in the same browser can't borrow it.
  */
 
 const PROXY_PREFIX = '/__proxy/';
@@ -90,9 +92,17 @@ const DROP_RESPONSE = new Set([
   'access-control-expose-headers',
 ]);
 
+/** Requests larger than this are refused; a SABR request is a few kilobytes. */
+const MAX_BODY_BYTES = 8 * 1024 * 1024;
+
 async function readBody(req: IncomingMessage): Promise<Buffer> {
   const chunks: Buffer[] = [];
-  for await (const chunk of req) chunks.push(chunk as Buffer);
+  let size = 0;
+  for await (const chunk of req) {
+    size += (chunk as Buffer).length;
+    if (size > MAX_BODY_BYTES) throw new Error('Request too large');
+    chunks.push(chunk as Buffer);
+  }
   return Buffer.concat(chunks);
 }
 
@@ -149,8 +159,6 @@ async function handleProxy(req: IncomingMessage, res: ServerResponse): Promise<v
   upstream.headers.forEach((value, key) => {
     if (!DROP_RESPONSE.has(key.toLowerCase())) res.setHeader(key, value);
   });
-  res.setHeader('access-control-allow-origin', '*');
-  res.setHeader('access-control-expose-headers', '*');
   if (!upstream.body || method === 'HEAD') {
     res.end();
     return;
@@ -224,7 +232,7 @@ const YT_ALLOWED = [/^https:\/\/www\.youtube\.com\/api\/jnn\//, /^https:\/\/(s|m
 async function callMethod(method: string, params: unknown): Promise<unknown> {
   switch (method) {
     case 'ping':
-      return { version: 'local', protocol: 1, browser: 'chromium', capabilities: ['yt', 'lyrics', 'addon'] };
+      return { version: 'local', protocol: 1, browser: 'chromium', capabilities: ['yt', 'lyrics'] };
     case 'yt.fetch': {
       const request = params as HttpRequestParams;
       if (request.auth) throw new BridgeFailure('unauthenticated', 'Signing in needs the Hello Music extension.');
@@ -234,12 +242,13 @@ async function callMethod(method: string, params: unknown): Promise<unknown> {
     case 'lyrics.fetch': {
       const request = params as HttpRequestParams;
       const url = new URL(request.url);
+      if (!(LYRIC_ORIGINS as readonly string[]).includes(url.origin)) {
+        throw new BridgeFailure('forbidden', `lyrics.fetch doesn't serve ${url.origin}`);
+      }
       const extra: Record<string, string> =
         url.hostname === 'amp-api.music.apple.com' ? { origin: 'https://music.apple.com', referer: 'https://music.apple.com/' } : {};
       return serverFetch(request, extra);
     }
-    case 'addon.fetch':
-      return serverFetch(params as HttpRequestParams, {});
     case 'lyrics.permissions':
       // Nothing to grant: the server can reach every lyric host.
       return { granted: (params as { origins: string[] }).origins };
@@ -267,9 +276,26 @@ async function handleBridge(req: IncomingMessage, res: ServerResponse): Promise<
   }
 }
 
+/** Whether the request comes from a page this server served (or from no page at all). */
+export function fromOwnPage(headers: IncomingMessage['headers']): boolean {
+  const site = headers['sec-fetch-site'];
+  if (site !== undefined && site !== 'same-origin' && site !== 'none') return false;
+  if (!headers.origin) return true;
+  try {
+    return new URL(headers.origin).host === headers.host;
+  } catch {
+    return false;
+  }
+}
+
 function middleware(): Connect.NextHandleFunction {
   return (req, res, next) => {
     const url = req.url ?? '';
+    if ((url.startsWith(PROXY_PREFIX) || url === BRIDGE_PATH) && !fromOwnPage(req.headers)) {
+      res.statusCode = 403;
+      res.end('Only this site may use the local proxy');
+      return;
+    }
     if (url.startsWith(PROXY_PREFIX)) {
       handleProxy(req, res).catch((error: unknown) => {
         if (!res.headersSent) res.statusCode = 500;

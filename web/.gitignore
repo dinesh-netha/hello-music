@@ -8,3 +8,7 @@ dist/
 
 # Built extension zips (web/extension: pnpm package)
 app/public/downloads/
+
+# Put in place by scripts/prepare-desktop.mjs (or as placeholders by src-tauri/build.rs)
+src-tauri/binaries/
+src-tauri/resources/chrome-extension/

@@ -5,10 +5,12 @@
   "identifier": "com.hellomusic.desktop",
   "build": {
     "devUrl": "http://localhost:5173",
-    "frontendDist": "../app/dist"
+    "frontendDist": "../app/dist",
+    "beforeDevCommand": "pnpm --filter @hellomusic/app dev",
+    "beforeBuildCommand": "node scripts/prepare-desktop.mjs"
   },
   "app": {
-    "withGlobalTauri": true,
+    "withGlobalTauri": false,
     "windows": [
       {
         "label": "main",
@@ -25,7 +27,8 @@
       }
     ],
     "security": {
-      "csp": null
+      "csp": "default-src 'self'; script-src 'self' 'unsafe-eval'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https: hmproxy: http://hmproxy.localhost; media-src 'self' data: blob: https: hmproxy: http://hmproxy.localhost; connect-src 'self' data: blob: https: wss: ipc: http://ipc.localhost hmproxy: http://hmproxy.localhost; worker-src 'self' blob:; object-src 'none'; frame-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
+      "dangerousDisableAssetCspModification": ["style-src"]
     }
   },
   "bundle": {

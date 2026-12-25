@@ -303,6 +303,10 @@ export default defineBackground(() => {
   // Connect to the registered Hello Music Desktop Native Messaging host (`com.hellomusic.desktop`).
   initNativeDesktopBridge({ handleBridgeRequest: handle, broadcast });
 
+  // The Discord account lives in this storage: keep it from content scripts,
+  // which share a process with the pages they run in. (Chrome; Firefox has no such setting.)
+  void browser.storage.local.setAccessLevel?.({ accessLevel: 'TRUSTED_CONTEXTS' }).catch(() => undefined);
+
   // Discord's account is written by the connect page as well as here.
   discord.onDiscordState((data) => broadcast({ event: 'discord.state', data }));
   browser.storage.onChanged.addListener((changes, area) => {

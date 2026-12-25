@@ -3,7 +3,7 @@ import type { QueueTier } from '@/playback/queue/timeline';
 import { getAudio, partyPlayer, setPartyHooks, usePlayer } from '@/state/player';
 import { controlsLocked, msUntilStart, party, partyPositionMs, useParty, type PartyState } from './listenTogether';
 import type { PartyTrack } from './models';
-import { autoplaySupplierId, detectSingleMove, partyQueueIndexOf, partyUpcomingAfter } from './queueReading';
+import { autoplaySupplierId, detectSingleMove, partyQueueIndexOf, partyUpcomingAfter, partyWindow } from './queueReading';
 
 /**
  * Makes the player obey the party, and the party obey this player: a port of
@@ -62,7 +62,8 @@ export function fromPartyTrack(track: PartyTrack): Track {
     album: null,
     durationSec: track.durationMs ? Math.round(track.durationMs / 1000) : null,
     explicit: false,
-    thumbnail: track.thumbnailUrl,
+    // Other members choose this address: secure pictures only.
+    thumbnail: track.thumbnailUrl?.startsWith('https://') ? track.thumbnailUrl : null,
     index: null,
     plays: null,
   };
@@ -139,31 +140,29 @@ function publish(): void {
   let queueControls = 0;
 
   // The party's queue is the server's: past and current, then what's queued by hand or by AutoPlay.
-  const localItems = [...queue.slice(0, index + 1), ...queue.slice(index + 1).filter((e) => e.tier !== 'context')];
+  const { items: localItems, index: trackIndex } = partyWindow(queue, index, MAX_UPCOMING);
   const localIds = localItems.map((e) => e.track.videoId);
-  const trackIndex = index;
-  const clampedIds = localIds.slice(0, Math.min(localIds.length, trackIndex + 1 + MAX_UPCOMING));
 
   const partyIndex = partyQueueIndexOf(state.queue, state.playback, state.playback.track?.videoId);
   const upcomingParty = partyIndex >= 0 ? state.queue.items.slice(partyIndex + 1) : [];
   const partyIds = state.queue.items.map((t) => t.videoId);
 
-  if (state.playback.track?.videoId !== track.videoId && clampedIds.length === 1 && upcomingParty.length) {
+  if (state.playback.track?.videoId !== track.videoId && localIds.length === 1 && upcomingParty.length) {
     // A new song on its own: the party's hand-queued songs carry on after it.
     const keep = upcomingParty.filter((t) => !t.fromAutoplay).slice(0, MAX_UPCOMING);
     if (queue.length === 1 && keep.length) partyPlayer.setUpcoming(keep.map(fromPartyTrack), keep.map(tierOf));
     party.setQueue([track, ...keep], 0);
     queueControls++;
-  } else if (clampedIds.length !== partyIds.length || clampedIds.some((id, i) => id !== partyIds[i])) {
+  } else if (localIds.length !== partyIds.length || localIds.some((id, i) => id !== partyIds[i])) {
     const move =
-      partyIds.length === clampedIds.length && trackIndex < partyIds.length && partyIds[trackIndex] === clampedIds[trackIndex]
-        ? detectSingleMove(partyIds, clampedIds)
+      partyIds.length === localIds.length && trackIndex < partyIds.length && partyIds[trackIndex] === localIds[trackIndex]
+        ? detectSingleMove(partyIds, localIds)
         : null;
     if (move && move.fromIndex > trackIndex && move.toIndex > trackIndex) {
       party.queueMove(move.fromIndex, move.toIndex, move.videoId);
     } else {
       party.setQueue(
-        localItems.slice(0, clampedIds.length).map((e) => toPartyTrack(e.track, e.tier)),
+        localItems.map((e) => toPartyTrack(e.track, e.tier)),
         trackIndex,
       );
     }

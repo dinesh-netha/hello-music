@@ -26,6 +26,20 @@ export function partyQueueIndexOf(queue: PartyQueue, playback: PartyPlayback, vi
   return best;
 }
 
+/** How many already played songs travel with the queue (PartySync.MAX_PARTY_HISTORY); the server keeps no more either. */
+export const MAX_PARTY_HISTORY = 20;
+
+/**
+ * The part of a player's queue a party is sent: the last few played songs, the
+ * playing one, and what comes next from the user or from AutoPlay. A long
+ * session's whole history would grow every frame until the server refused it.
+ */
+export function partyWindow<T extends { tier: string }>(queue: T[], index: number, maxUpcoming: number): { items: T[]; index: number } {
+  const start = Math.max(0, index - MAX_PARTY_HISTORY);
+  const upcoming = queue.slice(index + 1).filter((e) => e.tier !== 'context').slice(0, maxUpcoming);
+  return { items: [...queue.slice(start, index + 1), ...upcoming], index: index - start };
+}
+
 /** What the party plays after [videoId], or nothing when the queue doesn't hold it. */
 export function partyUpcomingAfter(queue: PartyQueue, playback: PartyPlayback, videoId: string | null | undefined): PartyTrack[] {
   const at = partyQueueIndexOf(queue, playback, videoId);
