@@ -652,6 +652,38 @@ object HelloMusicIcons {
         }.build()
     }
 
+    /** A pushpin standing upright, for where there is room to draw one: the Library's card about pins. */
+    val Pushpin: ImageVector by lazy {
+        ImageVector.Builder(
+            name = "bc_pushpin",
+            defaultWidth = 24.dp, defaultHeight = 24.dp,
+            viewportWidth = 24f, viewportHeight = 24f,
+        ).apply {
+            path(
+                stroke = stroke,
+                strokeLineWidth = 1.5f,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round,
+            ) {
+                // Cap, waist and collar.
+                moveTo(7.4f, 2.8f)
+                lineTo(16.6f, 2.8f)
+                lineTo(15.7f, 4.9f)
+                lineTo(14.4f, 5.7f)
+                lineTo(14.9f, 10f)
+                curveTo(17.2f, 11f, 18.5f, 12.7f, 18.5f, 14.8f)
+                lineTo(5.5f, 14.8f)
+                curveTo(5.5f, 12.7f, 6.8f, 11f, 9.1f, 10f)
+                lineTo(9.6f, 5.7f)
+                lineTo(8.3f, 4.9f)
+                close()
+                // Needle.
+                moveTo(12f, 14.8f)
+                lineTo(12f, 21.6f)
+            }
+        }.build()
+    }
+
     /** Speed gauge used by high-performance display settings. */
     val Performance: ImageVector by lazy {
         ImageVector.Builder(

@@ -366,7 +366,6 @@
     <string name="mobile_data">เน็ตมือถือ</string>
     <string name="couldnt_load_tracks">โหลดแทร็กเหล่านี้ไม่ได้</string>
     <string name="wifi_only_download_refusal">การดาวน์โหลดจำกัดไว้เฉพาะ Wi-Fi ปิดการตั้งค่านี้เพื่อใช้เน็ตมือถือ</string>
-    <string name="pinned_playlist_limit">ปักหมุดได้สูงสุด %1$d เพลย์ลิสต์</string>
     <string name="downloaded_playlist">เพลย์ลิสต์ที่ดาวน์โหลดไว้</string>
     <string name="library_sign_in_description">ลงชื่อเข้าใช้บัญชี Google เพื่อดูเพลงที่ถูกใจ เพลย์ลิสต์ และประวัติ YouTube Music ของคุณ</string>
     <string name="downloads_progress">การดาวน์โหลด · %1$d%%</string>
@@ -1672,6 +1671,12 @@
     <string name="replay_not_enough_listening">ยังมีการฟังไม่เพียงพอ</string>
     <string name="replay_sign_in_prompt">ลงชื่อเข้าใช้เพื่อดูสถิติการฟังของคุณ</string>
     <string name="top_on_spotify">ยอดนิยมบน Spotify</string>
+    <string name="library_pin_limit">ปักหมุดได้สูงสุด %1$d รายการ</string>
+    <string name="edit_categories">แก้ไขหมวดหมู่</string>
+    <string name="downloaded_music">เพลงที่ดาวน์โหลด</string>
+    <string name="library_songs_subtitle">ในคลังของคุณ</string>
+    <string name="move_up">เลื่อนขึ้น</string>
+    <string name="move_down">เลื่อนลง</string>
     <string name="menu_song_actions">การทำงานกับเพลง</string>
     <string name="menu_pin_song">ปักหมุดเพลง</string>
     <string name="menu_unpin_song">ยกเลิกปักหมุดเพลง</string>

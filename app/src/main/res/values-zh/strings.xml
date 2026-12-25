@@ -342,7 +342,6 @@
     <string name="mobile_data">移动数据</string>
     <string name="couldnt_load_tracks">无法加载这些曲目</string>
     <string name="wifi_only_download_refusal">下载已限制为仅使用 Wi-Fi。请在设置中关闭此项以使用移动数据。</string>
-    <string name="pinned_playlist_limit">最多只能固定 %1$d 个播放列表</string>
     <string name="downloaded_playlist">已下载的播放列表</string>
     <string name="library_sign_in_description">登录 Google 账号即可查看你喜欢的歌曲、播放列表和 YouTube Music 历史记录。</string>
     <string name="downloads_progress">下载 · %1$d%%</string>
@@ -1666,6 +1665,12 @@
     <string name="replay_not_enough_listening">收听记录还不够多</string>
     <string name="replay_sign_in_prompt">登录以查看你的收听统计</string>
     <string name="top_on_spotify">Spotify 热门</string>
+    <string name="library_pin_limit">最多只能固定 %1$d 个项目</string>
+    <string name="edit_categories">编辑类别</string>
+    <string name="downloaded_music">已下载的音乐</string>
+    <string name="library_songs_subtitle">在你的资料库中</string>
+    <string name="move_up">上移</string>
+    <string name="move_down">下移</string>
     <string name="menu_song_actions">歌曲操作</string>
     <string name="menu_pin_song">固定歌曲</string>
     <string name="menu_unpin_song">取消固定歌曲</string>

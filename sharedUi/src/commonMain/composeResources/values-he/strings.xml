@@ -209,4 +209,13 @@
     <string name="add_to_queue">הוסף לתור</string>
     <string name="mixes_yours">המיקסים שלך</string>
     <string name="mixes_none">עדיין אין מיקסים. המשיכו להאזין ו-YouTube Music ייצור עבורכם מיקסים.</string>
+    <string name="recently_added">נוספו לאחרונה</string>
+    <string name="favorite_songs">שירים מועדפים</string>
+    <string name="pin_card_title">נעצו את המוזיקה האהובה</string>
+    <string name="pin_card_body">מוזיקה מהספרייה שלך שתנעצו תופיע כאן.</string>
+    <string name="library_nothing_here">אין כאן כלום עדיין</string>
+    <string name="move_earlier">הזזה קדימה</string>
+    <string name="move_later">הזזה אחורה</string>
+    <string name="unpin">ביטול נעיצה</string>
+    <string name="close">סגירה</string>
 </resources>

@@ -291,4 +291,13 @@
     <string name="queue_download">Download</string>
     <string name="queue_selection_remove">Remove</string>
     <string name="queue_add_all_to_playlist">Add all to playlist</string>
+    <string name="recently_added">Recently Added</string>
+    <string name="favorite_songs">Favorite Songs</string>
+    <string name="pin_card_title">Pin Your Go-To Music</string>
+    <string name="pin_card_body">When you pin music that’s added to your library, it will appear here.</string>
+    <string name="library_nothing_here">Nothing here yet</string>
+    <string name="move_earlier">Move earlier</string>
+    <string name="move_later">Move later</string>
+    <string name="unpin">Unpin</string>
+    <string name="close">Close</string>
 </resources>

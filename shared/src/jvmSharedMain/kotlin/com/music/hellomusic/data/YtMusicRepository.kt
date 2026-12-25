@@ -1072,7 +1072,7 @@ object YtMusicRepository {
     const val LIKED_MUSIC = "VLLM"
 
     /** Songs explicitly added to the library — distinct from Liked Music. */
-    private const val LIBRARY_SONGS = "FEmusic_liked_videos"
+    const val LIBRARY_SONGS = "FEmusic_liked_videos"
 
     /** Saved and own playlists; also what the "add to playlist" picker lists. */
     private const val LIBRARY_PLAYLISTS = "FEmusic_liked_playlists"
@@ -1088,13 +1088,17 @@ object YtMusicRepository {
      * turns those features off.
      */
     const val PLAYLISTS_SHELF = "Playlists"
+    const val ALBUMS_SHELF = "Albums"
+    const val ARTISTS_SHELF = "Artists"
+    const val SUBSCRIPTIONS_SHELF = "Subscriptions"
+    const val PODCASTS_SHELF = "Podcasts"
 
     private val LIBRARY_FEEDS = listOf(
         PLAYLISTS_SHELF to LIBRARY_PLAYLISTS,
-        "Albums" to "FEmusic_liked_albums",
-        "Artists" to "FEmusic_library_corpus_track_artists",
-        "Subscriptions" to "FEmusic_library_corpus_artists",
-        "Podcasts" to "FEmusic_library_non_music_audio_list",
+        ALBUMS_SHELF to "FEmusic_liked_albums",
+        ARTISTS_SHELF to "FEmusic_library_corpus_track_artists",
+        SUBSCRIPTIONS_SHELF to "FEmusic_library_corpus_artists",
+        PODCASTS_SHELF to "FEmusic_library_non_music_audio_list",
     )
 
     // ---- Writes -------------------------------------------------------------

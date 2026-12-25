@@ -342,7 +342,6 @@
     <string name="mobile_data">モバイルデータ</string>
     <string name="couldnt_load_tracks">これらのトラックを読み込めませんでした</string>
     <string name="wifi_only_download_refusal">ダウンロードはWi-Fiのみに制限されています。モバイルデータを使うには設定でオフにしてください。</string>
-    <string name="pinned_playlist_limit">ピン留めできるプレイリストは%1$d件までです</string>
     <string name="downloaded_playlist">ダウンロード済みのプレイリスト</string>
     <string name="library_sign_in_description">Googleアカウントにログインすると、高評価した曲、プレイリスト、YouTube Musicの履歴が表示されます。</string>
     <string name="downloads_progress">ダウンロード · %1$d%%</string>
@@ -1667,6 +1666,12 @@
     <string name="replay_not_enough_listening">再生履歴がまだ十分ではありません</string>
     <string name="replay_sign_in_prompt">サインインして再生統計を表示</string>
     <string name="top_on_spotify">Spotifyのトップ</string>
+    <string name="library_pin_limit">ピン留めできるのは%1$d件までです</string>
+    <string name="edit_categories">カテゴリを編集</string>
+    <string name="downloaded_music">ダウンロードした音楽</string>
+    <string name="library_songs_subtitle">ライブラリ内</string>
+    <string name="move_up">上へ移動</string>
+    <string name="move_down">下へ移動</string>
     <string name="menu_song_actions">曲の操作</string>
     <string name="menu_pin_song">曲をピン留め</string>
     <string name="menu_unpin_song">曲のピン留めを解除</string>

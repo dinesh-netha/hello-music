@@ -345,7 +345,6 @@
     <string name="mobile_data">Dane komórkowe</string>
     <string name="couldnt_load_tracks">Nie można załadować tych utworów</string>
     <string name="wifi_only_download_refusal">Pobieranie jest ograniczone do Wi-Fi. Wyłącz to w Ustawieniach, aby korzystać z danych komórkowych.</string>
-    <string name="pinned_playlist_limit">Tylko %1$d playlist może być przypiętych</string>
     <string name="downloaded_playlist">Pobrana playlista</string>
     <string name="library_sign_in_description">Zaloguj się na swoje konto Google, aby zobaczyć polubione piosenki, playlisty i historię YouTube Music.</string>
     <string name="downloads_progress">Pobieranie · %1$d%%</string>
@@ -1747,6 +1746,12 @@
     <string name="replay_not_enough_listening">Za mało odsłuchań</string>
     <string name="replay_sign_in_prompt">Zaloguj się, aby zobaczyć statystyki słuchania</string>
     <string name="top_on_spotify">Top w Spotify</string>
+    <string name="library_pin_limit">Można przypiąć tylko %1$d elementów</string>
+    <string name="edit_categories">Edytuj kategorie</string>
+    <string name="downloaded_music">Pobrana muzyka</string>
+    <string name="library_songs_subtitle">W twojej bibliotece</string>
+    <string name="move_up">Przenieś w górę</string>
+    <string name="move_down">Przenieś w dół</string>
     <string name="menu_song_actions">Działania na utworze</string>
     <string name="menu_pin_song">Przypnij utwór</string>
     <string name="menu_unpin_song">Odepnij utwór</string>

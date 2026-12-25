@@ -386,7 +386,6 @@
     <string name="mobile_data">Dữ liệu di động</string>
     <string name="couldnt_load_tracks">Không thể tải các bài hát này</string>
     <string name="wifi_only_download_refusal">Tải xuống đang bị giới hạn chỉ qua Wi-Fi. Hãy tắt tùy chọn đó trong Cài đặt để sử dụng dữ liệu di động.</string>
-    <string name="pinned_playlist_limit">Chỉ có thể ghim tối đa %1$d danh sách phát</string>
     <string name="downloaded_playlist">Danh sách phát đã tải</string>
     <string name="library_sign_in_description">Đăng nhập vào tài khoản Google của bạn để xem các bài hát đã thích, danh sách phát và lịch sử YouTube Music.</string>
     <string name="downloads_progress">Tải xuống · %1$d%%</string>
@@ -1606,6 +1605,12 @@
     <string name="replay_not_enough_listening">Chưa có đủ lượt nghe</string>
     <string name="replay_sign_in_prompt">Đăng nhập để xem thống kê nghe nhạc của bạn</string>
     <string name="top_on_spotify">Nổi bật trên Spotify</string>
+    <string name="library_pin_limit">Chỉ có thể ghim %1$d mục</string>
+    <string name="edit_categories">Chỉnh sửa danh mục</string>
+    <string name="downloaded_music">Nhạc đã tải xuống</string>
+    <string name="library_songs_subtitle">Trong thư viện của bạn</string>
+    <string name="move_up">Di chuyển lên</string>
+    <string name="move_down">Di chuyển xuống</string>
     <string name="menu_song_actions">Thao tác với bài hát</string>
     <string name="menu_pin_song">Ghim bài hát</string>
     <string name="menu_unpin_song">Bỏ ghim bài hát</string>

@@ -209,4 +209,13 @@
     <string name="queue_add_all_to_playlist">Thêm tất cả vào danh sách phát</string>
     <string name="mixes_yours">Mix của bạn</string>
     <string name="mixes_none">Chưa có mix nào. Hãy tiếp tục nghe và YouTube Music sẽ tạo mix cho bạn.</string>
+    <string name="recently_added">Đã thêm gần đây</string>
+    <string name="favorite_songs">Bài hát yêu thích</string>
+    <string name="pin_card_title">Ghim nhạc bạn hay nghe</string>
+    <string name="pin_card_body">Nhạc trong thư viện mà bạn ghim sẽ xuất hiện ở đây.</string>
+    <string name="library_nothing_here">Chưa có gì ở đây</string>
+    <string name="move_earlier">Chuyển lên trước</string>
+    <string name="move_later">Chuyển ra sau</string>
+    <string name="unpin">Bỏ ghim</string>
+    <string name="close">Đóng</string>
 </resources>

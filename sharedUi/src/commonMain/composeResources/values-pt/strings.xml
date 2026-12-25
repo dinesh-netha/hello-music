@@ -209,4 +209,13 @@
     <string name="queue_add_all_to_playlist">Adicionar todas à playlist</string>
     <string name="mixes_yours">Seus mixes</string>
     <string name="mixes_none">Ainda não há mixes. Continue ouvindo e o YouTube Music criará alguns para você.</string>
+    <string name="recently_added">Adicionados recentemente</string>
+    <string name="favorite_songs">Músicas favoritas</string>
+    <string name="pin_card_title">Fixe suas músicas preferidas</string>
+    <string name="pin_card_body">As músicas da sua biblioteca que você fixar aparecerão aqui.</string>
+    <string name="library_nothing_here">Ainda não há nada aqui</string>
+    <string name="move_earlier">Mover para antes</string>
+    <string name="move_later">Mover para depois</string>
+    <string name="unpin">Desafixar</string>
+    <string name="close">Fechar</string>
 </resources>

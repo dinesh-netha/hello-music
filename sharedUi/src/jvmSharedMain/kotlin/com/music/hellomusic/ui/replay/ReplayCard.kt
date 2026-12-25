@@ -360,65 +360,6 @@ private val ARTWORK_BLUR_RADIUS = 10.dp
 private const val ARTWORK_OVERSCAN = 1.08f
 
 /**
- * Single signed-out card shown on Library instead of fake/placeholder stats.
- */
-@Composable
-fun SignedOutReplayCard(
-    prompt: String,
-    signInLabel: String,
-    onSignIn: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Box(
-        modifier = modifier
-            .aspectRatio(CARD_RATIO)
-            .shadow(16.dp, CardShape, clip = false)
-            .clip(CardShape)
-            .background(DarkCardFallbackBrush)
-            .clickable(onClick = onSignIn),
-    ) {
-        Column(Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 16.dp)) {
-            Row(verticalAlignment = Alignment.Top) {
-                Text(
-                    text = stringResource(Res.string.your_listening_experience).uppercase(Locale.getDefault()),
-                    style = MaterialTheme.typography.labelSmall,
-                    fontWeight = FontWeight.W700,
-                    letterSpacing = 1.4.sp,
-                    lineHeight = 13.sp,
-                    color = Color.White.copy(alpha = 0.72f),
-                    modifier = Modifier.weight(1f),
-                )
-                Spacer(Modifier.width(10.dp))
-                Icon(
-                    painter = painterResource(Res.drawable.ic_logo),
-                    contentDescription = null,
-                    tint = Color.White,
-                    modifier = Modifier.size(width = 34.dp, height = 22.dp),
-                )
-            }
-            Spacer(Modifier.weight(1f))
-            Text(
-                text = prompt,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.W700,
-                color = Color.White,
-            )
-            Spacer(Modifier.height(12.dp))
-            Button(
-                onClick = onSignIn,
-                shape = RoundedCornerShape(999.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = Color.White,
-                    contentColor = Color(0xFF141418),
-                ),
-            ) {
-                Text(text = signInLabel, fontWeight = FontWeight.W700)
-            }
-        }
-    }
-}
-
-/**
  * Single empty-state card shown when signed in but no listening history is available yet.
  */
 @Composable

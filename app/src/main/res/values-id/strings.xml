@@ -342,7 +342,6 @@
     <string name="mobile_data">Data seluler</string>
     <string name="couldnt_load_tracks">Tidak dapat memuat trek ini</string>
     <string name="wifi_only_download_refusal">Unduhan dibatasi hanya lewat Wi-Fi. Nonaktifkan itu di Pengaturan untuk menggunakan data seluler.</string>
-    <string name="pinned_playlist_limit">Hanya %1$d playlist yang dapat disematkan</string>
     <string name="downloaded_playlist">Playlist yang diunduh</string>
     <string name="library_sign_in_description">Masuk ke akun Google Anda untuk melihat lagu yang disukai, playlist, dan riwayat YouTube Music Anda.</string>
     <string name="downloads_progress">Unduhan · %1$d%%</string>
@@ -1666,6 +1665,12 @@
     <string name="replay_not_enough_listening">Belum cukup pemutaran</string>
     <string name="replay_sign_in_prompt">Masuk untuk melihat statistik mendengarkan Anda</string>
     <string name="top_on_spotify">Teratas di Spotify</string>
+    <string name="library_pin_limit">Hanya %1$d item yang dapat disematkan</string>
+    <string name="edit_categories">Edit Kategori</string>
+    <string name="downloaded_music">Musik yang Diunduh</string>
+    <string name="library_songs_subtitle">Di pustaka Anda</string>
+    <string name="move_up">Pindah ke atas</string>
+    <string name="move_down">Pindah ke bawah</string>
     <string name="menu_song_actions">Tindakan lagu</string>
     <string name="menu_pin_song">Sematkan lagu</string>
     <string name="menu_unpin_song">Lepas sematan lagu</string>

@@ -209,4 +209,13 @@
     <string name="queue_add_all_to_playlist">全部新增到播放列表</string>
     <string name="mixes_yours">你的混音</string>
     <string name="mixes_none">暫無混音。繼續收聽，YouTube Music 會為你生成混音。</string>
+    <string name="recently_added">最近加入</string>
+    <string name="favorite_songs">喜愛的歌曲</string>
+    <string name="pin_card_title">釘選你常聽的音樂</string>
+    <string name="pin_card_body">釘選資料庫中的音樂後，它會顯示在這裡。</string>
+    <string name="library_nothing_here">這裡還沒有內容</string>
+    <string name="move_earlier">前移</string>
+    <string name="move_later">後移</string>
+    <string name="unpin">取消釘選</string>
+    <string name="close">關閉</string>
 </resources>

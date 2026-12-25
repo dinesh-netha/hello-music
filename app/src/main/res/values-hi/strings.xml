@@ -347,7 +347,6 @@
     <string name="mobile_data">मोबाइल डेटा</string>
     <string name="couldnt_load_tracks">ये ट्रैक लोड नहीं हो सके</string>
     <string name="wifi_only_download_refusal">डाउनलोड केवल Wi-Fi तक सीमित हैं। मोबाइल डेटा इस्तेमाल करने के लिए सेटिंग्स में इसे बंद करें।</string>
-    <string name="pinned_playlist_limit">केवल %1$d प्लेलिस्ट पिन की जा सकती हैं</string>
     <string name="downloaded_playlist">डाउनलोड की गई प्लेलिस्ट</string>
     <string name="library_sign_in_description">अपने पसंदीदा गाने, प्लेलिस्ट और YouTube Music इतिहास देखने के लिए अपने Google खाते में साइन इन करें।</string>
     <string name="downloads_progress">डाउनलोड · %1$d%%</string>
@@ -1695,6 +1694,12 @@
     <string name="replay_not_enough_listening">अभी पर्याप्त सुना नहीं गया है</string>
     <string name="replay_sign_in_prompt">अपने सुनने के आँकड़े देखने के लिए साइन इन करें</string>
     <string name="top_on_spotify">Spotify पर टॉप</string>
+    <string name="library_pin_limit">केवल %1$d आइटम पिन किए जा सकते हैं</string>
+    <string name="edit_categories">श्रेणियाँ संपादित करें</string>
+    <string name="downloaded_music">डाउनलोड किया गया संगीत</string>
+    <string name="library_songs_subtitle">आपकी लाइब्रेरी में</string>
+    <string name="move_up">ऊपर ले जाएँ</string>
+    <string name="move_down">नीचे ले जाएँ</string>
     <string name="menu_song_actions">गाने की कार्रवाइयां</string>
     <string name="menu_pin_song">गाना पिन करें</string>
     <string name="menu_unpin_song">गाना अनपिन करें</string>

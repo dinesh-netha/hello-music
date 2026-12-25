@@ -19,6 +19,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -56,7 +57,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.ClipOp
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.graphicsLayer
@@ -82,6 +92,9 @@ import kotlinx.coroutines.launch
 import com.music.hellomusic.R
 import com.music.hellomusic.data.model.Account
 import com.music.hellomusic.data.settings.AppSettings
+import com.music.hellomusic.ui.haptics.Haptic
+import com.music.hellomusic.ui.haptics.rememberHaptics
+import com.music.hellomusic.ui.screens.LIBRARY_GUTTER
 import com.music.hellomusic.ui.theme.stableStatusBarInsets
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
@@ -193,6 +206,10 @@ fun FrostedTopBar(
      * Root tabs have no back button there for it to collide with.
      */
     accessory: (@Composable () -> Unit)? = null,
+    /** A page's own large heading, kept in the bar's row at the leading end: the Library's. */
+    heading: (@Composable () -> Unit)? = null,
+    /** False where each of [actions] is a circle of its own ([TopBarCircleButton]) rather than one pill's. */
+    pillActions: Boolean = true,
     actions: @Composable () -> Unit = {},
 ) {
     val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
@@ -361,7 +378,14 @@ fun FrostedTopBar(
             // their large heading instead (LargePageTitle in :sharedUi).
             // The accessory takes everything from the leading gutter up to the
             // actions, which keep their own width at the trailing end.
-            val edge = if (useFloatingChrome) BAR_GUTTER else 4.dp
+            val edge = when {
+                !pillActions -> LIBRARY_GUTTER - (TOUCH_TARGET - TOP_CONTROL_SIZE) / 2
+                useFloatingChrome -> BAR_GUTTER
+                else -> 4.dp
+            }
+            if (heading != null) {
+                Box(Modifier.align(Alignment.CenterStart).padding(start = LIBRARY_GUTTER, end = HEADING_END)) { heading() }
+            }
             Row(
                 modifier = Modifier
                     .align(Alignment.CenterEnd)
@@ -379,7 +403,9 @@ fun FrostedTopBar(
                     }
                     Spacer(Modifier.width(ACCESSORY_GAP))
                 }
-                if (useFloatingChrome) {
+                if (!pillActions) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), content = { actions() })
+                } else if (useFloatingChrome) {
                     ArtworkPageActions(hazeState = backButtonHazeState, content = actions)
                 } else {
                     actions()
@@ -439,6 +465,75 @@ private fun ArtworkPageBackButton(
             SfIcons.ArrowBack,
             contentDescription = stringResource(R.string.back),
             tint = contentColor,
+        )
+    }
+}
+
+/**
+ * One action in a circle of its own: the bar's glass, a hairline, a soft shadow
+ * and a little give under the finger. The circle is [TOP_CONTROL_SIZE] in a
+ * [TOUCH_TARGET] target.
+ */
+@Composable
+fun TopBarCircleButton(
+    icon: ImageVector,
+    contentDescription: String,
+    hazeState: HazeState?,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val haptics = rememberHaptics()
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        if (pressed) 0.9f else 1f,
+        spring(dampingRatio = 0.6f, stiffness = Spring.StiffnessMedium),
+        label = "circleButton",
+    )
+    val light = MaterialTheme.colorScheme.background.luminance() > 0.5f
+    Box(
+        modifier
+            .size(TOUCH_TARGET)
+            .clickable(interaction, indication = null, role = Role.Button) {
+                haptics.play(Haptic.Tap)
+                onClick()
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(
+            Modifier
+                .size(TOP_CONTROL_SIZE)
+                .graphicsLayer {
+                    scaleX = scale
+                    scaleY = scale
+                }
+                .softCircleShadow(if (light) 0.10f else 0.30f)
+                .then(artworkPageSurface(shape = CircleShape, hazeState = hazeState))
+                // Frosted rather than clear: a bright cover passing under tints it, no more.
+                .background(MaterialTheme.colorScheme.background.copy(alpha = 0.6f), CircleShape)
+                .border(GLASS_EDGE_WIDTH, if (light) Color.Black.copy(alpha = 0.12f) else Color.Transparent, CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(icon, contentDescription, Modifier.size(22.dp), MaterialTheme.colorScheme.onSurface)
+        }
+    }
+}
+
+/** A shadow drawn only outside the circle: a platform one would show through its glass. */
+private fun Modifier.softCircleShadow(alpha: Float): Modifier = drawBehind {
+    val radius = size.minDimension / 2
+    val spread = 7.dp.toPx()
+    val centre = center.copy(y = center.y + 1.5.dp.toPx())
+    clipPath(Path().apply { addOval(Rect(center, radius)) }, ClipOp.Difference) {
+        drawCircle(
+            Brush.radialGradient(
+                (radius - spread) / (radius + spread) to Color.Black.copy(alpha = alpha),
+                1f to Color.Transparent,
+                center = centre,
+                radius = radius + spread,
+            ),
+            radius = radius + spread,
+            center = centre,
         )
     }
 }
@@ -732,6 +827,12 @@ private val PUCK_SIZE = 40.dp
  * alike — and each action's slot in the pill: Apple's 44pt.
  */
 private val TOP_CONTROL_SIZE = 44.dp
+
+/** What a finger gets of a [TopBarCircleButton], around the circle it sees. */
+private val TOUCH_TARGET = 48.dp
+
+/** Kept clear for two [TopBarCircleButton]s beside a [FrostedTopBar] heading. */
+private val HEADING_END = 124.dp
 
 /** A back button on a plain page: how far it gives under the finger, and its shadow. */
 private const val BACK_PRESSED_SCALE = 0.92f

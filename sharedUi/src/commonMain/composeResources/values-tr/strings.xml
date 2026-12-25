@@ -209,4 +209,13 @@
     <string name="queue_add_all_to_playlist">Tümünü çalma listesine ekle</string>
     <string name="mixes_yours">Mikslerin</string>
     <string name="mixes_none">Henüz miks yok. Dinlemeye devam et, YouTube Music senin için miksler oluşturacak.</string>
+    <string name="recently_added">Son Eklenenler</string>
+    <string name="favorite_songs">Favori Şarkılar</string>
+    <string name="pin_card_title">Vazgeçilmez Müziğini Sabitle</string>
+    <string name="pin_card_body">Kitaplığındaki müzikleri sabitlediğinde burada görünür.</string>
+    <string name="library_nothing_here">Henüz burada bir şey yok</string>
+    <string name="move_earlier">Öne taşı</string>
+    <string name="move_later">Arkaya taşı</string>
+    <string name="unpin">Sabitlemeyi Kaldır</string>
+    <string name="close">Kapat</string>
 </resources>

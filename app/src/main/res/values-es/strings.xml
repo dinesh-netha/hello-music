@@ -360,7 +360,6 @@
     <string name="mobile_data">Datos móviles</string>
     <string name="couldnt_load_tracks">No se pudieron cargar estas canciones</string>
     <string name="wifi_only_download_refusal">Las descargas están limitadas a Wi-Fi. Desactiva esa opción en Ajustes para usar datos móviles.</string>
-    <string name="pinned_playlist_limit">Solo se pueden fijar %1$d playlists</string>
     <string name="downloaded_playlist">Playlist descargada</string>
     <string name="library_sign_in_description">Inicia sesión en tu cuenta de Google para ver tus canciones favoritas, playlists e historial de YouTube Music.</string>
     <string name="downloads_progress">Descargas · %1$d%%</string>
@@ -1672,6 +1671,12 @@
     <string name="replay_not_enough_listening">Aún no hay suficientes reproducciones</string>
     <string name="replay_sign_in_prompt">Inicia sesión para ver tus estadísticas de escucha</string>
     <string name="top_on_spotify">Top en Spotify</string>
+    <string name="library_pin_limit">Solo se pueden fijar %1$d elementos</string>
+    <string name="edit_categories">Editar categorías</string>
+    <string name="downloaded_music">Música descargada</string>
+    <string name="library_songs_subtitle">En tu biblioteca</string>
+    <string name="move_up">Mover arriba</string>
+    <string name="move_down">Mover abajo</string>
     <string name="menu_song_actions">Acciones de la canción</string>
     <string name="menu_pin_song">Fijar canción</string>
     <string name="menu_unpin_song">Desfijar canción</string>
