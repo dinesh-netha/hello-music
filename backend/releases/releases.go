@@ -191,6 +191,9 @@ func normalise(in Input, publishing bool) (Input, error) {
 		if in.VersionCode <= 0 {
 			return in, invalid("an Android release needs its version code before it can be published")
 		}
+		if in.SHA256 == "" {
+			return in, invalid("an Android release needs the APK's SHA-256 before it can be published, so phones can check the download")
+		}
 	}
 	return in, nil
 }

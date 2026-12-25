@@ -84,13 +84,19 @@ var (
 	ControlRatePerSecond = float64(getInt("JAM_CONTROL_RATE_PER_SECOND", 25))
 	MaxUpcomingQueue     = getInt("JAM_MAX_UPCOMING_QUEUE", 25)
 	MaxQueueLength       = getInt("JAM_MAX_QUEUE_LENGTH", 1+MaxUpcomingQueue)
+	// Songs already played that a party's queue still carries, for "previous".
+	MaxQueueHistory      = getInt("JAM_MAX_QUEUE_HISTORY", 20)
 	// Render Free has 0.1 CPU. Fifty rooms (at most 250 sockets) is a safe
 	// starting ceiling; raise it only after measuring CPU and memory usage.
 	MaxParties           = getInt("JAM_MAX_PARTIES", 50)
 	CreateRatePerMinute  = getInt("JAM_CREATE_RATE_PER_MINUTE", 2)
+	// Joining, previewing and opening an invite, together, per address. Mobile
+	// networks put many people behind one address, so this is generous.
+	LookupRatePerMinute  = getInt("JAM_LOOKUP_RATE_PER_MINUTE", 60)
+	MaxPartiesPerAddress = getInt("JAM_MAX_PARTIES_PER_ADDRESS", 10)
 	RateLimitMaxEntries  = getInt("JAM_RATE_LIMIT_MAX_ENTRIES", 10000)
 	RequestMaxBytes      = int64(getInt("JAM_REQUEST_MAX_BYTES", 16*1024))
-	WebSocketMaxBytes    = int64(getInt("JAM_WEBSOCKET_MAX_BYTES", 16*1024))
+	WebSocketMaxBytes    = int64(getInt("JAM_WEBSOCKET_MAX_BYTES", 128*1024))
 	ConnectionIdleMs     = int64(getInt("JAM_CONNECTION_IDLE_MS", 15*60*1000))
 	FrameRatePerSecond   = float64(getInt("JAM_FRAME_RATE_PER_SECOND", 30))
 	AllowedOrigins       = getCSV("JAM_ALLOWED_ORIGINS", "")

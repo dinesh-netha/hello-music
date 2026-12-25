@@ -3,6 +3,7 @@ package protocol
 import (
 	"errors"
 	"strings"
+	"unicode/utf8"
 )
 
 // Server -> Client frame types
@@ -87,7 +88,7 @@ func (r *JoinRequest) Validate() error {
 	}
 
 	r.DisplayName = strings.TrimSpace(r.DisplayName)
-	if r.DisplayName == "" || len(r.DisplayName) > 80 {
+	if r.DisplayName == "" || utf8.RuneCountInString(r.DisplayName) > 80 {
 		return errors.New("displayName must be between 1 and 80 characters")
 	}
 

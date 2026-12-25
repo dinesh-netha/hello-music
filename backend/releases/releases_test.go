@@ -3,6 +3,7 @@ package releases
 import (
 	"errors"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 )
@@ -23,6 +24,7 @@ func android(version string, code int) Input {
 		Platform: "android", Version: version, Title: "Release " + version,
 		Features:    []string{"  Faster  ", "", "Prettier"},
 		DownloadURL: "https://example.com/hm-" + version + ".apk", VersionCode: code,
+		SHA256: strings.Repeat("ab", 32),
 	}
 }
 
@@ -80,6 +82,11 @@ func TestValidation(t *testing.T) {
 	}
 	if _, err := s.SetPublished(draft.ID, true); err == nil {
 		t.Fatal("published an Android release with no APK")
+	}
+	unchecked := android("1.0.1", 2)
+	unchecked.SHA256 = ""
+	if _, err := s.Create(unchecked, true); err == nil {
+		t.Fatal("published an Android release phones cannot check")
 	}
 }
 
