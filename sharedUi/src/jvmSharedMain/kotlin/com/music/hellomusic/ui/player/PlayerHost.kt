@@ -164,6 +164,13 @@ interface PlayerHost {
     @Composable
     fun AudioPipelineDialog(hazeState: HazeState, isPlaying: Boolean, onDismiss: () -> Unit)
 
+    /**
+     * What is playing and how it is reaching the output, opened from the quality
+     * badge. Always composed, so that [open] going false can slide it away.
+     */
+    @Composable
+    fun AudioInfoSheet(open: Boolean, onDismiss: () -> Unit, onOpenSettings: () -> Unit) = Unit
+
     /** Casting to a network receiver. Absent, and so never drawn, where the platform has none. */
     val castState: StateFlow<CastUi> get() = NoCast
 

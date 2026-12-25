@@ -43,6 +43,9 @@ import com.music.hellomusic.sharedui.resources.share
 import com.music.hellomusic.ui.haptics.Haptic
 import com.music.hellomusic.ui.haptics.Haptics
 import com.music.hellomusic.ui.haptics.rememberHaptics
+import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
 import org.jetbrains.compose.resources.stringResource
 
 /**
@@ -126,6 +129,21 @@ fun fitsOnCard(taken: Int, text: String?): Boolean =
  */
 val lyricsShareAvailable: Boolean
     get() = PlayerPlatform.host.lyricsShareAvailable
+
+/**
+ * The way into sharing lyrics from outside the lyrics panel, such as the song
+ * menu's Share Lyrics row: the open player shows the lyrics and starts the pick.
+ */
+object LyricsShareEntry {
+    private val requests = MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+
+    /** Does nothing when the full player isn't on screen to answer. */
+    fun open() {
+        requests.tryEmit(Unit)
+    }
+
+    internal val opened: SharedFlow<Unit> get() = requests
+}
 
 /**
  * The pick mode: which lines are chosen, and what can be done with them.

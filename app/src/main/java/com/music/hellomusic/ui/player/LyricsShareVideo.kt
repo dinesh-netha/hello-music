@@ -153,7 +153,7 @@ internal suspend fun exportLyricsVideo(
         withContext(Dispatchers.IO) {
             runCatching {
                 val file = File(folder, BACKDROP_FILE_NAME)
-                val picture = renderLyricsShareBackdrop(request, height, simple = simple)
+                val picture = renderLyricsShareBackdrop(context, request, height, story = portrait, simple = simple)
                 file.outputStream().use { picture.compress(Bitmap.CompressFormat.PNG, 100, it) }
                 file
             }.getOrNull()

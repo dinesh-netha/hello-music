@@ -177,6 +177,7 @@ import com.music.hellomusic.ui.navigation.AppDestination
 import com.music.hellomusic.ui.navigation.AppRoute
 import com.music.hellomusic.ui.screens.EqualizerPresetPage
 import com.music.hellomusic.ui.screens.DynamicIslandSettingsScreen
+import com.music.hellomusic.ui.screens.SettingsChoiceKind
 import com.music.hellomusic.ui.screens.SettingsChoicePage
 import com.music.hellomusic.ui.components.SpotifyImportAlert
 import com.music.hellomusic.ui.screens.DrivingModeScreen
@@ -330,7 +331,9 @@ import com.music.hellomusic.data.model.TopPick
 import com.music.hellomusic.data.model.TopPickKind
 import com.music.hellomusic.data.model.TopPickMood
 import com.music.hellomusic.ui.screens.MoodGridPage
+import com.music.hellomusic.ui.player.LyricsShareEntry
 import com.music.hellomusic.ui.player.NowPlayingScreen
+import com.music.hellomusic.ui.player.lyricsShareAvailable
 import com.music.hellomusic.ui.player.rememberMiniAutoMixArtwork
 import com.music.hellomusic.ui.player.QueueBulkAction
 import kotlinx.coroutines.CompletableDeferred
@@ -2996,6 +2999,18 @@ private fun HelloMusicApp(
                 dismissPlayer()
                 navigator.pushAll(AppRoute.Settings, AppRoute.ListenTogether)
             },
+            onAudioQualitySettings = {
+                dismissPlayer()
+                // The page for the connection in use, which is the one that
+                // decided what is playing.
+                val metered = AppSettings.meteredConnection.value == true
+                navigator.pushAll(
+                    AppRoute.Settings,
+                    AppRoute.SettingsChoice(
+                        if (metered) SettingsChoiceKind.AUDIO_QUALITY_CELLULAR else SettingsChoiceKind.AUDIO_QUALITY_WIFI,
+                    ),
+                )
+            },
             onClearQueue = {
                 // Keep what's playing and context/autoplay; drop user-queued tracks.
                 controller?.let { c ->
@@ -3358,6 +3373,9 @@ private fun HelloMusicApp(
                             SettingsChoicePage(
                                 choice = pageRoute.choice,
                                 onChosen = { navigator.pop() },
+                                onAboutLossless = {
+                                    navigator.push(AppRoute.SettingsChoice(SettingsChoiceKind.ABOUT_LOSSLESS))
+                                },
                                 onConfirmBitPerfect = { confirmBitPerfect = it },
                                 contentPadding = listPadding,
                             )
@@ -4781,6 +4799,14 @@ private fun HelloMusicApp(
                     else -> SongLibraryRow.NOT_SAVED
                 },
                 onToggleLibrary = viewModel::toggleSongLibrary,
+                // The player opens its lyrics and starts the pick, so only for
+                // the track it is showing, and only once that has lyrics.
+                onShareLyrics = {
+                    songActions = null
+                    LyricsShareEntry.open()
+                }.takeIf {
+                    asSheet && lyricsShareAvailable && !lyrics.isNullOrEmpty() && song.videoId == player.song?.videoId
+                },
                 signedIn = signedIn,
                 likeStatus = likeStatusOf(song),
                 onPlayNext = { playNext(song); songActions = null },

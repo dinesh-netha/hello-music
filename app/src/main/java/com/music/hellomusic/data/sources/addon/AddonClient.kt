@@ -248,15 +248,17 @@ class AddonClient(rawBaseUrl: String, private val pickedQuality: String? = null)
             setting.defaultValue?.let { params[key] = it }
         }
         if (tier.isNotBlank()) {
-            val options = declared.firstOrNull { it.key == QUALITY_KEY }
-                ?.options.orEmpty()
-                .mapNotNull { it.stringValue }
+            val select = declared.firstOrNull { it.key == QUALITY_KEY }?.options.orEmpty()
+            val options = select.mapNotNull { it.stringValue }
             val chosen = when {
-                tier != TIER_LOSSLESS -> matchTier(tier, options)
+                tier != TIER_HI_RES && tier != TIER_LOSSLESS -> matchTier(tier, options)
                 manifest == null -> pickedQuality
-                else -> pickedQuality?.takeIf { it in options } ?: options.firstOrNull()
+                else -> {
+                    val best = pickedQuality?.takeIf { it in options } ?: options.firstOrNull()
+                    if (tier == TIER_HI_RES) best else belowHiRes(best, select)
+                }
             }
-            params[QUALITY_KEY] = chosen ?: tier
+            params[QUALITY_KEY] = chosen ?: if (tier == TIER_HI_RES) TIER_LOSSLESS else tier
         }
         if (stereoOnly) {
             // Asked for the stereo mix by name, so nothing that lets the addon
@@ -329,6 +331,22 @@ class AddonClient(rawBaseUrl: String, private val pickedQuality: String? = null)
         val wanted = if (tier.equals(TIER_LOW, ignoreCase = true)) LOW_WORDS else HIGH_WORDS
         return options.firstOrNull { option -> wanted.any { it in option.lowercase() } }
             ?: options.first()
+    }
+
+    /**
+     * [best] if it is a plain lossless option, and otherwise the first one in
+     * [options] that is. The Lossless rung stops at 48 kHz, so asking a "Max" or
+     * "Hi-Res" for 24/192 there only fetches a file
+     * [StreamRequest.accepts][com.music.hellomusic.data.sources.StreamRequest.accepts]
+     * then turns away. With nothing plainer on the list, [best] stands.
+     */
+    private fun belowHiRes(best: String?, options: List<AddonSettingOption>): String? {
+        fun AddonSettingOption.words() = "${stringValue.orEmpty()} ${labelText.orEmpty()}"
+        val plain = options.filter { option ->
+            val words = option.words()
+            !HI_RES_HINT.containsMatchIn(words) && LOSSLESS_HINT.containsMatchIn(words)
+        }
+        return (plain.firstOrNull { it.stringValue == best } ?: plain.firstOrNull())?.stringValue ?: best
     }
 
     // ── Transport ─────────────────────────────────────────────────────────
@@ -516,9 +534,18 @@ class AddonClient(rawBaseUrl: String, private val pickedQuality: String? = null)
         private const val TAG = "HelloMusic"
 
         /** The tiers [AddonSource][com.music.hellomusic.data.sources.AddonSource] asks in. */
+        /**
+         * The best copy there is. Goes out as [TIER_LOSSLESS] where an addon
+         * enumerates nothing, that being the top word of the vocabulary every
+         * addon already knows; this one only ever names the ask in here.
+         */
+        const val TIER_HI_RES = "HI_RES_LOSSLESS"
         const val TIER_LOSSLESS = "LOSSLESS"
         const val TIER_HIGH = "HIGH"
         const val TIER_LOW = "LOW"
+
+        /** How an option names plain, CD-rate lossless. */
+        private val LOSSLESS_HINT = Regex("""lossless|flac|alac|\bcd\b|16[-_ ]?bit""", RegexOption.IGNORE_CASE)
 
         internal const val QUALITY_KEY = "quality"
 

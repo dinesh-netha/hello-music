@@ -79,6 +79,14 @@
         android:name="android.permission.READ_PHONE_STATE"
         tools:node="remove" />
 
+    <!--
+      Android 11 hides other apps unless they are named here. Sharing lyrics to
+      a story has to know whether Instagram is installed. See InstagramStories.kt.
+    -->
+    <queries>
+        <package android:name="com.instagram.android" />
+    </queries>
+
     <application
         android:name=".HelloMusicApplication"
         android:allowBackup="true"

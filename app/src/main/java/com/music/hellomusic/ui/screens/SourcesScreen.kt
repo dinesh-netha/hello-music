@@ -170,7 +170,7 @@ fun SourcesScreen(
     val ceiling = if (metered == true) cellularQuality else wifiQuality
 
     /** Whether the ceiling in force right now would cap a lossless stream anyway. */
-    val cappedByQuality = ceiling != AudioQuality.LOSSLESS
+    val cappedByQuality = !ceiling.wantsLossless
     // Asked of the kinds themselves rather than of the module specifically, so
     // a source added later answers this on its own terms instead of being
     // invisible to it.
@@ -627,7 +627,7 @@ private fun SourceRow(
     awaitingOutput: LosslessOutput.State? = null,
     /** Which of the two ceilings [ceiling] is, so the row can name it. */
     onMetered: Boolean = false,
-    ceiling: AudioQuality = AudioQuality.LOSSLESS,
+    ceiling: AudioQuality = AudioQuality.HI_RES_LOSSLESS,
     /**
      * The drag grip, for a row whose position is the user's to set. Passed in
      * rather than drawn here because the gesture belongs to the list that knows
@@ -816,16 +816,6 @@ private fun SourceRow(
         }
     }
 }
-
-@Composable
-private fun AudioQuality.localizedLabel(): String = stringResource(
-    when (this) {
-        AudioQuality.LOW -> R.string.low
-        AudioQuality.MEDIUM -> R.string.medium
-        AudioQuality.HIGH -> R.string.high
-        AudioQuality.LOSSLESS -> R.string.lossless
-    },
-)
 
 /** The second line of a row: what this source is, or what is wrong with it. */
 @Composable

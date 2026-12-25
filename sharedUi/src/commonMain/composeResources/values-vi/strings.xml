@@ -29,6 +29,7 @@
     <string name="downgraded_from">↓ từ %1$s</string>
     <string name="drag_to_reorder">Kéo để sắp xếp lại</string>
     <string name="failed">Thất bại</string>
+    <string name="audio_info">Thông tin âm thanh</string>
     <string name="hi_res_lossless">Hi-Res Lossless</string>
     <string name="high_quality">Chất lượng cao</string>
     <string name="high_quality_upgrading">Chất lượng cao, đang nâng cấp</string>
@@ -122,7 +123,6 @@
     <string name="translate_lyrics">Translate lyrics</string>
     <string name="translating_lyrics_to">Translating to %1$s…</string>
     <string name="up_next">Tiếp theo</string>
-    <string name="upgrading_quality">Đang nâng cấp chất lượng</string>
     <string name="waiting">đang chờ</string>
     <string name="widget_next">Tiếp theo</string>
     <string name="widget_previous">Trước</string>

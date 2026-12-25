@@ -29,6 +29,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
+import java.text.BreakIterator
 import java.util.Locale
 
 /**
@@ -715,8 +716,13 @@ internal fun drawLogo(canvas: Canvas, context: Context, right: Float, baseline: 
 /** Trims [text] to [width], with an ellipsis, the way a single-line row would. */
 internal fun ellipsised(text: String, paint: Paint, width: Float): String {
     if (paint.measureText(text) <= width) return text
-    var end = text.length
-    while (end > 1 && paint.measureText(text.take(end) + "…") > width) end--
+    // Whole characters only: cut inside one, a Tamil or Hindi title would end on
+    // a stray vowel sign and an emoji on half of itself.
+    val characters = BreakIterator.getCharacterInstance().apply { setText(text) }
+    var end = characters.last()
+    while (paint.measureText(text.take(end) + "…") > width) {
+        end = characters.previous().takeIf { it > 0 } ?: break
+    }
     return text.take(end).trimEnd() + "…"
 }
 
@@ -753,9 +759,9 @@ internal class Fonts(context: Context) {
         runCatching { ResourcesCompat.getFont(context, id) }.getOrNull()
 }
 
-internal suspend fun loadBitmap(context: Context, url: String): Bitmap? = runCatching {
+internal suspend fun loadBitmap(context: Context, url: String, px: Int = CARD_ART_PX): Bitmap? = runCatching {
     val request = ImageRequest.Builder(context)
-        .data(url.artworkAt(CARD_ART_PX))
+        .data(url.artworkAt(px))
         // Palette needs pixel access, and a hardware bitmap cannot be drawn
         // into a software canvas at all — which is the whole of this file.
         .allowHardware(false)
