@@ -96,6 +96,8 @@ android {
         // TV has no addons; AddonAuth only reaches the compiler through the
         // shared phone sources, so it gets no server.
         buildConfigField("String", "ADDON_AUTH_URL", "\"\"")
+        // The phone's lyrics share compiles here too, but a TV has no Instagram.
+        buildConfigField("String", "FACEBOOK_APP_ID", "\"\"")
         // The TV app compiles the phone's AppUpdateChecker but has no release
         // channel of its own yet: an empty platform keeps it from offering
         // the phone APK, which would fail to install over the TV app anyway.
