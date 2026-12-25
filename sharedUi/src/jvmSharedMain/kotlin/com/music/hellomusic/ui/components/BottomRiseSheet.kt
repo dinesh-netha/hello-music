@@ -348,12 +348,12 @@ internal fun closeSpec(remaining: Float, velocity: Float): AnimationSpec<Float> 
 }
 
 /**
- * In place a little after 300 ms, at rest by 400, passing its place by about
+ * In place a little before 300 ms, at rest by 400, passing its place by about
  * a third of a percent of its height on the way: enough to feel it land.
  */
 internal val OPEN_SPEC: SpringSpec<Float> = spring(
     dampingRatio = 0.88f,
-    stiffness = 320f,
+    stiffness = 400f,
     visibilityThreshold = 0.002f,
 )
 
