@@ -72,7 +72,6 @@ import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.CloudOff
 import androidx.compose.material.icons.rounded.History
-import androidx.compose.material.icons.rounded.IosShare
 import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Sort
@@ -80,8 +79,6 @@ import androidx.compose.material.icons.rounded.Upgrade
 import com.music.hellomusic.data.listentogether.ServerConnectionState
 import com.music.hellomusic.ui.haptics.Haptic
 import com.music.hellomusic.ui.haptics.rememberHaptics
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -171,7 +168,6 @@ import com.music.hellomusic.data.settings.BitPerfectMode
 import com.music.hellomusic.ui.AddonBlockedAlert
 import com.music.hellomusic.island.IslandPermission
 import com.music.hellomusic.ui.IslandPermissionAlert
-import com.music.hellomusic.data.settings.LibrarySort
 import com.music.hellomusic.data.settings.ThemeMode
 import com.music.hellomusic.ui.components.AccountProfileSelector
 import com.music.hellomusic.ui.components.DacVolumeHud
@@ -198,7 +194,8 @@ import com.music.hellomusic.ui.screens.EqualizerScreen
 import com.music.hellomusic.ui.screens.HistoryScreen
 import com.music.hellomusic.ui.screens.MOMENTS_BROWSE_ID
 import com.music.hellomusic.ui.screens.SPOTIFY_BROWSE_ID
-import com.music.hellomusic.ui.screens.ArtistPinButton
+import com.music.hellomusic.ui.screens.ArtistPageButtons
+import com.music.hellomusic.ui.screens.LibrarySortButton
 import com.music.hellomusic.ui.screens.LibraryActions
 import com.music.hellomusic.ui.screens.LibraryShelfPage
 import com.music.hellomusic.ui.screens.LibraryTab
@@ -287,6 +284,9 @@ import com.music.hellomusic.playback.rememberMediaController
 import com.music.hellomusic.playback.rememberPlayerState
 import com.music.hellomusic.playback.setQueueDragActive
 import com.music.hellomusic.ui.MainViewModel
+import com.music.hellomusic.ui.ImportedHistoryRefresh
+import com.music.hellomusic.ui.LyricsFollowPlayer
+import com.music.hellomusic.ui.LocalPagesFollowTheirSources
 import com.music.hellomusic.ui.SearchSource
 import com.music.hellomusic.ui.components.BottomFadeScrim
 import com.music.hellomusic.ui.components.TopFadeBlur
@@ -397,7 +397,6 @@ import com.music.hellomusic.ui.screens.SearchScreen
 import com.music.hellomusic.data.settings.SongSort
 import com.music.hellomusic.ui.onboarding.OnboardingScreen
 import com.music.hellomusic.ui.replay.ReplayScreen
-import com.music.hellomusic.ui.replay.cards
 import com.music.hellomusic.ui.replay.ReplayShareSheet
 import com.music.hellomusic.ui.replay.ReplayStories
 import com.music.hellomusic.ui.replay.ReplayStoryPage
@@ -723,7 +722,7 @@ private fun HelloMusicApp(
     }
     var editingPartyServer by remember { mutableStateOf(false) }
     var editingSignatureApi by remember { mutableStateOf(false) }
-    var librarySortMenuOpen by remember { mutableStateOf(false) }
+
     var showLyricsSources by remember { mutableStateOf(false) }
     var showAppLanguage by remember { mutableStateOf(false) }
     var showTranslationLanguage by remember { mutableStateOf(false) }
@@ -1077,16 +1076,9 @@ private fun HelloMusicApp(
     val playlistsLoading by viewModel.playlistsLoading.collectAsStateWithLifecycle()
 
     // The Downloads page is a snapshot of the folder, taken when it was opened.
-    // Saving a track or deleting one while it is on screen changes what belongs
-    // on it — and now that the page groups by artist and album, a stale list is
-    // stale counts and a missing row in three places rather than one. So it is
-    // taken again whenever the record of what's on disk changes.
-    val savedDownloads by Downloads.saved.collectAsStateWithLifecycle()
-    val localMusicFolderUri by AppSettings.localMusicFolderUri.collectAsStateWithLifecycle()
-    val filterNonMusicAudio by AppSettings.filterNonMusicAudio.collectAsStateWithLifecycle()
     val webdavUrl by AppSettings.webdavUrl.collectAsStateWithLifecycle()
     val smbHost by AppSettings.smbHost.collectAsStateWithLifecycle()
-    val librarySort by AppSettings.librarySort.collectAsStateWithLifecycle()
+
     // The releases those files were asked for as — read here rather than in the
     // page so the Downloads folder recomposes when one is added, the same way it
     // does when a file is.
@@ -1102,47 +1094,7 @@ private fun HelloMusicApp(
     val downloadIdFor: (String?) -> String? = { id ->
         id?.let { Downloads.recordIdOf(it) ?: it }?.takeIf { it in savedCollections }
     }
-    LaunchedEffect(savedDownloads, savedCollections, topDetail?.browseId) {
-        val openPage = topDetail ?: return@LaunchedEffect
-        val open = openPage.browseId
-        // A downloaded playlist's page is a snapshot of the same folder and goes
-        // stale for the same reasons — and it is the one page a delete can empty
-        // out entirely, which is worth saying rather than leaving rows behind
-        // that play nothing.
-        // An album or artist out of one of those folders goes stale with it.
-        val folder = LocalGroups.folderOf(open) ?: open
-        if (openPage.songs !is UiState.Loading &&
-            (folder == "local:downloads" || folder == CACHE_FOLDER_BROWSE_ID || Downloads.recordIdOf(open) != null ||
-                com.music.hellomusic.data.spotify.LocalPlaylistStore.getPlaylist(open) != null)
-        ) {
-            viewModel.reloadLocalDetail(open)
-        }
-    }
-    // An offline playlist's page is the store's, and follows it: a track
-    // removed from its menu, or a like from the player, leaves no stale row.
-    // Apart from the effect above so a like never re-lists the Downloads folder.
-    LaunchedEffect(topDetail?.browseId, offlinePlaylists) {
-        val openPage = topDetail ?: return@LaunchedEffect
-        if (openPage.songs !is UiState.Loading && OfflinePlaylists.isOfflinePlaylist(openPage.browseId)) {
-            viewModel.reloadLocalDetail(openPage.browseId)
-        }
-    }
-    LaunchedEffect(localMusicFolderUri, filterNonMusicAudio) {
-        val open = topDetail?.browseId
-        if (open == "local:all" || LocalGroups.folderOf(open) == "local:all") {
-            viewModel.reloadLocalDetail(open!!)
-        }
-    }
-    LaunchedEffect(webdavUrl) {
-        if (topDetail?.browseId == com.music.hellomusic.data.webdav.WebDavConfig.BROWSE_ID) {
-            viewModel.reloadLocalDetail(com.music.hellomusic.data.webdav.WebDavConfig.BROWSE_ID)
-        }
-    }
-    LaunchedEffect(smbHost) {
-        if (topDetail?.browseId == com.music.hellomusic.data.smb.SmbConfig.BROWSE_ID) {
-            viewModel.reloadLocalDetail(com.music.hellomusic.data.smb.SmbConfig.BROWSE_ID)
-        }
-    }
+    LocalPagesFollowTheirSources(viewModel, topDetail)
     val controller = rememberMediaController()
     val player = rememberPlayerState(controller)
     val queueUndo by QueueScreenUndo.notice.collectAsStateWithLifecycle()
@@ -1246,34 +1198,7 @@ private fun HelloMusicApp(
     // Optimistically updated track for instant UI updates when switching versions
     var optimisticVersionSong by remember { mutableStateOf<Song?>(null) }
 
-    // Lyrics follow whatever is playing; duration lands a beat after the track.
-    // Keyed on the lyric settings too, so turning a source on or off, reordering
-    // them or changing the syllable preference applies to the track already
-    // playing rather than only the next one.
-    val syncedLyricsEnabled by AppSettings.syncedLyrics.collectAsStateWithLifecycle()
-    val lyricsSources by AppSettings.lyricsSources.collectAsStateWithLifecycle()
-    val lyricsSourceOrder by AppSettings.lyricsSourceOrder.collectAsStateWithLifecycle()
-    val prioritizeSyllableSync by AppSettings.prioritizeSyllableSync.collectAsStateWithLifecycle()
-    LaunchedEffect(
-        player.song?.videoId, player.durationMs, syncedLyricsEnabled, lyricsSources,
-        lyricsSourceOrder, prioritizeSyllableSync,
-    ) {
-        player.song?.let {
-            viewModel.loadLyrics(
-                it.videoId,
-                it.title,
-                it.artist,
-                // The player's own length, and the catalogue's where it has
-                // none yet. Paused, ExoPlayer never finishes preparing the
-                // track it was skipped to, so it reports no duration at all —
-                // and a lookup that waits for one waits for ever, which left
-                // the lyrics of a paused track loading until it was played.
-                player.durationMs.takeIf { ms -> ms > 0L } ?: it.durationMillis(),
-                it.albumName,
-                it.localUri,
-            )
-        }
-    }
+    LyricsFollowPlayer(viewModel, player)
 
     val homeListState = rememberLazyListState()
     val exploreListState = rememberLazyListState()
@@ -2637,21 +2562,7 @@ private fun HelloMusicApp(
     // The story has its own soundtrack: whatever was playing stops for it, and
     // stays stopped after, rather than coming back in under the last card.
     LaunchedEffect(yearStoryOpen) { if (yearStoryOpen) controller?.pause() }
-    val spotifyToken by AppSettings.spotifySpdcToken.collectAsStateWithLifecycle()
-    LaunchedEffect(signedIn, activeAccountId, spotifyToken) {
-        if (!signedIn && spotifyToken.isBlank()) return@LaunchedEffect
-        while (true) {
-            if (signedIn) {
-                com.music.hellomusic.data.stats.ImportedHistoryStore.refreshYtmHistory(
-                    activeAccountId ?: "ytm",
-                )
-            }
-            if (spotifyToken.isNotBlank()) {
-                com.music.hellomusic.data.stats.ImportedHistoryStore.refreshSpotifyHistory()
-            }
-            kotlinx.coroutines.delay(15L * 60_000L)
-        }
-    }
+    ImportedHistoryRefresh(signedIn, activeAccountId)
 
     // ---- The track in the player ----
     // Whatever started this track knew its title and its artwork, but rarely
@@ -4239,32 +4150,7 @@ private fun HelloMusicApp(
                             // the one thing a playlist or album card carries: a
                             // title.
                             if (route is AppRoute.LibraryShowAll) {
-                                Box {
-                                    IconButton(onClick = { librarySortMenuOpen = true }) {
-                                        Icon(
-                                            Icons.Rounded.Sort,
-                                            contentDescription = stringResource(R.string.sort_library),
-                                            tint = MaterialTheme.colorScheme.onSurface,
-                                        )
-                                    }
-                                    DropdownMenu(
-                                        expanded = librarySortMenuOpen,
-                                        onDismissRequest = { librarySortMenuOpen = false },
-                                    ) {
-                                        LibrarySort.entries.forEach { option ->
-                                            DropdownMenuItem(
-                                                text = { Text(option.localizedLabel()) },
-                                                trailingIcon = if (option == librarySort) {
-                                                    { Icon(Icons.Rounded.Check, contentDescription = null) }
-                                                } else null,
-                                                onClick = {
-                                                    AppSettings.setLibrarySort(option)
-                                                    librarySortMenuOpen = false
-                                                },
-                                            )
-                                        }
-                                    }
-                                }
+                                LibrarySortButton()
                             }
                             // Sort, only on an album or playlist page or a device
                             // folder — an artist page has no single track list to
@@ -4343,35 +4229,12 @@ private fun HelloMusicApp(
                             }
                             // Left of the account photo, on an artist page: iOS's
                             // share glyph, sending the artist's channel link — the
-                            // one YouTube Music itself shares for an artist.
+                            // one YouTube Music itself shares for an artist — and
+                            // Pin, as artist cards have no menu of their own.
                             if (detail != null && !isLocalDetail && detail.type == BrowseType.ARTIST &&
                                 detailActiveShelf == null && detail.browseId.startsWith("UC")
                             ) {
-                                IconButton(
-                                    onClick = {
-                                        val sendIntent = Intent(Intent.ACTION_SEND).apply {
-                                            type = "text/plain"
-                                            putExtra(
-                                                Intent.EXTRA_TEXT,
-                                                "https://music.youtube.com/channel/${detail.browseId}",
-                                            )
-                                        }
-                                        context.startActivity(Intent.createChooser(sendIntent, detail.title))
-                                    },
-                                ) {
-                                    Icon(
-                                        Icons.Rounded.IosShare,
-                                        contentDescription = stringResource(R.string.share),
-                                        tint = MaterialTheme.colorScheme.onSurface,
-                                    )
-                                }
-                            }
-                            // Artist cards have no menu of their own, so an artist
-                            // is pinned to the Library from here.
-                            if (detail != null && detail.type == BrowseType.ARTIST && detailActiveShelf == null &&
-                                detail.browseId.startsWith("UC")
-                            ) {
-                                ArtistPinButton(detail.browseId, detail.title, detail.thumbnailUrl)
+                                ArtistPageButtons(detail.browseId, detail.title, detail.thumbnailUrl)
                             }
                             // Left of the account photo, and only there while
                             // there is a batch to report on — see
@@ -6239,13 +6102,6 @@ private val OnboardingDismissEasing = CubicBezierEasing(0.32f, 0.72f, 0f, 1f)
 
 private fun tween(durationMillis: Int) =
     androidx.compose.animation.core.tween<Float>(durationMillis)
-
-@Composable
-private fun LibrarySort.localizedLabel(): String = when (this) {
-    LibrarySort.DEFAULT -> stringResource(R.string.sort_default)
-    LibrarySort.TITLE_ASC -> stringResource(R.string.sort_title_ascending)
-    LibrarySort.TITLE_DESC -> stringResource(R.string.sort_title_descending)
-}
 
 @Composable
 private fun HelloMusicSecondaryOverlays(

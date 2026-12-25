@@ -1,5 +1,6 @@
 package com.music.hellomusic.ui.screens
 
+import android.content.Intent
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -7,12 +8,18 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.Sort
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.IosShare
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -43,7 +50,9 @@ import com.music.hellomusic.data.model.LikeStatus
 import com.music.hellomusic.data.model.ShelfItem
 import com.music.hellomusic.data.model.Song
 import com.music.hellomusic.data.model.UiState
+import com.music.hellomusic.data.settings.AppSettings
 import com.music.hellomusic.data.settings.LibraryPins
+import com.music.hellomusic.data.settings.LibrarySort
 import com.music.hellomusic.data.spotify.LocalPlaylistStore
 import com.music.hellomusic.download.Downloads
 import com.music.hellomusic.sharedui.resources.Res
@@ -443,13 +452,62 @@ fun LibraryTabMenus(
     }
 }
 
-/**
- * Pins an artist from their own page, or unpins them: the one kind of thing
- * here whose cards have no menu to do it from.
- */
+/** The order of a category's page, in the top bar over it. */
 @Composable
-fun ArtistPinButton(browseId: String, name: String, thumbnailUrl: String?) {
+fun LibrarySortButton() {
+    val sort by AppSettings.librarySort.collectAsStateWithLifecycle()
+    var open by remember { mutableStateOf(false) }
+    Box {
+        IconButton(onClick = { open = true }) {
+            Icon(
+                Icons.AutoMirrored.Rounded.Sort,
+                contentDescription = stringResource(R.string.sort_library),
+                tint = MaterialTheme.colorScheme.onSurface,
+            )
+        }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            LibrarySort.entries.forEach { option ->
+                DropdownMenuItem(
+                    text = { Text(option.localizedLabel()) },
+                    trailingIcon = if (option == sort) {
+                        { Icon(Icons.Rounded.Check, contentDescription = null) }
+                    } else null,
+                    onClick = {
+                        AppSettings.setLibrarySort(option)
+                        open = false
+                    },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun LibrarySort.localizedLabel(): String = when (this) {
+    LibrarySort.DEFAULT -> stringResource(R.string.sort_default)
+    LibrarySort.TITLE_ASC -> stringResource(R.string.sort_title_ascending)
+    LibrarySort.TITLE_DESC -> stringResource(R.string.sort_title_descending)
+}
+
+/** An artist page's own actions in the top bar: share their channel, and pin them to the Library. */
+@Composable
+fun ArtistPageButtons(browseId: String, name: String, thumbnailUrl: String?) {
     val context = LocalContext.current
+    IconButton(
+        onClick = {
+            val send = Intent(Intent.ACTION_SEND).apply {
+                type = "text/plain"
+                putExtra(Intent.EXTRA_TEXT, "https://music.youtube.com/channel/$browseId")
+            }
+            context.startActivity(Intent.createChooser(send, name))
+        },
+    ) {
+        Icon(
+            Icons.Rounded.IosShare,
+            contentDescription = stringResource(R.string.share),
+            tint = MaterialTheme.colorScheme.onSurface,
+        )
+    }
     val ids by LibraryPins.ids.collectAsStateWithLifecycle()
     val pinned = browseId in ids
     IconButton(onClick = { togglePin(context, PinnedItem(PinKind.ARTIST, browseId, name, thumbnailUrl = thumbnailUrl)) }) {
