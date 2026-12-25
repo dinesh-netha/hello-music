@@ -9,20 +9,25 @@ import com.music.hellomusic.R
 import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.ErrorOutline
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -32,6 +37,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -52,8 +58,11 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import com.music.hellomusic.ui.haptics.Haptic
+import com.music.hellomusic.ui.haptics.rememberHaptics
 import com.music.hellomusic.ui.player.ThinSlider
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -98,7 +107,8 @@ import java.util.Locale
  *
  * Only the rows, in the iOS panel's own colours: the frame is the host's —
  * [IosMenuPopover] hung off the ⋮ or the player's ⋯ that opened it, or
- * [HeldContextMenu] under the row a hold lifted.
+ * [HeldContextMenu] under the row a hold lifted, or, with [asSheet], the sheet
+ * that rises over the player for its own ⋯.
  */
 @Composable
 fun SongActionsMenu(
@@ -187,6 +197,20 @@ fun SongActionsMenu(
     resolvingLinks: Boolean = false,
     /** Queue rows already belong to the queue, so hide its insertion actions. */
     fromQueue: Boolean = false,
+    /**
+     * Lays the rows out for the Now Playing sheet rather than a panel: the
+     * track at its head, one plain line per action, the most used first.
+     */
+    asSheet: Boolean = false,
+    /** Whether the track is pinned. Only means something with [onTogglePin]. */
+    isPinned: Boolean = false,
+    /** Pins the track to the Library, or unpins it. Null hides the row. Sheet only. */
+    onTogglePin: (() -> Unit)? = null,
+    /** Where the track stands with the account's library, or null to hide the row. Sheet only. */
+    librarySaved: SongLibraryRow? = null,
+    onToggleLibrary: () -> Unit = {},
+    /** Starts picking lyrics to share. Null hides the row: no lyrics, or not the playing track. Sheet only. */
+    onShareLyrics: (() -> Unit)? = null,
 ) {
     var showingSongInfo by remember(song.videoId) { mutableStateOf(false) }
     var pickingSleepTimer by remember { mutableStateOf(false) }
@@ -205,6 +229,117 @@ fun SongActionsMenu(
     // A local file or a finished download has no YouTube identity behind it to
     // rate, save, queue into a playlist, fetch again, or share a link for.
     val isOffline = song.localUri != null
+
+    val openSongInfo: () -> Unit = {
+        if (openSongInfoOverlay != null) openSongInfoOverlay(song) else showingSongInfo = true
+    }
+
+    // The groups the panel and the sheet both draw, each in its own place.
+    val playbackRows: @Composable ColumnScope.() -> Unit = {
+        val crossfadeSeconds by AppSettings.crossfadeSeconds.collectAsStateWithLifecycle()
+        val smartFadeEnabled by AppSettings.smartFadeEnabled.collectAsStateWithLifecycle()
+        val crossfadeValue = when {
+            smartFadeEnabled -> "Automix"
+            crossfadeSeconds > 0 -> "$crossfadeSeconds sec"
+            else -> stringResource(R.string.off)
+        }
+        ActionRow(
+            icon = SfIcons.Sliders,
+            label = stringResource(R.string.crossfade),
+            value = crossfadeValue,
+            accent = palette.accent,
+            onClick = { pickingCrossfade = true },
+        )
+        onRollbackToOriginal?.let {
+            ActionRow(
+                icon = SfIcons.Revert,
+                label = stringResource(R.string.revert_to_original),
+                accent = palette.accent,
+                onClick = it,
+            )
+        }
+        onToggleAudioVersion?.let {
+            ActionRow(
+                icon = if (isAudioVersion) SfIcons.Video else SfIcons.MusicNote,
+                label = stringResource(
+                    when {
+                        audioVersionMissing && isAudioVersion -> R.string.no_video_version
+                        audioVersionMissing -> R.string.no_audio_version
+                        isAudioVersion -> R.string.convert_to_video
+                        else -> R.string.convert_to_audio
+                    },
+                ),
+                accent = palette.accent,
+                enabled = !audioVersionMissing,
+                onClick = it,
+            )
+        }
+    }
+    val linkRows: @Composable ColumnScope.() -> Unit = {
+        // Names where each one leads under it, as a menu's "Go to" does.
+        when (val id = song.albumId) {
+            null -> if (resolvingLinks) {
+                LoadingActionRow(SfIcons.Album, stringResource(R.string.open_album), palette)
+            }
+            else -> ActionRow(
+                SfIcons.Album,
+                stringResource(R.string.open_album),
+                accent = palette.accent,
+                description = song.albumName,
+            ) { onOpenAlbum(id) }
+        }
+        when (val id = song.artistId) {
+            null -> if (resolvingLinks) {
+                LoadingActionRow(SfIcons.Artist, stringResource(R.string.open_artist), palette)
+            }
+            else -> ActionRow(
+                SfIcons.Artist,
+                stringResource(R.string.open_artist),
+                accent = palette.accent,
+                description = song.artist.takeIf { it.isNotBlank() },
+            ) { onOpenArtist(id) }
+        }
+    }
+    // About the track playing right now rather than the song in a library.
+    val playerToolRows: @Composable ColumnScope.() -> Unit = {
+        // The same popup "Mixing" opens mid-blend, on the transition
+        // still to come.
+        onAutomixOverview?.let {
+            ActionRow(
+                icon = SfIcons.GraphicEq,
+                label = stringResource(R.string.automix_overview),
+                accent = palette.accent,
+                onClick = it,
+            )
+        }
+        // Local files and completed downloads use the same player lyric
+        // clock (including embedded synced lyrics), so they need this
+        // control just as much as streamed songs do.
+        onLyricsOffset?.let {
+            ActionRow(
+                icon = SfIcons.Sliders,
+                label = stringResource(R.string.lyrics_offset),
+                accent = palette.accent,
+                onClick = it,
+            )
+        }
+        ActionRow(
+            icon = SfIcons.Video,
+            label = "A/V Sync & Video",
+            accent = palette.accent,
+            onClick = { pickingAvSync = true },
+        )
+        if (!asSheet) ActionRow(
+            icon = SfIcons.Star,
+            label = "Music Moments",
+            accent = palette.accent,
+            onClick = { pickingMoments = true },
+        )
+        // Last: the one row here nobody reaches for by accident.
+        onCopyLog?.let {
+            ActionRow(SfIcons.Bug, stringResource(R.string.copy_log), accent = palette.accent, onClick = it)
+        }
+    }
 
     val rows: @Composable ColumnScope.() -> Unit = {
         // Groups are drawn as they turn out to have something in them, and the
@@ -246,44 +381,7 @@ fun SongActionsMenu(
 
         // Crossfade mode (Automix, 3 sec, 6 sec, 9 sec) + version/audio cut controls
         if (startsGroup()) IosMenuSeparator()
-        val crossfadeSeconds by AppSettings.crossfadeSeconds.collectAsStateWithLifecycle()
-        val smartFadeEnabled by AppSettings.smartFadeEnabled.collectAsStateWithLifecycle()
-        val crossfadeValue = when {
-            smartFadeEnabled -> "Automix"
-            crossfadeSeconds > 0 -> "$crossfadeSeconds sec"
-            else -> stringResource(R.string.off)
-        }
-        ActionRow(
-            icon = SfIcons.Sliders,
-            label = stringResource(R.string.crossfade),
-            value = crossfadeValue,
-            accent = palette.accent,
-            onClick = { pickingCrossfade = true },
-        )
-        onRollbackToOriginal?.let {
-            ActionRow(
-                icon = SfIcons.Revert,
-                label = stringResource(R.string.revert_to_original),
-                accent = palette.accent,
-                onClick = it,
-            )
-        }
-        onToggleAudioVersion?.let {
-            ActionRow(
-                icon = if (isAudioVersion) SfIcons.Video else SfIcons.MusicNote,
-                label = stringResource(
-                    when {
-                        audioVersionMissing && isAudioVersion -> R.string.no_video_version
-                        audioVersionMissing -> R.string.no_audio_version
-                        isAudioVersion -> R.string.convert_to_video
-                        else -> R.string.convert_to_audio
-                    },
-                ),
-                accent = palette.accent,
-                enabled = !audioVersionMissing,
-                onClick = it,
-            )
-        }
+        playbackRows()
 
         // Library & offline actions grouped cleanly together (Start radio,
         // Play next, and Add to queue removed to keep the menu compact so all
@@ -321,36 +419,8 @@ fun SongActionsMenu(
         }
 
         if (startsGroup()) IosMenuSeparator()
-        // Names where each one leads under it, as a menu's "Go to" does.
-        when (val id = song.albumId) {
-            null -> if (resolvingLinks) {
-                LoadingActionRow(SfIcons.Album, stringResource(R.string.open_album), palette)
-            }
-            else -> ActionRow(
-                SfIcons.Album,
-                stringResource(R.string.open_album),
-                accent = palette.accent,
-                description = song.albumName,
-            ) { onOpenAlbum(id) }
-        }
-        when (val id = song.artistId) {
-            null -> if (resolvingLinks) {
-                LoadingActionRow(SfIcons.Artist, stringResource(R.string.open_artist), palette)
-            }
-            else -> ActionRow(
-                SfIcons.Artist,
-                stringResource(R.string.open_artist),
-                accent = palette.accent,
-                description = song.artist.takeIf { it.isNotBlank() },
-            ) { onOpenArtist(id) }
-        }
-        ActionRow(SfIcons.Info, stringResource(R.string.song_info), accent = palette.accent) {
-            if (openSongInfoOverlay != null) {
-                openSongInfoOverlay(song)
-            } else {
-                showingSongInfo = true
-            }
-        }
+        linkRows()
+        ActionRow(SfIcons.Info, stringResource(R.string.song_info), accent = palette.accent, onClick = openSongInfo)
 
         // The player's own: about the track playing right now rather than
         // about the song as a thing in a library.
@@ -364,66 +434,196 @@ fun SongActionsMenu(
                     accent = palette.accent,
                 ) { pickingSleepTimer = true }
             }
-            // The same popup "Mixing" opens mid-blend, on the transition
-            // still to come.
-            onAutomixOverview?.let {
-                ActionRow(
-                    icon = SfIcons.GraphicEq,
-                    label = stringResource(R.string.automix_overview),
-                    accent = palette.accent,
-                    onClick = it,
-                )
-            }
-            // Local files and completed downloads use the same player lyric
-            // clock (including embedded synced lyrics), so they need this
-            // control just as much as streamed songs do.
-            onLyricsOffset?.let {
-                ActionRow(
-                    icon = SfIcons.Sliders,
-                    label = stringResource(R.string.lyrics_offset),
-                    accent = palette.accent,
-                    onClick = it,
-                )
-            }
-            ActionRow(
-                icon = SfIcons.Video,
-                label = "A/V Sync & Video",
-                accent = palette.accent,
-                onClick = { pickingAvSync = true },
-            )
-            ActionRow(
-                icon = SfIcons.Star,
-                label = "Music Moments",
-                accent = palette.accent,
-                onClick = { pickingMoments = true },
-            )
-            // Last: the one row here nobody reaches for by accident.
-            onCopyLog?.let {
-                ActionRow(SfIcons.Bug, stringResource(R.string.copy_log), accent = palette.accent, onClick = it)
-            }
+            playerToolRows()
         }
     }
 
-    CompositionLocalProvider(LocalActionRowStyle provides ActionRowStyle.Menu) {
-        Column(modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
-            // The player's menu swaps its rows for the sleep timer or crossfade
-            // picker in place.
-            when {
-                pickingSleepTimer -> SleepTimerPicker(palette = palette, onBack = { pickingSleepTimer = false })
-                pickingCrossfade -> CrossfadePicker(palette = palette, onBack = { pickingCrossfade = false })
-                pickingAvSync -> AvSyncMenuPicker(palette = palette, onBack = { pickingAvSync = false })
-                pickingMoments -> MusicMomentsMenuPicker(song = song, palette = palette, onBack = { pickingMoments = false })
-                else -> rows()
+    // The Now Playing sheet: the actions people open it for in one plain run,
+    // then everything else the player's menu has always offered.
+    val sheetRows: @Composable ColumnScope.() -> Unit = {
+        val canRate = isOffline || signedIn
+        onTogglePin?.let {
+            ActionRow(
+                icon = if (isPinned) SfIcons.PinSlash else SfIcons.Pin,
+                label = stringResource(if (isPinned) R.string.menu_unpin_song else R.string.menu_pin_song),
+                onClick = it,
+            )
+        }
+        DownloadRow(song, palette, isOffline, onDownload)
+        if (signedIn && !isOffline) {
+            when (librarySaved) {
+                null -> Unit
+                SongLibraryRow.LOADING -> LoadingActionRow(
+                    SfIcons.AddCircle,
+                    stringResource(R.string.menu_add_to_library),
+                    palette,
+                )
+                SongLibraryRow.NOT_SAVED -> ActionRow(
+                    icon = SfIcons.AddCircle,
+                    label = stringResource(R.string.menu_add_to_library),
+                    onClick = onToggleLibrary,
+                )
+                SongLibraryRow.SAVED -> ActionRow(
+                    icon = SfIcons.TrashFill,
+                    label = stringResource(R.string.menu_delete_from_library),
+                    onClick = onToggleLibrary,
+                )
+            }
+        }
+        if (canRate) {
+            ActionRow(
+                icon = SfIcons.AddToPlaylist,
+                label = stringResource(R.string.menu_add_to_a_playlist),
+                onClick = onAddToPlaylist,
+            )
+        }
+        if (!isOffline) {
+            onShare?.let {
+                ActionRow(Icons.Rounded.Share, stringResource(R.string.menu_share_song), onClick = it)
+            }
+        }
+        onShareLyrics?.let {
+            ActionRow(SfIcons.Quote, stringResource(R.string.menu_share_lyrics), onClick = it)
+        }
+        ActionRow(SfIcons.Info, stringResource(R.string.menu_view_credits), onClick = openSongInfo)
+        if (!isOffline) {
+            ActionRow(SfIcons.CreateStation, stringResource(R.string.menu_create_station), onClick = onStartRadio)
+        }
+        if (showSleepTimer) {
+            ActionRow(
+                icon = SfIcons.MoonFill,
+                label = stringResource(R.string.menu_sleep_timer),
+                value = sleepTimerStatus(),
+                accent = palette.accent,
+            ) { pickingSleepTimer = true }
+        }
+        if (canRate) {
+            ActionRow(
+                icon = if (liked) SfIcons.StarSlash else SfIcons.Star,
+                label = stringResource(if (liked) R.string.menu_undo_favorite else R.string.menu_favorite),
+                onClick = onToggleLike,
+            )
+        }
+        ActionRow(SfIcons.Moment, stringResource(R.string.menu_save_moment)) { pickingMoments = true }
+
+        SheetSeparator()
+        // No dislike for a device file, as on the panel.
+        if (signedIn && !isOffline) {
+            ActionRow(
+                icon = if (disliked) BrokenHeart.Fill else BrokenHeart.Outline,
+                label = stringResource(R.string.dislike),
+                onClick = onToggleDislike,
+            )
+        }
+        playbackRows()
+        WebDavUploadRow(song, palette, isOffline, onUploadToWebDav)
+        linkRows()
+        playerToolRows()
+    }
+
+    val style = if (asSheet) ActionRowStyle.PlayerSheet else ActionRowStyle.Menu
+    CompositionLocalProvider(LocalActionRowStyle provides style) {
+        val picking = pickingSleepTimer || pickingCrossfade || pickingAvSync || pickingMoments
+        Column(modifier.fillMaxWidth()) {
+            if (asSheet) SongSheetHeader(song)
+            // A picker starts at its own top, wherever the rows were scrolled
+            // to, and coming back finds them where they were left.
+            val rowsScroll = rememberScrollState()
+            val pickerScroll = rememberScrollState()
+            LaunchedEffect(picking) { if (!picking) pickerScroll.scrollTo(0) }
+            Column(
+                Modifier
+                    .weight(1f, fill = false)
+                    .fillMaxWidth()
+                    .verticalScroll(if (picking) pickerScroll else rowsScroll),
+            ) {
+                // The player's menu swaps its rows for the sleep timer or crossfade
+                // picker in place.
+                when {
+                    pickingSleepTimer -> SleepTimerPicker(palette = palette, onBack = { pickingSleepTimer = false })
+                    pickingCrossfade -> CrossfadePicker(palette = palette, onBack = { pickingCrossfade = false })
+                    pickingAvSync -> AvSyncMenuPicker(palette = palette, onBack = { pickingAvSync = false })
+                    pickingMoments -> MusicMomentsMenuPicker(song = song, palette = palette, onBack = { pickingMoments = false })
+                    asSheet -> sheetRows()
+                    else -> rows()
+                }
             }
         }
     }
 }
 
+/** Where a track stands with the account's library, as the menu's row draws it. */
+enum class SongLibraryRow { LOADING, SAVED, NOT_SAVED }
+
+/** The track at the head of the Now Playing sheet: sleeve, title, artist, album. */
+@Composable
+private fun SongSheetHeader(song: Song) {
+    val colors = iosMenuColors()
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        AsyncImage(
+            model = song.artworkAt(SHEET_ART_PX),
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier
+                .size(70.dp)
+                .clip(RoundedCornerShape(5.dp))
+                .thumbnailBorder(RoundedCornerShape(5.dp))
+                .background(colors.pressed),
+        )
+        Spacer(Modifier.width(14.dp))
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            ExplicitSongTitle(
+                song = song,
+                style = MaterialTheme.typography.bodyLarge.copy(
+                    fontSize = 16.sp,
+                    lineHeight = 20.sp,
+                    fontWeight = FontWeight.Bold,
+                ),
+                color = colors.label,
+            )
+            if (song.artist.isNotBlank()) SheetHeaderLine(song.artist, colors.label)
+            song.albumName?.takeIf { it.isNotBlank() }?.let { SheetHeaderLine(it, colors.secondaryLabel) }
+        }
+    }
+    HorizontalDivider(thickness = 1.dp, color = colors.separator)
+}
+
+@Composable
+private fun SheetHeaderLine(text: String, color: Color) {
+    Text(
+        text = text,
+        color = color,
+        fontSize = 14.sp,
+        lineHeight = 18.sp,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+    )
+}
+
+/** Between the sheet's main run and the rest, lined up with the labels. */
+@Composable
+private fun SheetSeparator() {
+    HorizontalDivider(
+        modifier = Modifier.padding(start = SHEET_LABEL_INSET, top = 6.dp, bottom = 6.dp),
+        thickness = 1.dp,
+        color = iosMenuColors().separator,
+    )
+}
+
+/** Sharp at 70dp on the densest screens. */
+private const val SHEET_ART_PX = 320
+private val SHEET_LABEL_INSET = 50.dp
+
 /**
  * Row density and layout, set by whichever surface the rows are drawn on: the
- * playlist picker's sheet, or a menu panel.
+ * playlist picker's sheet, a menu panel, or the Now Playing sheet.
  */
-internal enum class ActionRowStyle { Sheet, Menu }
+internal enum class ActionRowStyle { Sheet, Menu, PlayerSheet }
 
 internal val LocalActionRowStyle = staticCompositionLocalOf { ActionRowStyle.Sheet }
 
@@ -530,7 +730,7 @@ private fun DownloadRow(song: Song, palette: ArtworkPalette, isOffline: Boolean,
             ) { scope.launch { Downloads.delete(context, song.videoId) } }
         } else if (!isOffline) {
             ActionRow(
-                icon = SfIcons.Download,
+                icon = if (LocalActionRowStyle.current == ActionRowStyle.PlayerSheet) SfIcons.ArrowDown else SfIcons.Download,
                 label = stringResource(R.string.download),
                 accent = palette.accent,
                 onClick = onDownload,
@@ -938,6 +1138,19 @@ internal fun ActionRow(
         )
         return
     }
+    if (LocalActionRowStyle.current == ActionRowStyle.PlayerSheet) {
+        PlayerSheetRow(icon, label, enabled, onClick, description) {
+            if (value != null) {
+                Text(
+                    text = value,
+                    color = accent.copy(alpha = if (enabled) 1f else 0.4f),
+                    fontSize = 15.sp,
+                    maxLines = 1,
+                )
+            }
+        }
+        return
+    }
     val foreground = MaterialTheme.colorScheme.onBackground
     val alpha = if (enabled) 1f else 0.4f
     Row(
@@ -973,6 +1186,64 @@ internal fun ActionRow(
 }
 
 /**
+ * One line of the Now Playing sheet, full width and 48dp tall. Its glyph is
+ * always the label's own colour: what a row has to say about its state it says
+ * in words, so the column of glyphs stays even.
+ */
+@Composable
+private fun PlayerSheetRow(
+    icon: ImageVector,
+    label: String,
+    enabled: Boolean,
+    onClick: (() -> Unit)?,
+    description: String? = null,
+    trailing: @Composable () -> Unit = {},
+) {
+    val colors = iosMenuColors()
+    val haptics = rememberHaptics()
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val ink = colors.label.copy(alpha = if (enabled) 1f else 0.4f)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(if (pressed) colors.pressed else Color.Transparent)
+            .then(
+                if (onClick == null) Modifier else Modifier.clickable(
+                    interactionSource = interaction,
+                    indication = null,
+                    enabled = enabled,
+                    role = Role.Button,
+                ) {
+                    haptics.play(Haptic.Tap)
+                    onClick()
+                },
+            )
+            .heightIn(min = 48.dp)
+            .padding(start = 13.dp, end = 18.dp, top = 6.dp, bottom = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(icon, contentDescription = null, tint = ink, modifier = Modifier.size(23.dp))
+        Spacer(Modifier.width(14.dp))
+        Column(Modifier.weight(1f)) {
+            Text(label, color = ink, fontSize = 16.sp, lineHeight = 20.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            if (description != null) {
+                Text(
+                    text = description,
+                    color = colors.secondaryLabel,
+                    fontSize = 13.sp,
+                    lineHeight = 16.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+        Spacer(Modifier.width(12.dp))
+        trailing()
+    }
+}
+
+/**
  * Stands in for [ActionRow] while whether it belongs on the menu at all is
  * still unknown — "Open album" or "Open artist" before the lookup for their
  * ids has come back. A spinner rather than the row simply being missing, so
@@ -980,12 +1251,17 @@ internal fun ActionRow(
  */
 @Composable
 private fun LoadingActionRow(icon: ImageVector, label: String, palette: ArtworkPalette) {
-    IosMenuRow(label = label, icon = icon, onClick = null, enabled = false) {
+    val spinner: @Composable () -> Unit = {
         CircularProgressIndicator(
             color = palette.onBackgroundVariant,
             strokeWidth = 2.dp,
             modifier = Modifier.size(16.dp),
         )
+    }
+    if (LocalActionRowStyle.current == ActionRowStyle.PlayerSheet) {
+        PlayerSheetRow(icon, label, enabled = false, onClick = null, trailing = spinner)
+    } else {
+        IosMenuRow(label = label, icon = icon, onClick = null, enabled = false, trailing = spinner)
     }
 }
 

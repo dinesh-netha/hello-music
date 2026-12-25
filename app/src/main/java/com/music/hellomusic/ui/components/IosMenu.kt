@@ -59,6 +59,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -160,9 +161,29 @@ private val LightMenu = IosMenuColors(
     pressed = Color.Black.copy(alpha = 0.07f),
 )
 
+/** [LightMenu] on the Now Playing sheet, which is opaque: plain white, black, and the system greys. */
+private val LightSheet = LightMenu.copy(
+    fill = Color.White,
+    label = Color.Black,
+    secondaryLabel = Color(0xFF8E8E93),
+    separator = Color(0xFFE5E5EA),
+)
+
+/** [DarkMenu] on the same sheet. Nothing blends it, so its label is full white. */
+private val DarkSheet = PlainDarkMenu.copy(secondaryLabel = Color(0xFF98989F))
+
+/** Set on a surface that is not a frosted panel, whose rows [iosMenuColors] then colours for it. */
+internal val LocalIosMenuColors = staticCompositionLocalOf<IosMenuColors?> { null }
+
+/** The Now Playing sheet's colours for the theme in force. */
+@Composable
+internal fun songSheetColors(): IosMenuColors =
+    if (MaterialTheme.colorScheme.background.luminance() >= 0.5f) LightSheet else DarkSheet
+
 /** The panel colours for the theme in force. */
 @Composable
 fun iosMenuColors(): IosMenuColors {
+    LocalIosMenuColors.current?.let { return it }
     val plain by AppSettings.disableBlendEffects.collectAsStateWithLifecycle()
     return when {
         MaterialTheme.colorScheme.background.luminance() >= 0.5f -> LightMenu

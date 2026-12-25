@@ -166,7 +166,6 @@ private fun HardwareNoteAndAbout(onAbout: () -> Unit) {
                 color = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.weight(1f),
             )
-            Chevron()
         }
     }
 }
