@@ -63,7 +63,6 @@ https://github.com/user-attachments/assets/2dc5e8cb-5526-49c3-9fd8-b85dad0e9252
 #### Connectivity & Accounts
 - **Google account sign-in** — sync your personal library, recommendations, and listening history.
 - **Spotify library access** — link your account to bring in your saved playlists and Liked Songs.
-- **Discord Rich Presence** — built-in sign-in that broadcasts your current song, artist, album, and live timer.
 - **Last.fm & ListenBrainz scrobbling** — keep your play history logged across your favorite trackers.
 - **Modular audio sources** — configure, edit, test, and monitor custom source plugins in-app.
 
