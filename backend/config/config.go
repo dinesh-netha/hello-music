@@ -50,6 +50,26 @@ func getBool(key string, fallback bool) bool {
 	return parsed
 }
 
+// clientIPHeader names the header that carries the visitor's address, when the
+// proxy in front sets one of its own. Render's traffic arrives through
+// Cloudflare and then Render's own router, so the last X-Forwarded-For entry
+// there is a machine everyone shares and per-address limits would count all
+// visitors as one. Cloudflare writes the real address to CF-Connecting-IP.
+func clientIPHeader() string {
+	if val := strings.TrimSpace(os.Getenv("JAM_CLIENT_IP_HEADER")); val != "" {
+		return val
+	}
+	if onRender() {
+		return "CF-Connecting-IP"
+	}
+	return ""
+}
+
+// onRender reports whether Render is running this server; it sets RENDER=true.
+func onRender() bool {
+	return getBool("RENDER", false)
+}
+
 func getOrigin(key string) string {
 	val := strings.TrimRight(strings.TrimSpace(os.Getenv(key)), "/")
 	if val == "" {
@@ -63,9 +83,23 @@ func getOrigin(key string) string {
 	return val
 }
 
+// firstPartyOrigins are Hello Music's own pages: the website and the Windows
+// app, whose pages are only ever served inside its own window. They are always
+// allowed, so a server set up without JAM_ALLOWED_ORIGINS still accepts them.
+var firstPartyOrigins = []string{
+	"https://hellomusic.in",
+	"http://tauri.localhost",
+	"https://tauri.localhost",
+}
+
 // IsAllowedOrigin deliberately does not support a wildcard. Browser clients
 // must be explicitly named; native clients send no Origin header.
 func IsAllowedOrigin(origin string) bool {
+	for _, allowed := range firstPartyOrigins {
+		if origin == allowed {
+			return true
+		}
+	}
 	for _, allowed := range AllowedOrigins {
 		if origin == allowed {
 			return true
@@ -100,7 +134,8 @@ var (
 	ConnectionIdleMs     = int64(getInt("JAM_CONNECTION_IDLE_MS", 15*60*1000))
 	FrameRatePerSecond   = float64(getInt("JAM_FRAME_RATE_PER_SECOND", 30))
 	AllowedOrigins       = getCSV("JAM_ALLOWED_ORIGINS", "")
-	TrustProxy           = getBool("JAM_TRUST_PROXY", false)
+	TrustProxy           = getBool("JAM_TRUST_PROXY", onRender())
+	ClientIPHeader       = clientIPHeader()
 	PublicOrigin         = getOrigin("JAM_PUBLIC_ORIGIN")
 	Port                 = getInt("PORT", 8000)
 )

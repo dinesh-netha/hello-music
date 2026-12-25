@@ -37,7 +37,8 @@ services:
         value: "2"
       - key: JAM_CONNECTION_IDLE_MS
         value: "900000"
-      # Render terminates TLS and supplies the real client IP in X-Forwarded-For.
+      # Render terminates TLS. The visitor's address comes from CF-Connecting-IP,
+      # which the server reads on Render by itself (JAM_CLIENT_IP_HEADER).
       - key: JAM_TRUST_PROXY
         value: "true"
       # Set to the public https origin (e.g. https://party.example.com) when a
@@ -45,8 +46,8 @@ services:
       # invite deep links then use it verbatim.
       - key: JAM_PUBLIC_ORIGIN
         sync: false
-      # The web app's origin(s), comma-separated (e.g. https://hello-music.pages.dev).
-      # Browsers need it for the release API's fetch and event stream; the
+      # Extra origins the web app runs on, comma-separated (e.g. a preview site).
+      # https://hellomusic.in and the Windows app are always allowed, and the
       # Android app sends no Origin and needs nothing here.
       - key: JAM_ALLOWED_ORIGINS
         sync: false

@@ -82,3 +82,38 @@ func TestClientIPIgnoresTheHeaderWhenNoProxyIsTrusted(t *testing.T) {
 		t.Fatalf("clientIP = %q, want the socket address when no proxy is trusted", got)
 	}
 }
+
+// Behind two proxies the nearest X-Forwarded-For entry is a machine everybody
+// shares, so the address comes from the header the outer proxy writes.
+func TestClientIPReadsTheConfiguredHeader(t *testing.T) {
+	previousTrust, previousHeader := config.TrustProxy, config.ClientIPHeader
+	defer func() { config.TrustProxy, config.ClientIPHeader = previousTrust, previousHeader }()
+
+	cases := []struct {
+		name   string
+		trust  bool
+		header string
+		sent   string
+		want   string
+	}{
+		{"named header wins", true, "CF-Connecting-IP", "198.51.100.4", "198.51.100.4"},
+		{"missing header falls back to the chain", true, "CF-Connecting-IP", "", "10.0.0.9"},
+		{"garbage falls back to the chain", true, "CF-Connecting-IP", "not-an-ip", "10.0.0.9"},
+		{"not named, so not read", true, "", "198.51.100.4", "10.0.0.9"},
+		{"no proxy trusted, so not read", false, "CF-Connecting-IP", "198.51.100.4", "10.0.0.1"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			config.TrustProxy, config.ClientIPHeader = c.trust, c.header
+			request := httptest.NewRequest(http.MethodGet, "/api/parties", nil)
+			request.RemoteAddr = "10.0.0.1:40000"
+			request.Header.Set("X-Forwarded-For", "198.51.100.4, 172.64.0.1, 10.0.0.9")
+			if c.sent != "" {
+				request.Header.Set("CF-Connecting-IP", c.sent)
+			}
+			if got := clientIP(request); got != c.want {
+				t.Fatalf("clientIP = %q, want %q", got, c.want)
+			}
+		})
+	}
+}

@@ -201,6 +201,11 @@ func allowLookup(w http.ResponseWriter, r *http.Request) bool {
 
 func clientIP(r *http.Request) string {
 	if config.TrustProxy {
+		if config.ClientIPHeader != "" {
+			if ip := net.ParseIP(strings.TrimSpace(r.Header.Get(config.ClientIPHeader))); ip != nil {
+				return ip.String()
+			}
+		}
 		if forwarded := forwardedClientIP(r.Header.Get("X-Forwarded-For")); forwarded != "" {
 			return forwarded
 		}
