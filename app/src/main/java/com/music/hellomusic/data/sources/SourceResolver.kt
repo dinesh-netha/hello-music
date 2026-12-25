@@ -64,6 +64,7 @@ object SourceResolver {
         // sources. It was a switch whose only real effect was to downgrade the
         // one source that could do better.
         return when {
+            ceiling == AudioQuality.HI_RES_LOSSLESS -> StreamRequest.HiResLossless
             ceiling == AudioQuality.LOSSLESS -> StreamRequest.Lossless
             ceiling.maxKbps == Int.MAX_VALUE -> StreamRequest.Best
             else -> StreamRequest.Capped(ceiling.maxKbps)
@@ -96,6 +97,7 @@ object SourceResolver {
     fun requestForDownload(
         quality: DownloadQuality = AppSettings.downloadQuality.value,
     ): StreamRequest = when {
+        quality == DownloadQuality.HI_RES_LOSSLESS -> StreamRequest.HiResLossless
         quality.keepsLossless -> StreamRequest.Lossless
         quality.maxKbps == Int.MAX_VALUE -> StreamRequest.Best
         else -> StreamRequest.Capped(quality.maxKbps)
@@ -216,7 +218,7 @@ object SourceResolver {
         // expressible.
         // A row picked by hand is not up for substitution — see [MIX_PARAM].
         val picked = pickedMix != null && pinned is AddonSource
-        if (!picked && request is StreamRequest.Lossless && pinned?.kind?.canServeLossless != true) {
+        if (!picked && request.wantsLossless && pinned?.kind?.canServeLossless != true) {
             for (source in rankedAbove(configId, active)) {
                 if (!source.kind.canServeLossless) continue
                 val upgraded = matchAndStream(source, target, request) ?: continue
@@ -233,6 +235,9 @@ object SourceResolver {
             }
         }
 
+        // The track's own source answering past the quality ceiling: played only
+        // if no other source has the recording within it.
+        var overCeiling: SourceStream? = null
         if (pinned != null) {
             attempt(pinned) {
                 if (picked) {
@@ -241,7 +246,8 @@ object SourceResolver {
                     pinned.stream(trackId, request)
                 }
             }
-                ?.let { return it.copy(sourceConfigId = pinned.configId) }
+                ?.copy(sourceConfigId = pinned.configId)
+                ?.let { if (picked || request.accepts(it.format)) return it else overCeiling = it }
         }
 
         // Last resort. A track whose own source is down is still a track the
@@ -255,7 +261,7 @@ object SourceResolver {
         val fallbacks = active.filterNot {
             it.configId == configId || (pickedMix != null && it.kind == SourceKind.YOUTUBE)
         }
-        val (fallbackSource, stream) = bestAcross(fallbacks, target, request) ?: return null
+        val (fallbackSource, stream) = bestAcross(fallbacks, target, request) ?: return overCeiling
         TrackLog.d(TAG, "fallback: '${target.title}' served by ${fallbackSource.displayName}")
         return stream
     }
@@ -670,7 +676,7 @@ object SourceResolver {
         val until = budgetMs?.let { System.nanoTime() + it * 1_000_000 }
         if (target.title.isBlank()) return@coroutineScope null
         val wantsLossless = when (request) {
-            is StreamRequest.Lossless -> true
+            is StreamRequest.Lossless, is StreamRequest.HiResLossless -> true
             is StreamRequest.Best -> false
             // Standard, and the one rung the sources are no use for: it is a
             // ceiling of 128kbps chosen to fit more on the device, and a source
@@ -1322,7 +1328,7 @@ object SourceResolver {
         compareRows: Boolean = false,
         checkFileLength: Boolean = false,
     ): SourceStream? {
-        val wantsLossless = request is StreamRequest.Lossless
+        val wantsLossless = request.wantsLossless
         val ordered = preferred(matches, target, wantsLossless, sameLengthSec)
         var settleFor: SourceStream? = null
         var best: SourceStream? = null
@@ -1345,6 +1351,16 @@ object SourceResolver {
             // copy of the recording, it is not the recording.
             if (checkFileLength && cutShort(source, match, stream, target)) continue
             val served = stream.format
+            // Past what the listener's quality setting allows. Another row, or
+            // another source, may hold the same recording inside it.
+            if (!request.accepts(served)) {
+                TrackLog.d(
+                    TAG,
+                    "${source.displayName} offered ${served.summary} for '${match.title}', " +
+                        "above the Lossless setting; looking further",
+                )
+                continue
+            }
             if (!wantsLossless || served.isLossless == true || served.isDolbyAtmos || served.statesNothingLossy) {
                 TrackLog.d(
                     TAG,

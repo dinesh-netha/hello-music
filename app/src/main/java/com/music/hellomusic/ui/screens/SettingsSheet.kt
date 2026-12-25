@@ -2308,25 +2308,6 @@ internal fun Context.countOfMonths(months: Int): String = if (months == 0) {
 }
 
 @Composable
-private fun AudioQuality.localizedLabel(): String = stringResource(
-    when (this) {
-        AudioQuality.LOW -> R.string.low
-        AudioQuality.MEDIUM -> R.string.medium
-        AudioQuality.HIGH -> R.string.high
-        AudioQuality.LOSSLESS -> R.string.lossless
-    },
-)
-
-@Composable
-private fun DownloadQuality.localizedLabel(): String = stringResource(
-    when (this) {
-        DownloadQuality.STANDARD -> R.string.standard
-        DownloadQuality.HIGH -> R.string.high
-        DownloadQuality.LOSSLESS -> R.string.lossless
-    },
-)
-
-@Composable
 private fun ThemeMode.localizedLabel(): String = stringResource(
     when (this) {
         ThemeMode.SYSTEM -> R.string.system
@@ -3167,9 +3148,10 @@ enum class SettingsCategory(@param:StringRes val title: Int) {
 
 /** The settings whose options are a page of their own — see [SettingsChoicePage]. */
 enum class SettingsChoiceKind(@param:StringRes val title: Int) {
-    AUDIO_QUALITY_WIFI(R.string.on_wifi),
-    AUDIO_QUALITY_CELLULAR(R.string.on_mobile_data),
+    AUDIO_QUALITY_WIFI(R.string.wifi_streaming),
+    AUDIO_QUALITY_CELLULAR(R.string.mobile_data_streaming),
     DOWNLOAD_QUALITY(R.string.download_quality),
+    ABOUT_LOSSLESS(R.string.about_lossless_audio),
     AUTOMIX_PERFORMANCE(R.string.automix_performance),
     BIT_PERFECT(R.string.bit_perfect_output),
     FONT(R.string.font),
@@ -3203,7 +3185,8 @@ private fun SettingsCategoryList(onOpen: (SettingsCategory) -> Unit) {
  * One of [SettingsChoiceKind]'s settings as a page: its options in a card,
  * the one in force ticked, and what the choice is about in the footer. A pick
  * is saved at once and [onChosen] then leaves the page, as the drawer this
- * replaces closed on one.
+ * replaces closed on one. The audio quality pages stay put — see
+ * [StreamingQualityPage].
  */
 @Composable
 fun SettingsChoicePage(
@@ -3211,6 +3194,8 @@ fun SettingsChoicePage(
     onChosen: () -> Unit,
     /** Asks before a bit-perfect mode is turned on — see [SettingsScreen]. */
     onConfirmBitPerfect: (BitPerfectMode) -> Unit,
+    /** Opens [SettingsChoiceKind.ABOUT_LOSSLESS], from the audio quality pages. */
+    onAboutLossless: () -> Unit,
     contentPadding: PaddingValues,
     modifier: Modifier = Modifier,
 ) {
@@ -3222,45 +3207,13 @@ fun SettingsChoicePage(
     ) {
         SettingsPageTitle(stringResource(choice.title))
         when (choice) {
-            SettingsChoiceKind.AUDIO_QUALITY_WIFI, SettingsChoiceKind.AUDIO_QUALITY_CELLULAR -> {
-                val wifi = choice == SettingsChoiceKind.AUDIO_QUALITY_WIFI
-                val wifiQuality by AppSettings.audioQualityWifi.collectAsStateWithLifecycle()
-                val cellularQuality by AppSettings.audioQualityCellular.collectAsStateWithLifecycle()
-                ChoiceGroup(
-                    // Best first — the option most people want shouldn't be last.
-                    options = AudioQuality.entries.reversed(),
-                    selected = if (wifi) wifiQuality else cellularQuality,
-                    label = { it.localizedLabel() },
-                    detail = { stringResource(R.string.quality_hourly, it.detail, it.hourly) },
-                    footer = stringResource(
-                        R.string.audio_quality_connection,
-                        stringResource(if (wifi) R.string.wifi else R.string.mobile_data).lowercase(Locale.getDefault()),
-                    ),
-                ) { quality ->
-                    // Writes the one ceiling being edited and nothing else —
-                    // which sources a rung consults is read per stream off the
-                    // connection in force; see [AudioQuality.permits].
-                    if (wifi) AppSettings.setAudioQualityWifi(quality) else AppSettings.setAudioQualityCellular(quality)
-                    onChosen()
-                }
-            }
+            SettingsChoiceKind.AUDIO_QUALITY_WIFI -> StreamingQualityPage(wifi = true, onAbout = onAboutLossless)
 
-            // Priced per track rather than per hour, unlike the streaming
-            // ceilings: a stream is paid for again on every replay, a download
-            // once. Same list, different question.
-            SettingsChoiceKind.DOWNLOAD_QUALITY -> {
-                val selected by AppSettings.downloadQuality.collectAsStateWithLifecycle()
-                ChoiceGroup(
-                    options = DownloadQuality.entries.reversed(),
-                    selected = selected,
-                    label = { it.localizedLabel() },
-                    detail = { stringResource(R.string.quality_per_track, it.detail, it.perTrack) },
-                    footer = stringResource(R.string.download_quality_dialog_subtitle),
-                ) { quality ->
-                    AppSettings.setDownloadQuality(quality)
-                    onChosen()
-                }
-            }
+            SettingsChoiceKind.AUDIO_QUALITY_CELLULAR -> StreamingQualityPage(wifi = false, onAbout = onAboutLossless)
+
+            SettingsChoiceKind.DOWNLOAD_QUALITY -> DownloadQualityPage(onAbout = onAboutLossless)
+
+            SettingsChoiceKind.ABOUT_LOSSLESS -> AboutLosslessPage()
 
             SettingsChoiceKind.AUTOMIX_PERFORMANCE -> {
                 val selected by AppSettings.automixPerformanceMode.collectAsStateWithLifecycle()

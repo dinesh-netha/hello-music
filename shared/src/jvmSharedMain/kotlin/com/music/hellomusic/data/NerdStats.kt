@@ -1,5 +1,6 @@
 package com.music.hellomusic.data
 
+import com.music.hellomusic.data.settings.LOSSLESS_MAX_RATE_HZ
 import com.music.hellomusic.data.sources.SourceTrackKeys
 import com.music.hellomusic.data.sources.StreamFormat
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -52,8 +53,9 @@ object NerdStats {
         /** Authoritative source/provider that supplied this stream. */
         val sourceName: String? = null,
         /**
-         * The file's container where it says something the codec doesn't —
-         * "DSF" or "DFF" for DSD, which reaches the decoder as plain PCM.
+         * The file's container as the extractor named it — "MP4", "WebM",
+         * "FLAC" — or "DSF" or "DFF" for DSD, which reaches the decoder as plain
+         * PCM. Null where it isn't stated.
          */
         val container: String? = null,
         /** Provenance of the displayed source/encoded bitrate. */
@@ -111,15 +113,20 @@ object NerdStats {
             get() = isDolbyAtmosMime(mimeType)
 
         /**
-         * Whether this is better than CD quality — the line Tidal, Qobuz and
-         * Apple Music all draw it at: past 16-bit or past 48kHz, not merely
-         * lossless. A 16-bit/44.1kHz FLAC is a bit-exact CD rip and gets
-         * called "Lossless"; a 24-bit/96kHz one is "Hi-Res Lossless", because
-         * calling both the same thing would flatten a distinction the
-         * listener can plausibly hear.
+         * Whether what is playing is Atmos itself rather than the plain E-AC-3
+         * [isDolbyAtmos] also counts: only a JOC stream carries the objects.
+         */
+        val isAtmosStream: Boolean
+            get() = mimeType?.endsWith("eac3-joc") == true
+
+        /**
+         * Whether this is past what the Lossless quality setting covers: a rate
+         * above 48kHz, which is where Apple Music draws it too. A 24-bit/48kHz
+         * FLAC is "Lossless" and a 24-bit/96kHz one "Hi-Res Lossless", so what
+         * the player calls a stream always matches the setting that allowed it.
          */
         val isHiRes: Boolean
-            get() = isLossless && ((bitDepth ?: 0) > 16 || (sampleRateHz ?: 0) > 48_000)
+            get() = isLossless && (sampleRateHz ?: 0) > LOSSLESS_MAX_RATE_HZ
 
         /**
          * Whether this is lossy, but at the top of what lossy gets — a 320kbps
@@ -224,6 +231,22 @@ object NerdStats {
             mimeType.contains("/") -> mimeType.substringAfterLast("/").uppercase()
             else -> mimeType.uppercase()
         }
+    }
+
+    /** A container's everyday name from its MIME type, or null for one with none. */
+    fun containerLabel(mimeType: String?): String? = when (mimeType?.lowercase()) {
+        "audio/x-dsf" -> "DSF"
+        "audio/x-dff" -> "DFF"
+        "audio/mp4", "video/mp4", "application/mp4" -> "MP4"
+        "audio/webm", "video/webm" -> "WebM"
+        "audio/x-matroska", "video/x-matroska" -> "Matroska"
+        "audio/ogg", "application/ogg", "video/ogg" -> "Ogg"
+        "audio/flac" -> "FLAC"
+        "audio/mpeg" -> "MP3"
+        "audio/wav", "audio/x-wav" -> "WAV"
+        "audio/mp4a-latm", "audio/aac" -> "ADTS"
+        "video/mp2t" -> "MPEG-TS"
+        else -> null
     }
 
     private val generation = AtomicLong(1L)

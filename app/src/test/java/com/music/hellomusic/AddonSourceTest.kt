@@ -202,7 +202,7 @@ class AddonSourceTest {
         val source = source()
 
         assertEquals(1, source.search("S", 10, false, null).size)
-        assertNotNull(source.stream("t1", StreamRequest.Lossless))
+        assertNotNull(source.stream("t1", StreamRequest.HiResLossless))
         val sent = synchronized(seen) { seen.toList() }
         assertTrue(sent.none { it.getHeader(AddonAuth.TOKEN_HEADER) != null })
     }
@@ -255,7 +255,7 @@ class AddonSourceTest {
 
         assertTrue(source.search("S", 10, false, null).isEmpty())
         assertTrue(source.search("S A", 10, false, null).isEmpty())
-        assertNull(source.stream("t1", StreamRequest.Lossless))
+        assertNull(source.stream("t1", StreamRequest.HiResLossless))
         val asked = synchronized(seen) { seen.map { it.requestUrl?.encodedPath } }
         assertEquals(listOf("/manifest.json"), asked.distinct())
 
@@ -404,13 +404,13 @@ class AddonSourceTest {
         route("/stream/track", json("""{"url":"https://cdn/old.flac","codec":"flac"}"""))
         val source = AddonSource(config())
 
-        assertEquals("https://cdn/old.flac", source.stream("track", StreamRequest.Lossless)?.url)
+        assertEquals("https://cdn/old.flac", source.stream("track", StreamRequest.HiResLossless)?.url)
         route("/stream/track", json("""{"url":"https://cdn/new.flac","codec":"flac"}"""))
         // The ordinary path still reuses a recently resolved URL.
-        assertEquals("https://cdn/old.flac", source.stream("track", StreamRequest.Lossless)?.url)
+        assertEquals("https://cdn/old.flac", source.stream("track", StreamRequest.HiResLossless)?.url)
 
         source.clearCompletedTrackCalls()
-        val refreshed = source.stream("track", StreamRequest.Lossless)
+        val refreshed = source.stream("track", StreamRequest.HiResLossless)
 
         assertEquals("https://cdn/new.flac", refreshed?.url)
         assertEquals(2, synchronized(seen) { seen.count { it.requestUrl?.encodedPath == "/stream/track" } })
@@ -489,7 +489,7 @@ class AddonSourceTest {
         route("/manifest.json", manifest())
         route("/stream/t1", json("""{"url":"https://cdn/a.flac"}"""))
 
-        AddonSource(config()).stream("t1", StreamRequest.Lossless)
+        AddonSource(config()).stream("t1", StreamRequest.HiResLossless)
 
         assertEquals("LOSSLESS", requestFor("/stream/t1").queryParameter("quality"))
     }
@@ -512,10 +512,21 @@ class AddonSourceTest {
 
         val source = AddonSource(config().copy(pickedQuality = "hires"))
         source.search("hello", limit = 5)
-        source.stream("t1", StreamRequest.Lossless)
+        source.stream("t1", StreamRequest.HiResLossless)
 
         assertEquals("hires", requestFor("/search").queryParameter("quality"))
         assertEquals("hires", requestFor("/stream/t1").queryParameter("quality"))
+    }
+
+    /** Lossless stops at 48 kHz, so asking for more only fetches a file that is then turned away. */
+    @Test
+    fun `the lossless rung asks for the plain lossless option over a hi-res pick`() = runBlocking {
+        route("/manifest.json", qualityManifest())
+        route("/stream/t1", json("""{"url":"https://cdn/a.flac"}"""))
+
+        AddonSource(config().copy(pickedQuality = "hires")).stream("t1", StreamRequest.Lossless)
+
+        assertEquals("lossless", requestFor("/stream/t1").queryParameter("quality"))
     }
 
     @Test
@@ -523,7 +534,7 @@ class AddonSourceTest {
         route("/manifest.json", qualityManifest())
         route("/stream/t1", json("""{"url":"https://cdn/a.flac"}"""))
 
-        AddonSource(config()).stream("t1", StreamRequest.Lossless)
+        AddonSource(config()).stream("t1", StreamRequest.HiResLossless)
 
         assertEquals("max", requestFor("/stream/t1").queryParameter("quality"))
     }
@@ -544,7 +555,7 @@ class AddonSourceTest {
         route("/manifest.json", qualityManifest())
         route("/stream/t1", json("""{"url":"https://cdn/a.flac"}"""))
 
-        AddonSource(config().copy(pickedQuality = "gone")).stream("t1", StreamRequest.Lossless)
+        AddonSource(config().copy(pickedQuality = "gone")).stream("t1", StreamRequest.HiResLossless)
 
         assertEquals("max", requestFor("/stream/t1").queryParameter("quality"))
     }
@@ -565,7 +576,7 @@ class AddonSourceTest {
         route("/manifest.json", manifest())
         route("/stream/t1", json("""{"url":"https://cdn/a.flac"}"""))
 
-        AddonSource(config().copy(pickedQuality = "hires")).stream("t1", StreamRequest.Lossless)
+        AddonSource(config().copy(pickedQuality = "hires")).stream("t1", StreamRequest.HiResLossless)
 
         assertEquals("LOSSLESS", requestFor("/stream/t1").queryParameter("quality"))
     }
@@ -589,7 +600,7 @@ class AddonSourceTest {
         route("/stream/t1", json("""{"url":"https://cdn/a.flac"}"""))
 
         // Seen up to date before, so a manifest that is down right now doesn't shut it out.
-        AddonSource(config().copy(pickedQuality = "hires", helloMusicAuth = true)).stream("t1", StreamRequest.Lossless)
+        AddonSource(config().copy(pickedQuality = "hires", helloMusicAuth = true)).stream("t1", StreamRequest.HiResLossless)
 
         assertEquals("hires", requestFor("/stream/t1").queryParameter("quality"))
     }
@@ -652,7 +663,7 @@ class AddonSourceTest {
 
             val source = AddonSource(config())
             source.search("x", limit = 5)
-            source.stream("t1", StreamRequest.Lossless)
+            source.stream("t1", StreamRequest.HiResLossless)
 
             // Exactly "auto": 1/true select the spec's strict mode, where a
             // track with no immersive mix is an error rather than a stereo
@@ -673,7 +684,7 @@ class AddonSourceTest {
         route("/manifest.json", manifest())
         route("/stream/t1", json("""{"url":"https://cdn/a.flac","codec":"flac"}"""))
 
-        AddonSource(config()).stream("t1", StreamRequest.Lossless)
+        AddonSource(config()).stream("t1", StreamRequest.HiResLossless)
 
         assertNull(requestFor("/stream/t1").queryParameter("atmos"))
     }
@@ -685,7 +696,7 @@ class AddonSourceTest {
         route("/manifest.json", manifest())
         route("/stream/t1", json("""{"url":"https://cdn/a.flac","codec":"flac"}"""))
 
-        AddonSource(config()).stream("t1", StreamRequest.Lossless)
+        AddonSource(config()).stream("t1", StreamRequest.HiResLossless)
 
         assertNull(requestFor("/stream/t1").queryParameter("atmos"))
     }
@@ -708,7 +719,7 @@ class AddonSourceTest {
         )
         route("/stream/t1", json("""{"url":"https://cdn/a.flac","codec":"flac"}"""))
 
-        AddonSource(config()).stream("t1", StreamRequest.Lossless)
+        AddonSource(config()).stream("t1", StreamRequest.HiResLossless)
 
         assertEquals("only", requestFor("/stream/t1").queryParameter("atmos"))
     }
@@ -730,7 +741,7 @@ class AddonSourceTest {
         route("/manifest.json", manifest())
         server.dispatcher = atmosDispatcher(url)
 
-        val stream = AddonSource(config()).stream("t1", StreamRequest.Lossless)!!
+        val stream = AddonSource(config()).stream("t1", StreamRequest.HiResLossless)!!
 
         assertEquals(url, stream.url)
         assertEquals("eac3-joc", stream.format.codec)
@@ -754,7 +765,7 @@ class AddonSourceTest {
         route("/manifest.json", manifest())
         server.dispatcher = atmosDispatcher("https://cdn.example.com/dash/tidal-atmos")
 
-        val stream = AddonSource(config()).stream("t1", StreamRequest.Lossless)!!
+        val stream = AddonSource(config()).stream("t1", StreamRequest.HiResLossless)!!
 
         assertEquals("flac", stream.format.codec)
         assertEquals(true, stream.format.isLossless)
@@ -870,7 +881,7 @@ class AddonSourceTest {
         server.dispatcher = atmosDispatcher("https://cdn.example.com/dash/tidal-atmos")
         route("/manifest.json", manifest())
 
-        val picked = AddonSource(config()).stream("t1", StreamRequest.Lossless, stereoOnly = true)!!
+        val picked = AddonSource(config()).stream("t1", StreamRequest.HiResLossless, stereoOnly = true)!!
 
         assertNull(requestFor("/stream/t1").queryParameter("atmos"))
         assertFalse(picked.format.isDolbyAtmos)
@@ -883,7 +894,7 @@ class AddonSourceTest {
         server.dispatcher = atmosDispatcher("https://cdn.example.com/dash/tidal-atmos")
         route("/manifest.json", manifest())
 
-        val stream = AddonSource(config()).stream("t1", StreamRequest.Lossless)!!
+        val stream = AddonSource(config()).stream("t1", StreamRequest.HiResLossless)!!
 
         assertEquals("auto", requestFor("/stream/t1").queryParameter("atmos"))
         assertTrue(stream.format.isDolbyAtmos)
@@ -904,7 +915,7 @@ class AddonSourceTest {
         )
         route("/stream/t1", json("""{"url":"https://cdn/a.flac","codec":"flac"}"""))
 
-        AddonSource(config()).stream("t1", StreamRequest.Lossless, stereoOnly = true)
+        AddonSource(config()).stream("t1", StreamRequest.HiResLossless, stereoOnly = true)
 
         assertEquals("off", requestFor("/stream/t1").queryParameter("atmos"))
     }
@@ -940,7 +951,7 @@ class AddonSourceTest {
         route("/manifest.json", manifest())
         route("/stream/a%2Fb%3Fc", json("""{"url":"https://cdn/a.flac"}"""))
 
-        val stream = AddonSource(config()).stream("a/b?c", StreamRequest.Lossless)
+        val stream = AddonSource(config()).stream("a/b?c", StreamRequest.HiResLossless)
 
         assertNotNull("the id was not encoded into a single segment", stream)
     }
@@ -961,7 +972,7 @@ class AddonSourceTest {
             ),
         )
 
-        val stream = AddonSource(config()).stream("t1", StreamRequest.Lossless)!!
+        val stream = AddonSource(config()).stream("t1", StreamRequest.HiResLossless)!!
 
         assertEquals("https://cdn.example.com/a.flac", stream.url)
         assertEquals("flac", stream.format.codec)
@@ -984,7 +995,7 @@ class AddonSourceTest {
         // Nothing in the URL says HLS, which is the point.
         assertNull(StreamContainer.manifestMimeOf("https://cdn.example.com/dash/never-declared"))
 
-        AddonSource(config()).stream("t1", StreamRequest.Lossless)
+        AddonSource(config()).stream("t1", StreamRequest.HiResLossless)
 
         assertEquals("application/x-mpegURL", StreamContainer.manifestMimeOf(url))
     }
@@ -995,7 +1006,7 @@ class AddonSourceTest {
         route("/manifest.json", manifest())
         route("/stream/t2", json("""{"url":"$url","manifest":"dash"}"""))
 
-        AddonSource(config()).stream("t2", StreamRequest.Lossless)
+        AddonSource(config()).stream("t2", StreamRequest.HiResLossless)
 
         assertEquals("application/dash+xml", StreamContainer.manifestMimeOf(url))
     }
@@ -1012,14 +1023,14 @@ class AddonSourceTest {
             "/stream/t1",
             json("""{"url":"https://cdn/a.mpd","encrypted":"widevine","manifest":"dash"}"""),
         )
-        assertNull(AddonSource(config()).stream("t1", StreamRequest.Lossless))
+        assertNull(AddonSource(config()).stream("t1", StreamRequest.HiResLossless))
     }
 
     @Test
     fun `encrypted false is not treated as encrypted`() = runBlocking {
         route("/manifest.json", manifest())
         route("/stream/t1", json("""{"url":"https://cdn/a.flac","encrypted":false}"""))
-        assertNotNull(AddonSource(config()).stream("t1", StreamRequest.Lossless))
+        assertNotNull(AddonSource(config()).stream("t1", StreamRequest.HiResLossless))
     }
 
     /** A URL the player's own parser would refuse costs nothing to refuse here. */
@@ -1027,14 +1038,14 @@ class AddonSourceTest {
     fun `a malformed stream URL is refused before the player sees it`() = runBlocking {
         route("/manifest.json", manifest())
         route("/stream/t1", json("""{"url":"/relative/path.flac"}"""))
-        assertNull(AddonSource(config()).stream("t1", StreamRequest.Lossless))
+        assertNull(AddonSource(config()).stream("t1", StreamRequest.HiResLossless))
     }
 
     /** A 404 on stream is the addon saying it doesn't hold the track. A miss. */
     @Test
     fun `a stream 404 is a miss, not a crash`() = runBlocking {
         route("/manifest.json", manifest())
-        assertNull(AddonSource(config()).stream("nope", StreamRequest.Lossless))
+        assertNull(AddonSource(config()).stream("nope", StreamRequest.HiResLossless))
     }
 
     /**
@@ -1082,7 +1093,7 @@ class AddonSourceTest {
         val source = AddonSource(config())
         source.search("s", limit = 5)
 
-        assertEquals(242, source.stream("t1", StreamRequest.Lossless)!!.durationSec)
+        assertEquals(242, source.stream("t1", StreamRequest.HiResLossless)!!.durationSec)
     }
 
     // ── Rate limiting ─────────────────────────────────────────────────────
@@ -1110,7 +1121,7 @@ class AddonSourceTest {
             }
         }
 
-        val stream = AddonSource(config()).stream("t1", StreamRequest.Lossless)
+        val stream = AddonSource(config()).stream("t1", StreamRequest.HiResLossless)
 
         assertNotNull("a 429 should be retried, not reported as a miss", stream)
         assertEquals(0, answers.size)
@@ -1144,7 +1155,7 @@ class AddonSourceTest {
     fun `a bitrate already in kbps is left alone`() = runBlocking {
         route("/manifest.json", manifest())
         route("/stream/t1", json("""{"url":"https://cdn/a.flac","codec":"flac","bitrate":1411}"""))
-        assertEquals(1411, AddonSource(config()).stream("t1", StreamRequest.Lossless)!!.format.kbps)
+        assertEquals(1411, AddonSource(config()).stream("t1", StreamRequest.HiResLossless)!!.format.kbps)
     }
 
     /**
@@ -1158,7 +1169,7 @@ class AddonSourceTest {
         route("/manifest.json", manifest())
         route("/stream/t1", json("""{"url":"https://cdn/a.mp4","codec":"eac3_joc","quality":"Dolby Atmos"}"""))
 
-        assertNull(AddonSource(config()).stream("t1", StreamRequest.Lossless))
+        assertNull(AddonSource(config()).stream("t1", StreamRequest.HiResLossless))
     }
 
     @Test
@@ -1166,7 +1177,7 @@ class AddonSourceTest {
         route("/manifest.json", manifest())
         route("/stream/t1", json("""{"url":"https://cdn/a.mp4","codec":"eac3-joc","quality":"Dolby Atmos"}"""))
 
-        val stream = AddonSource(config()).stream("t1", StreamRequest.Lossless)
+        val stream = AddonSource(config()).stream("t1", StreamRequest.HiResLossless)
         assertNotNull(stream)
         assertTrue(stream!!.format.isDolbyAtmos)
     }
@@ -1201,7 +1212,7 @@ class AddonSourceTest {
             ),
         )
 
-        val stream = AddonSource(config()).stream("t1", StreamRequest.Lossless)!!
+        val stream = AddonSource(config()).stream("t1", StreamRequest.HiResLossless)!!
 
         assertEquals(url, stream.url)
         assertEquals("application/dash+xml", StreamContainer.manifestMimeOf(url))
@@ -1243,7 +1254,7 @@ class AddonSourceTest {
     fun `a 200 carrying an error and no url is a miss`() = runBlocking {
         route("/manifest.json", manifest())
         route("/stream/t1", json("""{"error":"Deezer ARL required — set it in the setup page"}"""))
-        assertNull(AddonSource(config()).stream("t1", StreamRequest.Lossless))
+        assertNull(AddonSource(config()).stream("t1", StreamRequest.HiResLossless))
     }
 
     /** That addon answers an unknown id with a 502, not the 404 the spec implies. */
@@ -1251,7 +1262,7 @@ class AddonSourceTest {
     fun `a gateway error on an unknown id is a miss rather than a crash`() = runBlocking {
         route("/manifest.json", manifest())
         route("/stream/nope", MockResponse().setResponseCode(502))
-        assertNull(AddonSource(config()).stream("nope", StreamRequest.Lossless))
+        assertNull(AddonSource(config()).stream("nope", StreamRequest.HiResLossless))
     }
 
     /** Real rows: a colon inside the id, and artwork under two different keys. */
@@ -1293,7 +1304,7 @@ class AddonSourceTest {
             json("""{"url":"https://cdn/a","format":"dash","quality":"FLAC 24-bit / 96 kHz"}"""),
         )
 
-        val format = AddonSource(config()).stream("t1", StreamRequest.Lossless)!!.format
+        val format = AddonSource(config()).stream("t1", StreamRequest.HiResLossless)!!.format
 
         assertEquals(24, format.bitDepth)
         assertEquals(96000, format.sampleRateHz)

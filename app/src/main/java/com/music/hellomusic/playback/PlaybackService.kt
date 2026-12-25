@@ -1539,8 +1539,11 @@ class PlaybackService : MediaLibraryService() {
                 .distinctUntilChanged()
                 .collect { ceiling ->
                     val lost = SourceKind.entries.filter { previous.permits(it) && !ceiling.permits(it) }
+                    // Lossless and Hi-Res Lossless ask the same sources, so
+                    // stepping down between them loses no source, only rates.
+                    val losesHiRes = previous == AudioQuality.HI_RES_LOSSLESS && ceiling == AudioQuality.LOSSLESS
                     previous = ceiling
-                    if (lost.isNotEmpty()) onCeilingLowered(ceiling, lost)
+                    if (lost.isNotEmpty() || losesHiRes) onCeilingLowered(ceiling, lost)
                 }
         }
 
@@ -5593,8 +5596,8 @@ class PlaybackService : MediaLibraryService() {
         // A search or a shelved proof can outlive the ceiling it was made
         // under — see [onCeilingLowered]. Asked again here, where it decides
         // whether the audio is cut, rather than only where it was found.
-        if (!SourceRegistry.permitsForPlayback(stream.sourceConfigId)) {
-            TrackLog.d("HelloMusic", "upgrade dropped: the quality ceiling no longer allows its source", about = mediaId)
+        if (!withinCeiling(stream)) {
+            TrackLog.d("HelloMusic", "upgrade dropped: the quality ceiling no longer allows it", about = mediaId)
             return
         }
         val at = withContext(Dispatchers.Main) { swapPointFor(mediaId) } ?: return
@@ -5618,7 +5621,7 @@ class PlaybackService : MediaLibraryService() {
         val warmedThrough = auditionUpgrade(mediaId, at, upgradedUri, stream, alreadyFilled)
             // The audition takes seconds, long enough for the ceiling to drop
             // under it; treated as a failed one, so nothing is cut.
-            ?.takeIf { SourceRegistry.permitsForPlayback(stream.sourceConfigId) }
+            ?.takeIf { withinCeiling(stream) }
         if (warmedThrough == null) {
             // Nothing was cut, so there is nothing to put back: the listener
             // keeps the stream they already had and never learns this
@@ -6787,11 +6790,7 @@ class PlaybackService : MediaLibraryService() {
             bitDepth = if (dsd != null) 1 else if (isLossless) measured?.bitDepth else null,
             claimed = NerdStats.declaredFormat(mediaId),
             sourceName = currentSourceName(mediaId, player.currentMediaItem),
-            container = when (format?.containerMimeType) {
-                "audio/x-dsf" -> "DSF"
-                "audio/x-dff" -> "DFF"
-                else -> null
-            },
+            container = NerdStats.containerLabel(format?.containerMimeType),
             mediaId = mediaId,
         ), expectedGeneration = generation)
     }
@@ -7147,10 +7146,11 @@ class PlaybackService : MediaLibraryService() {
         }
         TrackLog.d(
             "HelloMusic",
-            "quality ceiling now ${ceiling.name}; letting go of ${lost.joinToString { it.label }} " +
+            "quality ceiling now ${ceiling.name}; letting go of " +
+                "${lost.joinToString { it.label }.ifEmpty { "hi-res streams" }} " +
                 "except for ${keep.joinToString()}",
         )
-        val permitted = { stream: SourceStream -> SourceRegistry.permitsForPlayback(stream.sourceConfigId) }
+        val permitted = ::withinCeiling
         cancelStaleUpgradeJob()
         cancelPrefetch()
         StreamChoice.forgetWhere(keep) { !permitted(it) }
@@ -7159,6 +7159,11 @@ class PlaybackService : MediaLibraryService() {
         prefetchAround(exoPlayer)
         lookForBetterCopy(exoPlayer)
     }
+
+    /** Whether the quality in force allows both where [stream] comes from and what it is. */
+    private fun withinCeiling(stream: SourceStream): Boolean =
+        SourceRegistry.permitsForPlayback(stream.sourceConfigId) &&
+            AppSettings.effectiveAudioQuality.permits(stream.format)
 
     /**
      * Hands the cache the queue ahead of the one playing: [AudioCache.QUEUE_DEPTH]

@@ -29,6 +29,7 @@
     <string name="downgraded_from">↓ จาก %1$s</string>
     <string name="drag_to_reorder">ลากเพื่อจัดลำดับใหม่</string>
     <string name="failed">ล้มเหลว</string>
+    <string name="audio_info">ข้อมูลเสียง</string>
     <string name="hi_res_lossless">Hi-Res ไม่สูญเสียคุณภาพ</string>
     <string name="high_quality">คุณภาพสูง</string>
     <string name="high_quality_upgrading">คุณภาพสูง กำลังอัปเกรด</string>
@@ -122,7 +123,6 @@
     <string name="translate_lyrics">แปลเนื้อเพลง</string>
     <string name="translating_lyrics_to">กำลังแปลเป็น %1$s…</string>
     <string name="up_next">กำลังจะเล่นต่อไป</string>
-    <string name="upgrading_quality">กำลังอัปเกรดคุณภาพ</string>
     <string name="waiting">กำลังรอ</string>
     <string name="widget_next">ถัดไป</string>
     <string name="widget_previous">ก่อนหน้า</string>

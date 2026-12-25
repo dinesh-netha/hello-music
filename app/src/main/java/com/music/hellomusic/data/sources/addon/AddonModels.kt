@@ -244,7 +244,7 @@ data class AddonTrack(
 }
 
 /** How a row spells the hi-res lossless tier in its quality label. */
-private val HI_RES_HINT = Regex("""hi[-_ ]?res|24[-_ ]?bit""", RegexOption.IGNORE_CASE)
+internal val HI_RES_HINT = Regex("""hi[-_ ]?res|24[-_ ]?bit""", RegexOption.IGNORE_CASE)
 
 /**
  * The spellings an addon uses for an immersive mix, in any free-text field.
