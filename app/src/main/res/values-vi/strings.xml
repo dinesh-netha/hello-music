@@ -1608,4 +1608,18 @@
     <string name="replay_not_enough_listening">Chưa có đủ lượt nghe</string>
     <string name="replay_sign_in_prompt">Đăng nhập để xem thống kê nghe nhạc của bạn</string>
     <string name="top_on_spotify">Nổi bật trên Spotify</string>
+    <string name="menu_song_actions">Thao tác với bài hát</string>
+    <string name="menu_pin_song">Ghim bài hát</string>
+    <string name="menu_unpin_song">Bỏ ghim bài hát</string>
+    <string name="menu_add_to_library">Thêm vào thư viện</string>
+    <string name="menu_delete_from_library">Xóa khỏi thư viện</string>
+    <string name="menu_add_to_a_playlist">Thêm vào danh sách phát…</string>
+    <string name="menu_share_song">Chia sẻ bài hát</string>
+    <string name="menu_share_lyrics">Chia sẻ lời bài hát…</string>
+    <string name="menu_view_credits">Xem thông tin ghi công</string>
+    <string name="menu_create_station">Tạo đài phát</string>
+    <string name="menu_sleep_timer">Hẹn giờ tắt</string>
+    <string name="menu_favorite">Yêu thích</string>
+    <string name="menu_undo_favorite">Bỏ yêu thích</string>
+    <string name="menu_save_moment">Lưu khoảnh khắc</string>
 </resources>

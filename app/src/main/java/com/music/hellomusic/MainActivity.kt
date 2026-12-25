@@ -265,7 +265,9 @@ import com.music.hellomusic.ui.components.ProvideSongInfoOpener
 import com.music.hellomusic.ui.components.SongInfoOverlay
 import com.music.hellomusic.ui.components.menuAnchor
 import com.music.hellomusic.ui.components.IosMenuPopover
+import com.music.hellomusic.ui.components.PlayerSongSheet
 import com.music.hellomusic.ui.components.SongActionsMenu
+import com.music.hellomusic.ui.components.SongLibraryRow
 import com.music.hellomusic.ui.components.HeldContextMenu
 import com.music.hellomusic.ui.components.HeldItem
 import androidx.media3.session.MediaController
@@ -2875,11 +2877,11 @@ private fun HelloMusicApp(
                 menuFromQueue = false
                 menuFromPlayer = true
                 songMenuOrigin = null
-                songMenuAnchor = MenuAnchor.consume()
+                // Taken so the next menu does not find it, and dropped: this
+                // one rises from the bottom of the screen, not off the button.
+                MenuAnchor.consume()
+                songMenuAnchor = null
                 songActions = song
-                // Taken on the frame the menu opens on, which is long anyway,
-                // rather than on one of its spring's.
-                if (!AppSettings.reduceDynamicBlur.value && !playerLiveCanvas) playerBackdrop.capture()
             },
             // Pushed over whatever page is under the player, so back from it
             // returns there.
@@ -4594,7 +4596,8 @@ private fun HelloMusicApp(
         // One body for every frame the track menu comes in: the panel hung off
         // a ⋮ or the player's ⋯, and the one a held row lifts into. Every
         // callback below is the same in each; only the frame differs.
-        val songMenuBody: @Composable (Song) -> Unit = { heldSong ->
+        // [asSheet] is the player's own ⋯, which opens [BottomRiseSheet].
+        val songMenuBody: @Composable (Song, Boolean) -> Unit = { heldSong, asSheet ->
             // Set by whoever opened it — see [menuFromPlayer]. It cannot be
             // read off the player's own visibility any more, because on a
             // tablet the player is visible whatever the menu was opened from.
@@ -4765,9 +4768,19 @@ private fun HelloMusicApp(
                 value = song.localUri == null &&
                     withContext(Dispatchers.IO) { AudioCache.holds(song.videoId) }
             }
+            val accountMenu by viewModel.songMenu.collectAsStateWithLifecycle()
+            val accountMenuLoading by viewModel.songMenuLoading.collectAsStateWithLifecycle()
             SongActionsMenu(
                 song = song,
                 fromQueue = fromQueue,
+                asSheet = asSheet,
+                librarySaved = when {
+                    accountMenuLoading -> SongLibraryRow.LOADING
+                    accountMenu?.libraryToggleToken == null -> null
+                    accountMenu?.inLibrary == true -> SongLibraryRow.SAVED
+                    else -> SongLibraryRow.NOT_SAVED
+                },
+                onToggleLibrary = viewModel::toggleSongLibrary,
                 signedIn = signedIn,
                 likeStatus = likeStatusOf(song),
                 onPlayNext = { playNext(song); songActions = null },
@@ -5132,13 +5145,27 @@ private fun HelloMusicApp(
                         },
                     ) {
                         IosMenuPopover(
-                            item = songActions?.takeIf { songMenuOrigin == null && menuFromPlayer },
+                            item = songActions?.takeIf { songMenuOrigin == null && menuFromPlayer && menuFromQueue },
                             anchor = songMenuAnchor,
                             onDismiss = { songActions = null },
                             backdrop = if (playerLiveCanvas) livePlayerBackdrop else playerBackdrop,
                             hazeState = playerMenuHaze,
                         ) { song ->
-                            songMenuBody(song)
+                            songMenuBody(song, false)
+                        }
+                    }
+                    ProvideSongInfoOpener(
+                        onOpen = { target ->
+                            if (!AppSettings.reduceDynamicBlur.value && !playerLiveCanvas) playerBackdrop.capture()
+                            songActions = null
+                            songInfoOverlayTarget = target
+                        },
+                    ) {
+                        PlayerSongSheet(
+                            song = songActions?.takeIf { songMenuOrigin == null && menuFromPlayer && !menuFromQueue },
+                            onDismiss = { songActions = null },
+                        ) { song ->
+                            songMenuBody(song, true)
                         }
                     }
                     if (menuFromPlayer) {
@@ -5168,7 +5195,7 @@ private fun HelloMusicApp(
                             }
                         },
                     ) { song ->
-                        songMenuBody(song)
+                        songMenuBody(song, false)
                     }
                 }
             }
@@ -5250,7 +5277,7 @@ private fun HelloMusicApp(
                     }
                 },
             ) { song ->
-                songMenuBody(song)
+                songMenuBody(song, false)
             }
             // A tap on a ⋮ — or on the player's ⋯ while the player is part of the
             // page, as on a tablet — hangs the same menu off that button. While the
@@ -5268,13 +5295,33 @@ private fun HelloMusicApp(
                 },
             ) {
                 IosMenuPopover(
-                    item = songActions?.takeIf { songMenuOrigin == null && !(menuFromPlayer && playerRaised) },
+                    item = songActions?.takeIf {
+                        songMenuOrigin == null && (!menuFromPlayer || (menuFromQueue && !playerRaised))
+                    },
                     anchor = songMenuAnchor,
                     onDismiss = { songActions = null },
                     backdrop = pageBackdrop,
                     hazeState = hazeState,
                 ) { song ->
-                    songMenuBody(song)
+                    songMenuBody(song, false)
+                }
+            }
+            // The player's ⋯ where the player is part of the page: the same
+            // sheet, from the bottom of the window.
+            ProvideSongInfoOpener(
+                onOpen = { target ->
+                    if (!AppSettings.reduceDynamicBlur.value) pageBackdrop.capture()
+                    songActions = null
+                    songInfoOverlayTarget = target
+                },
+            ) {
+                PlayerSongSheet(
+                    song = songActions?.takeIf {
+                        songMenuOrigin == null && menuFromPlayer && !menuFromQueue && !playerRaised
+                    },
+                    onDismiss = { songActions = null },
+                ) { song ->
+                    songMenuBody(song, true)
                 }
             }
             // A closed menu forgets where it was held and what it hung off, so

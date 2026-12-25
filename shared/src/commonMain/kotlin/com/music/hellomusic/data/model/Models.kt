@@ -789,7 +789,10 @@ data class SongMenu(
     val inLibrary: Boolean,
     val addToLibraryToken: String?,
     val removeFromLibraryToken: String?,
-)
+) {
+    /** What to send to flip [inLibrary], or null when YouTube offered no way to. */
+    val libraryToggleToken: String? get() = if (inLibrary) removeFromLibraryToken else addToLibraryToken
+}
 
 sealed interface UiState<out T> {
     data object Loading : UiState<Nothing>

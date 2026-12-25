@@ -1703,4 +1703,18 @@
     <string name="replay_not_enough_listening">Pas encore assez d’écoutes</string>
     <string name="replay_sign_in_prompt">Connectez-vous pour voir vos statistiques d’écoute</string>
     <string name="top_on_spotify">Top sur Spotify</string>
+    <string name="menu_song_actions">Actions du titre</string>
+    <string name="menu_pin_song">Épingler le titre</string>
+    <string name="menu_unpin_song">Désépingler le titre</string>
+    <string name="menu_add_to_library">Ajouter à la bibliothèque</string>
+    <string name="menu_delete_from_library">Supprimer de la bibliothèque</string>
+    <string name="menu_add_to_a_playlist">Ajouter à une playlist…</string>
+    <string name="menu_share_song">Partager le titre</string>
+    <string name="menu_share_lyrics">Partager les paroles…</string>
+    <string name="menu_view_credits">Voir les crédits</string>
+    <string name="menu_create_station">Créer une station</string>
+    <string name="menu_sleep_timer">Minuteur de veille</string>
+    <string name="menu_favorite">Favori</string>
+    <string name="menu_undo_favorite">Retirer des favoris</string>
+    <string name="menu_save_moment">Enregistrer le moment</string>
 </resources>

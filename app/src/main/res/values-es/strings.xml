@@ -1674,4 +1674,18 @@
     <string name="replay_not_enough_listening">Aún no hay suficientes reproducciones</string>
     <string name="replay_sign_in_prompt">Inicia sesión para ver tus estadísticas de escucha</string>
     <string name="top_on_spotify">Top en Spotify</string>
+    <string name="menu_song_actions">Acciones de la canción</string>
+    <string name="menu_pin_song">Fijar canción</string>
+    <string name="menu_unpin_song">Desfijar canción</string>
+    <string name="menu_add_to_library">Añadir a la biblioteca</string>
+    <string name="menu_delete_from_library">Eliminar de la biblioteca</string>
+    <string name="menu_add_to_a_playlist">Añadir a una lista…</string>
+    <string name="menu_share_song">Compartir canción</string>
+    <string name="menu_share_lyrics">Compartir letra…</string>
+    <string name="menu_view_credits">Ver créditos</string>
+    <string name="menu_create_station">Crear emisora</string>
+    <string name="menu_sleep_timer">Temporizador</string>
+    <string name="menu_favorite">Favorita</string>
+    <string name="menu_undo_favorite">Quitar de favoritas</string>
+    <string name="menu_save_moment">Guardar momento</string>
 </resources>

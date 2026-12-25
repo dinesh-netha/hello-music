@@ -919,6 +919,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val _songMenu = MutableStateFlow<SongMenu?>(null)
     val songMenu: StateFlow<SongMenu?> = _songMenu.asStateFlow()
 
+    /** True while [loadSongMenu]'s lookup is out, so a menu can tell "not yet" from "not offered". */
+    private val _songMenuLoading = MutableStateFlow(false)
+    val songMenuLoading: StateFlow<Boolean> = _songMenuLoading.asStateFlow()
+
     private var songMenuJob: Job? = null
 
     /** In-flight liked-library continuation sync — see [syncLikedMusic]. */
@@ -942,11 +946,38 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun loadSongMenu(videoId: String?) {
         songMenuJob?.cancel()
         _songMenu.value = null
+        _songMenuLoading.value = false
         if (videoId == null || !_signedIn.value) return
+        _songMenuLoading.value = true
         songMenuJob = viewModelScope.launch {
-            val menu = YtMusicRepository.songMenu(videoId).getOrNull() ?: return@launch
+            val menu = YtMusicRepository.songMenu(videoId).getOrNull()
+            // A lookup that was replaced must not end the one that replaced it.
+            ensureActive()
+            _songMenuLoading.value = false
+            if (menu == null) return@launch
             _songMenu.value = menu
             LikeState.rememberStated(videoId, menu.likeStatus)
+        }
+    }
+
+    /**
+     * Saves the open menu's track to the library, or takes it out. Optimistic
+     * and rolled back on refusal, as [toggleLibrary] is for a page. A no-op
+     * when YouTube gave no token for the direction asked for.
+     */
+    fun toggleSongLibrary() {
+        if (!requireSignIn()) return
+        val before = _songMenu.value ?: return
+        val token = before.libraryToggleToken ?: return
+        val after = before.copy(inLibrary = !before.inLibrary)
+        _songMenu.value = after
+        viewModelScope.launch {
+            if (YtMusicRepository.setLibraryStatus(token).isSuccess) {
+                libraryStale = true
+            } else {
+                // Only if this is still the menu on screen.
+                _songMenu.compareAndSet(after, before)
+            }
         }
     }
 

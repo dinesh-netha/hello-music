@@ -1544,4 +1544,18 @@
     <string name="replay_not_enough_listening">아직 감상 기록이 충분하지 않습니다</string>
     <string name="replay_sign_in_prompt">감상 통계를 보려면 로그인하세요</string>
     <string name="top_on_spotify">Spotify 인기</string>
+    <string name="menu_song_actions">노래 작업</string>
+    <string name="menu_pin_song">노래 고정</string>
+    <string name="menu_unpin_song">노래 고정 해제</string>
+    <string name="menu_add_to_library">라이브러리에 추가</string>
+    <string name="menu_delete_from_library">라이브러리에서 삭제</string>
+    <string name="menu_add_to_a_playlist">재생목록에 추가…</string>
+    <string name="menu_share_song">노래 공유</string>
+    <string name="menu_share_lyrics">가사 공유…</string>
+    <string name="menu_view_credits">크레딧 보기</string>
+    <string name="menu_create_station">스테이션 만들기</string>
+    <string name="menu_sleep_timer">수면 타이머</string>
+    <string name="menu_favorite">즐겨찾기</string>
+    <string name="menu_undo_favorite">즐겨찾기 취소</string>
+    <string name="menu_save_moment">순간 저장</string>
 </resources>

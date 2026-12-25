@@ -1674,4 +1674,18 @@
     <string name="replay_not_enough_listening">ยังมีการฟังไม่เพียงพอ</string>
     <string name="replay_sign_in_prompt">ลงชื่อเข้าใช้เพื่อดูสถิติการฟังของคุณ</string>
     <string name="top_on_spotify">ยอดนิยมบน Spotify</string>
+    <string name="menu_song_actions">การทำงานกับเพลง</string>
+    <string name="menu_pin_song">ปักหมุดเพลง</string>
+    <string name="menu_unpin_song">ยกเลิกปักหมุดเพลง</string>
+    <string name="menu_add_to_library">เพิ่มลงคลังเพลง</string>
+    <string name="menu_delete_from_library">ลบออกจากคลังเพลง</string>
+    <string name="menu_add_to_a_playlist">เพิ่มลงเพลย์ลิสต์…</string>
+    <string name="menu_share_song">แชร์เพลง</string>
+    <string name="menu_share_lyrics">แชร์เนื้อเพลง…</string>
+    <string name="menu_view_credits">ดูเครดิต</string>
+    <string name="menu_create_station">สร้างสถานี</string>
+    <string name="menu_sleep_timer">ตัวจับเวลาปิดเพลง</string>
+    <string name="menu_favorite">รายการโปรด</string>
+    <string name="menu_undo_favorite">เลิกเป็นรายการโปรด</string>
+    <string name="menu_save_moment">บันทึกช่วงเวลา</string>
 </resources>

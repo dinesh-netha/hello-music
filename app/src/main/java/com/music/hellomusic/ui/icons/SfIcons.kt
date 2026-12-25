@@ -8,6 +8,7 @@ import androidx.compose.ui.unit.dp
 import com.composables.sfsymbols.SfSymbols
 import com.composables.sfsymbols.monochrome.SFApplewatch
 import com.composables.sfsymbols.monochrome.SFArchivebox
+import com.composables.sfsymbols.monochrome.SFArrowDown
 import com.composables.sfsymbols.monochrome.SFArrowDownCircle
 import com.composables.sfsymbols.monochrome.SFArrowDownDocument
 import com.composables.sfsymbols.monochrome.SFArrowRightCircle
@@ -17,6 +18,8 @@ import com.composables.sfsymbols.monochrome.SFArrowUpCircle
 import com.composables.sfsymbols.monochrome.SFArrowUpDocument
 import com.composables.sfsymbols.monochrome.SFArrowUpLeftAndArrowDownRight
 import com.composables.sfsymbols.monochrome.SFArrowUturnBackward
+import com.composables.sfsymbols.monochrome.SFBadgePlusRadiowavesRight
+import com.composables.sfsymbols.monochrome.SFBookmark
 import com.composables.sfsymbols.monochrome.SFCableConnector
 import com.composables.sfsymbols.monochrome.SFCellularbars
 import com.composables.sfsymbols.monochrome.SFCharacterBubble
@@ -60,6 +63,7 @@ import com.composables.sfsymbols.monochrome.SFLine3Horizontal
 import com.composables.sfsymbols.monochrome.SFLine3HorizontalDecreaseCircle
 import com.composables.sfsymbols.monochrome.SFLivephotoSlash
 import com.composables.sfsymbols.monochrome.SFLock
+import com.composables.sfsymbols.monochrome.SFMoonFill
 import com.composables.sfsymbols.monochrome.SFMoonZzz
 import com.composables.sfsymbols.monochrome.SFMusicMicrophone
 import com.composables.sfsymbols.monochrome.SFMusicNote
@@ -76,10 +80,13 @@ import com.composables.sfsymbols.monochrome.SFPersonCropCircle
 import com.composables.sfsymbols.monochrome.SFPersonCropCircleBadgePlus
 import com.composables.sfsymbols.monochrome.SFPersonCropCircleFill
 import com.composables.sfsymbols.monochrome.SFPin
+import com.composables.sfsymbols.monochrome.SFPinSlash
 import com.composables.sfsymbols.monochrome.SFPlay
 import com.composables.sfsymbols.monochrome.SFPlayCircle
 import com.composables.sfsymbols.monochrome.SFPlus
+import com.composables.sfsymbols.monochrome.SFPlusCircle
 import com.composables.sfsymbols.monochrome.SFPuzzlepieceExtension
+import com.composables.sfsymbols.monochrome.SFQuoteBubble
 import com.composables.sfsymbols.monochrome.SFRecordCircle
 import com.composables.sfsymbols.monochrome.SFRectanglePortraitAndArrowRight
 import com.composables.sfsymbols.monochrome.SFRectangleSlash
@@ -94,6 +101,7 @@ import com.composables.sfsymbols.monochrome.SFSquareGrid2x2
 import com.composables.sfsymbols.monochrome.SFSquareStack
 import com.composables.sfsymbols.monochrome.SFStar
 import com.composables.sfsymbols.monochrome.SFStarFill
+import com.composables.sfsymbols.monochrome.SFStarSlash
 import com.composables.sfsymbols.monochrome.SFStopwatch
 import com.composables.sfsymbols.monochrome.SFSunMax
 import com.composables.sfsymbols.monochrome.SFTag
@@ -104,6 +112,7 @@ import com.composables.sfsymbols.monochrome.SFTextformat
 import com.composables.sfsymbols.monochrome.SFTextLineFirstAndArrowtriangleForward
 import com.composables.sfsymbols.monochrome.SFTextLineLastAndArrowtriangleForward
 import com.composables.sfsymbols.monochrome.SFTrash
+import com.composables.sfsymbols.monochrome.SFTrashFill
 import com.composables.sfsymbols.monochrome.SFVideo
 import com.composables.sfsymbols.monochrome.SFWaterWaves
 import com.composables.sfsymbols.monochrome.SFWaveform
@@ -237,6 +246,16 @@ object SfIcons {
     val Upgrade: ImageVector by lazy { bold(SfSymbols.Monochrome.SFSparkles) }
     val Upload: ImageVector by lazy { bold(SfSymbols.Monochrome.SFArrowUpCircle) }
     val Video: ImageVector by lazy { bold(SfSymbols.Monochrome.SFVideo) }
+
+    val AddCircle: ImageVector by lazy { bold(SfSymbols.Monochrome.SFPlusCircle) }
+    val ArrowDown: ImageVector by lazy { bold(SfSymbols.Monochrome.SFArrowDown) }
+    val CreateStation: ImageVector by lazy { bold(SfSymbols.Monochrome.SFBadgePlusRadiowavesRight) }
+    val Moment: ImageVector by lazy { bold(SfSymbols.Monochrome.SFBookmark) }
+    val MoonFill: ImageVector by lazy { bold(SfSymbols.Monochrome.SFMoonFill) }
+    val PinSlash: ImageVector by lazy { bold(SfSymbols.Monochrome.SFPinSlash) }
+    val Quote: ImageVector by lazy { bold(SfSymbols.Monochrome.SFQuoteBubble) }
+    val StarSlash: ImageVector by lazy { bold(SfSymbols.Monochrome.SFStarSlash) }
+    val TrashFill: ImageVector by lazy { bold(SfSymbols.Monochrome.SFTrashFill) }
 
     /** Added to every line, in the symbols' own units: Regular's ~1.7 to Bold's ~2.6. */
     internal const val BOLD_STROKE = 0.9f

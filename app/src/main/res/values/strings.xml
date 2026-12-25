@@ -1583,4 +1583,18 @@
     <string name="allow">Allow</string>
     <string name="startup_permissions_message">Hello Music needs Notifications, Music &amp; Audio, and Bluetooth permissions for playback controls, local songs, and headsets.</string>
     <string name="startup_permissions_title">Allow permissions</string>
+    <string name="menu_song_actions">Song actions</string>
+    <string name="menu_pin_song">Pin Song</string>
+    <string name="menu_unpin_song">Unpin Song</string>
+    <string name="menu_add_to_library">Add to Library</string>
+    <string name="menu_delete_from_library">Delete from Library</string>
+    <string name="menu_add_to_a_playlist">Add to a Playlist…</string>
+    <string name="menu_share_song">Share Song</string>
+    <string name="menu_share_lyrics">Share Lyrics…</string>
+    <string name="menu_view_credits">View Credits</string>
+    <string name="menu_create_station">Create Station</string>
+    <string name="menu_sleep_timer">Sleep Timer</string>
+    <string name="menu_favorite">Favorite</string>
+    <string name="menu_undo_favorite">Undo Favorite</string>
+    <string name="menu_save_moment">Save Moment</string>
 </resources>
