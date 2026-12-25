@@ -177,6 +177,7 @@ import com.music.hellomusic.ui.navigation.AppDestination
 import com.music.hellomusic.ui.navigation.AppRoute
 import com.music.hellomusic.ui.screens.EqualizerPresetPage
 import com.music.hellomusic.ui.screens.DynamicIslandSettingsScreen
+import com.music.hellomusic.ui.screens.SettingsChoiceKind
 import com.music.hellomusic.ui.screens.SettingsChoicePage
 import com.music.hellomusic.ui.components.SpotifyImportAlert
 import com.music.hellomusic.ui.screens.DrivingModeScreen
@@ -2994,6 +2995,18 @@ private fun HelloMusicApp(
                 dismissPlayer()
                 navigator.pushAll(AppRoute.Settings, AppRoute.ListenTogether)
             },
+            onAudioQualitySettings = {
+                dismissPlayer()
+                // The page for the connection in use, which is the one that
+                // decided what is playing.
+                val metered = AppSettings.meteredConnection.value == true
+                navigator.pushAll(
+                    AppRoute.Settings,
+                    AppRoute.SettingsChoice(
+                        if (metered) SettingsChoiceKind.AUDIO_QUALITY_CELLULAR else SettingsChoiceKind.AUDIO_QUALITY_WIFI,
+                    ),
+                )
+            },
             onClearQueue = {
                 // Keep what's playing and context/autoplay; drop user-queued tracks.
                 controller?.let { c ->
@@ -3356,6 +3369,9 @@ private fun HelloMusicApp(
                             SettingsChoicePage(
                                 choice = pageRoute.choice,
                                 onChosen = { navigator.pop() },
+                                onAboutLossless = {
+                                    navigator.push(AppRoute.SettingsChoice(SettingsChoiceKind.ABOUT_LOSSLESS))
+                                },
                                 onConfirmBitPerfect = { confirmBitPerfect = it },
                                 contentPadding = listPadding,
                             )

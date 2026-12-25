@@ -260,7 +260,7 @@ class AddonSource(
         withContext(Dispatchers.IO) {
             if (query.isBlank()) return@withContext emptyList()
             if (!admitted("a search")) return@withContext emptyList()
-            val tier = request?.tier ?: AddonClient.TIER_LOSSLESS
+            val tier = request?.tier ?: AddonClient.TIER_HI_RES
             val tracks = client.search(
                 query,
                 tier,
@@ -482,6 +482,7 @@ class AddonSource(
     /** What this app asks an addon for, in the vocabulary the reference host uses. */
     private val StreamRequest.tier: String
         get() = when (this) {
+            is StreamRequest.HiResLossless -> AddonClient.TIER_HI_RES
             is StreamRequest.Lossless -> AddonClient.TIER_LOSSLESS
             is StreamRequest.Best -> AddonClient.TIER_HIGH
             is StreamRequest.Capped ->

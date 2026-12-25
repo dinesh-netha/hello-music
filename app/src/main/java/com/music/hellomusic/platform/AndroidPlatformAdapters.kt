@@ -51,7 +51,7 @@ object AndroidUserPreferencesAdapter : UserPreferencesContract {
         crossfadeSeconds = AppSettings.crossfadeSeconds.value,
         automixEnabled = AppSettings.smartFadeEnabled.value,
         reduceMotion = AppSettings.reduceAnimation.value,
-        highQualityOnCellular = AppSettings.audioQualityCellular.value == AudioQuality.LOSSLESS,
+        highQualityOnCellular = AppSettings.audioQualityCellular.value.wantsLossless,
     )
 
     override fun updatePreferences(

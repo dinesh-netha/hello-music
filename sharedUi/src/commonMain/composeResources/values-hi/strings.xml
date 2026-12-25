@@ -29,6 +29,7 @@
     <string name="downgraded_from">↓ %1$s से</string>
     <string name="drag_to_reorder">क्रम बदलने के लिए खींचें</string>
     <string name="failed">विफल</string>
+    <string name="audio_info">ऑडियो जानकारी</string>
     <string name="hi_res_lossless">हाई-रेस लॉसलेस</string>
     <string name="high_quality">हाई क्वालिटी</string>
     <string name="high_quality_upgrading">हाई क्वालिटी, अपग्रेड हो रहा है</string>
@@ -122,7 +123,6 @@
     <string name="translate_lyrics">लिरिक्स का अनुवाद करें</string>
     <string name="translating_lyrics_to">%1$s में अनुवाद हो रहा है…</string>
     <string name="up_next">आगे बजेगा</string>
-    <string name="upgrading_quality">क्वालिटी अपग्रेड हो रही है</string>
     <string name="waiting">प्रतीक्षा में</string>
     <string name="widget_next">अगला</string>
     <string name="widget_previous">पिछला</string>

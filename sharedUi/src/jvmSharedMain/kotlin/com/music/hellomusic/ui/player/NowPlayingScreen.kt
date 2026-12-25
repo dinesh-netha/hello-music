@@ -949,6 +949,8 @@ fun NowPlayingScreen(
      * the sheet is the caller's business.
      */
     onListenTogether: () -> Unit,
+    /** Open the streaming quality page, from the quality badge's sheet. Closing the player is the caller's business, as above. */
+    onAudioQualitySettings: () -> Unit = {},
     lyrics: List<LyricLine>?,
     lyricsSource: LyricsSource?,
     lyricsProviderStates: Map<LyricsSource, LyricsProviderState>,
@@ -1342,7 +1344,7 @@ fun NowPlayingScreen(
     val currentLyricsOffsetOpen by rememberUpdatedState(lyricsOffsetOpen)
     val overlayOpen = remember {
         derivedStateOf {
-            currentMenuOpen() || showAudioPipeline || showCast || showAudioOutput || showVideoQuality ||
+            currentMenuOpen() || showAudioPipeline || showCast || AudioInfoRequest.open || showAudioOutput || showVideoQuality ||
                 showSongInfo || showLyricsProviders || showListenTogetherMembers || lyricsShare != null || currentLyricsOffsetOpen
         }
     }
@@ -1438,6 +1440,9 @@ fun NowPlayingScreen(
     PlayerBackHandler(enabled = showAudioPipeline) { showAudioPipeline = false }
 
     PlayerBackHandler(enabled = showCast) { showCast = false }
+
+    // Closing the player leaves nothing for the badge's sheet to sit on.
+    DisposableEffect(Unit) { onDispose { AudioInfoRequest.open = false } }
 
     PlayerBackHandler(enabled = lyricsOffsetOpen, onBack = onDismissLyricsOffset)
 
@@ -2004,6 +2009,14 @@ fun NowPlayingScreen(
                 onDismiss = { showSongInfo = false },
             )
         }
+        PlayerPlatform.host.AudioInfoSheet(
+            open = AudioInfoRequest.open,
+            onDismiss = { AudioInfoRequest.open = false },
+            onOpenSettings = {
+                AudioInfoRequest.open = false
+                onAudioQualitySettings()
+            },
+        )
         if (showAudioPipeline) {
             AudioPipelineDialog(
                 hazeState = playerHaze,
@@ -2354,7 +2367,6 @@ fun NowPlayingScreen(
                         ) {
                             PlaybackQualityLabel(
                                 song = song,
-                                isLoading = isLoading,
                                 modifier = Modifier
                                     .align(Alignment.Center)
                                     .padding(horizontal = 8.dp),
@@ -2644,7 +2656,6 @@ fun NowPlayingScreen(
                                 ) {
                                     PlaybackQualityLabel(
                                         song = song,
-                                        isLoading = isLoading,
                                         modifier = Modifier
                                             .align(Alignment.Center)
                                             .padding(horizontal = 8.dp),
@@ -3070,7 +3081,7 @@ fun NowPlayingScreen(
                 // A subview replaces that hero with the blurred artwork backdrop, so it gets
                 // only a modest floor rather than an opaque status-bar surface.
                 val playerSubviewOpen = lyricsOpen || queueOpen || lyricsOffsetOpen ||
-                    showAudioPipeline || showCast || showAudioOutput || showVideoQuality || showSongInfo || showLyricsProviders ||
+                    showAudioPipeline || showCast || AudioInfoRequest.open || showAudioOutput || showVideoQuality || showSongInfo || showLyricsProviders ||
                     lyricsShare != null
                 val topGradientAlpha = if (playerSubviewOpen) {
                     maxOf(artworkStatusScrimAlpha, SUBVIEW_STATUS_SCRIM_MIN_ALPHA)
@@ -4763,7 +4774,6 @@ fun NowPlayingScreen(
                     ) {
                         PlaybackQualityLabel(
                             song = song,
-                            isLoading = isLoading,
                             modifier = Modifier
                                 .align(Alignment.Center)
                                 .padding(horizontal = 8.dp),

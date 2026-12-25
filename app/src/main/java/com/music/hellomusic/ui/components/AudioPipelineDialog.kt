@@ -282,7 +282,7 @@ fun AudioPipelineDialog(
             val dsdRateHz = nerdStats?.takeIf { it.mimeType?.startsWith("audio/dsd") == true }?.sampleRateHz
             val pcmRateHz = if (dsdRateHz != null) DsdFormat.PCM_RATE else nerdStats?.sampleRateHz
             val codec = NerdStats.codecLabel(nerdStats?.mimeType) ?: nerdStats?.mimeType ?: "—"
-            val format = nerdStats?.container?.let { "$codec ($it)" } ?: codec
+            val format = nerdStats?.container?.takeIf { it != codec }?.let { "$codec ($it)" } ?: codec
             // A lossy codec has no bit depth of its own; the decoder's PCM
             // depth is not the source's, so it is only shown for lossless.
             val bitDepth = if (nerdStats?.isLossless == true) {
@@ -971,7 +971,7 @@ private fun PipelineNote(text: String) {
 }
 
 /** 44100 -> "44.1 kHz", 2822400 -> "2.8224 MHz". */
-private fun rateText(hz: Int): String =
+internal fun rateText(hz: Int): String =
     NerdStats.megahertzLabel(hz) ?: "${"%.1f".format(Locale.ROOT, hz / 1000f).removeSuffix(".0")} kHz"
 
 internal fun formatUsbCapability(raw: String): String {

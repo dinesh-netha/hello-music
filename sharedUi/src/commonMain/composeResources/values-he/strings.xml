@@ -29,6 +29,7 @@
     <string name="downgraded_from">↓ מ-%1$s</string>
     <string name="drag_to_reorder">גרור כדי לשנות סדר</string>
     <string name="failed">נכשל</string>
+    <string name="audio_info">מידע על השמע</string>
     <string name="hi_res_lossless">ללא אובדן נתונים ברזולוציה גבוהה</string>
     <string name="high_quality">איכות גבוהה</string>
     <string name="high_quality_upgrading">איכות גבוהה, משדרג</string>
@@ -122,7 +123,6 @@
     <string name="translate_lyrics">תרגם מילים</string>
     <string name="translating_lyrics_to">מתרגם ל%1$s…</string>
     <string name="up_next">הבא בתור</string>
-    <string name="upgrading_quality">משדרג איכות</string>
     <string name="waiting">ממתין</string>
     <string name="widget_next">הבא</string>
     <string name="widget_previous">הקודם</string>

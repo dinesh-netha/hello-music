@@ -257,6 +257,10 @@ class AndroidPlayerHost(context: Context) : PlayerHost {
         com.music.hellomusic.ui.components.CastDialog(hazeState = hazeState, onDismiss = onDismiss)
 
     @Composable
+    override fun AudioInfoSheet(open: Boolean, onDismiss: () -> Unit, onOpenSettings: () -> Unit) =
+        com.music.hellomusic.ui.components.AudioInfoSheet(open, onDismiss, onOpenSettings)
+
+    @Composable
     override fun AudioPipelineDialog(hazeState: HazeState, isPlaying: Boolean, onDismiss: () -> Unit) =
         com.music.hellomusic.ui.components.AudioPipelineDialog(
             hazeState = hazeState,

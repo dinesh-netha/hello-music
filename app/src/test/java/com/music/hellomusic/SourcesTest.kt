@@ -199,6 +199,17 @@ class SourcesTest {
         )
         assertTrue(hiRes.isHiRes)
 
+        // The most the Lossless setting allows is still called Lossless.
+        val deep = NerdStats.Snapshot(
+            mimeType = "audio/flac",
+            bitrateKbps = 2304,
+            sampleRateHz = 48_000,
+            channels = 2,
+            bitDepth = 24,
+        )
+        assertTrue(deep.isLossless)
+        assertFalse(deep.isHiRes)
+
         // Nothing measured yet: no badge, however loud the claim.
         val unmeasured = NerdStats.Snapshot(
             mimeType = null,
@@ -1231,7 +1242,7 @@ class SourcesTest {
         val (_, stream) = SourceResolver.bestAcross(
             listOf(takeOnMeRows()),
             takeOnMe,
-            StreamRequest.Lossless,
+            StreamRequest.HiResLossless,
             waitForAll = true,
             strictLength = true,
             requireSharedArtist = true,
@@ -1241,13 +1252,28 @@ class SourcesTest {
         assertEquals(192_000, stream.format.sampleRateHz)
     }
 
+    /** The same rows under Lossless: the 192 kHz one is past its ceiling, the CD one is not. */
+    @Test
+    fun `lossless passes over a hi-res copy for one within 48 kHz`() = runBlocking {
+        val (_, stream) = SourceResolver.bestAcross(
+            listOf(takeOnMeRows()),
+            takeOnMe,
+            StreamRequest.Lossless,
+            waitForAll = true,
+            strictLength = true,
+            requireSharedArtist = true,
+            driftSec = 5,
+        )!!
+        assertEquals(44_100, stream.format.sampleRateHz)
+    }
+
     /** The old fixed bar of two seconds, which is what left it on 16-bit. */
     @Test
     fun `upgrade under a two second bar never sees the remaster`() = runBlocking {
         val (_, stream) = SourceResolver.bestAcross(
             listOf(takeOnMeRows()),
             takeOnMe,
-            StreamRequest.Lossless,
+            StreamRequest.HiResLossless,
             waitForAll = true,
             strictLength = true,
             requireSharedArtist = true,
@@ -1313,7 +1339,7 @@ class SourcesTest {
         val quick = FakeSource("JioSaavn", answerAfterMs = 5, format = StreamFormat("mp4", kbps = 320))
         val elapsed = measureTimeMillis {
             val (source, stream) = SourceResolver.bestAcross(
-                listOf(slow, quick), raceTarget(), StreamRequest.Lossless,
+                listOf(slow, quick), raceTarget(), StreamRequest.HiResLossless,
             )!!
             assertEquals("JioSaavn", source.displayName)
             assertEquals(320, stream.format.kbps)
@@ -1334,7 +1360,7 @@ class SourcesTest {
     fun `abandons the sources still running once it has an answer`() = runBlocking {
         val slow = FakeSource("Ricky's Addon", answerAfterMs = 2_000, format = StreamFormat("flac"))
         val quick = FakeSource("JioSaavn", answerAfterMs = 5, format = StreamFormat("mp4", kbps = 320))
-        SourceResolver.bestAcross(listOf(slow, quick), raceTarget(), StreamRequest.Lossless)
+        SourceResolver.bestAcross(listOf(slow, quick), raceTarget(), StreamRequest.HiResLossless)
         assertTrue("the slow source was left running", slow.cancelled)
     }
 
@@ -1348,7 +1374,7 @@ class SourcesTest {
         val worse = FakeSource("Ricky's Addon", answerAfterMs = 5, format = StreamFormat("mp3", kbps = 128))
         val better = FakeSource("JioSaavn", answerAfterMs = 5, format = StreamFormat("mp4", kbps = 320))
         val (source, stream) = SourceResolver.bestAcross(
-            listOf(worse, better), raceTarget(), StreamRequest.Lossless,
+            listOf(worse, better), raceTarget(), StreamRequest.HiResLossless,
         )!!
         assertEquals("JioSaavn", source.displayName)
         assertEquals(320, stream.format.kbps)
@@ -1365,7 +1391,7 @@ class SourcesTest {
         val empty = FakeSource("Ricky's Addon", answerAfterMs = 5, format = null)
         val holder = FakeSource("JioSaavn", answerAfterMs = 200, format = StreamFormat("mp4", kbps = 320))
         val (source, _) = SourceResolver.bestAcross(
-            listOf(empty, holder), raceTarget(), StreamRequest.Lossless,
+            listOf(empty, holder), raceTarget(), StreamRequest.HiResLossless,
         )!!
         assertEquals("JioSaavn", source.displayName)
     }
@@ -1375,7 +1401,7 @@ class SourcesTest {
     fun `has nothing when no source holds the track`() = runBlocking {
         val a = FakeSource("Ricky's Addon", answerAfterMs = 5, format = null)
         val b = FakeSource("JioSaavn", answerAfterMs = 10, format = null)
-        assertNull(SourceResolver.bestAcross(listOf(a, b), raceTarget(), StreamRequest.Lossless))
+        assertNull(SourceResolver.bestAcross(listOf(a, b), raceTarget(), StreamRequest.HiResLossless))
     }
 
     /**
@@ -1391,7 +1417,7 @@ class SourcesTest {
         val (source, stream) = SourceResolver.bestAcross(
             listOf(slowLossless, quickLossy),
             raceTarget(),
-            StreamRequest.Lossless,
+            StreamRequest.HiResLossless,
             waitForAll = true,
             strictLength = true,
         ) { _, candidate -> SourceResolver.worthSwapping(candidate.format, playing) }!!
@@ -1414,7 +1440,7 @@ class SourcesTest {
             SourceResolver.bestAcross(
                 listOf(wrongMexico),
                 target,
-                StreamRequest.Lossless,
+                StreamRequest.HiResLossless,
                 waitForAll = true,
                 strictLength = true,
                 requireSharedArtist = true,
@@ -1435,7 +1461,7 @@ class SourcesTest {
         val (source, _) = SourceResolver.bestAcross(
             listOf(quickRefused, slowTaken),
             raceTarget(),
-            StreamRequest.Lossless,
+            StreamRequest.HiResLossless,
         ) { _, candidate -> SourceResolver.worthSwapping(candidate.format, playing) }!!
         assertEquals("JioSaavn", source.displayName)
     }
@@ -1471,7 +1497,7 @@ class SourcesTest {
             val (source, _) = SourceResolver.bestAcross(
                 listOf(slow, quick),
                 raceTarget(),
-                StreamRequest.Lossless,
+                StreamRequest.HiResLossless,
                 waitForAll = true,
                 timeoutMs = 300,
             )!!
@@ -1489,7 +1515,7 @@ class SourcesTest {
         val (source, _) = SourceResolver.bestAcross(
             listOf(unkeepable, keepable),
             raceTarget(),
-            StreamRequest.Lossless,
+            StreamRequest.HiResLossless,
             waitForAll = true,
             refine = { candidate, stream -> stream.takeIf { candidate !== unkeepable } },
         )!!
