@@ -812,9 +812,10 @@
     <string name="hours_minutes_short">%1$dh %2$dm</string>
     <string name="listen_most_around">You listen most around %1$s.</string>
     <string name="lyrics_share_title">Share lyrics</string>
-    <string name="lyrics_share_description">The lines you picked, laid out on a card with the cover.</string>
-    <string name="lyrics_share_story">Convert to story</string>
-    <string name="lyrics_share_story_revert">Convert to card</string>
+    <string name="lyrics_share_format_story">Story</string>
+    <string name="lyrics_share_format_card">Card</string>
+    <string name="lyrics_share_instagram">Share to Instagram Stories</string>
+    <string name="lyrics_share_no_instagram">Instagram isn\'t available. Choose another app.</string>
     <string name="lyrics_share_canvas">Canvas</string>
     <string name="lyrics_share_video">Video</string>
     <string name="lyrics_share_image">Image</string>

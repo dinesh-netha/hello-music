@@ -1360,6 +1360,13 @@ fun NowPlayingScreen(
             }
         },
     )
+    val startLyricsShare by rememberUpdatedState {
+        if (lyricsShareEnabled) {
+            openLyrics()
+            if (!lyrics.isNullOrEmpty()) lyricPicker.beginPicking()
+        }
+    }
+    LaunchedEffect(Unit) { LyricsShareEntry.opened.collect { startLyricsShare() } }
     // A pick lives in the lyrics panel. Leaving it any way — the cover in the
     // header, a swipe, the queue — ends the pick, or its bar stays up over the
     // main player and keeps the transport hidden (see [SlidingPlayerDeck]).

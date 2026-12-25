@@ -522,9 +522,10 @@
     <string name="hours_minutes_short">%1$dj %2$dm</string>
     <string name="listen_most_around">Anda paling banyak mendengarkan sekitar %1$s.</string>
     <string name="lyrics_share_title">Bagikan lirik</string>
-    <string name="lyrics_share_description">Baris yang kamu pilih, ditata pada kartu bersama sampul.</string>
-    <string name="lyrics_share_story">Ubah jadi story</string>
-    <string name="lyrics_share_story_revert">Ubah jadi kartu</string>
+    <string name="lyrics_share_format_story">Story</string>
+    <string name="lyrics_share_format_card">Kartu</string>
+    <string name="lyrics_share_instagram">Bagikan ke Instagram Stories</string>
+    <string name="lyrics_share_no_instagram">Instagram tidak tersedia. Pilih aplikasi lain.</string>
     <string name="lyrics_share_canvas">Canvas</string>
     <string name="lyrics_share_video">Video</string>
     <string name="lyrics_share_image">Gambar</string>

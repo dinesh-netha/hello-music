@@ -498,9 +498,10 @@
     <string name="hours_minutes_short">%1$dh %2$dm</string>
     <string name="listen_most_around">Słuchasz muzyki głównie około %1$s.</string>
     <string name="lyrics_share_title">Udostępnij tekst</string>
-    <string name="lyrics_share_description">Wybrane wersy, ułożone na karcie z okładką.</string>
-    <string name="lyrics_share_story">Zmień na relację</string>
-    <string name="lyrics_share_story_revert">Zmień na kartę</string>
+    <string name="lyrics_share_format_story">Relacja</string>
+    <string name="lyrics_share_format_card">Karta</string>
+    <string name="lyrics_share_instagram">Udostępnij w relacji na Instagramie</string>
+    <string name="lyrics_share_no_instagram">Instagram jest niedostępny. Wybierz inną aplikację.</string>
     <string name="lyrics_share_canvas">Canvas</string>
     <string name="lyrics_share_video">Wideo</string>
     <string name="lyrics_share_image">Obraz</string>
