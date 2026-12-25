@@ -8,6 +8,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
@@ -48,7 +52,35 @@ private const val COLLAPSED_SCALE = 22f / 34f
 @Composable
 fun LibraryHeading(scroll: LibraryScrollState, barTop: Float, modifier: Modifier = Modifier) {
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-    Box(modifier.fillMaxWidth().height(LIBRARY_BAR_HEIGHT), contentAlignment = Alignment.CenterStart) {
+    val page = MaterialTheme.colorScheme.background
+    Box(
+        modifier
+            .fillMaxWidth()
+            .height(LIBRARY_BAR_HEIGHT)
+            // Over the bar's blur, which alone leaves the rows passing under
+            // the heading strong enough to read through it. Drawn past this
+            // box, to the edges of the screen.
+            .drawWithCache {
+                val bottom = size.height + 14.dp.toPx()
+                val frost = Brush.verticalGradient(
+                    0f to page.copy(alpha = 0.92f),
+                    0.72f to page.copy(alpha = 0.84f),
+                    1f to page.copy(alpha = 0f),
+                    startY = -barTop,
+                    endY = bottom,
+                )
+                onDrawBehind {
+                    val shown = (scroll.scrolled / COLLAPSE.toPx()).coerceIn(0f, 1f)
+                    drawRect(
+                        brush = frost,
+                        topLeft = Offset(-size.width, -barTop),
+                        size = Size(size.width * 3, bottom + barTop),
+                        alpha = shown,
+                    )
+                }
+            },
+        contentAlignment = Alignment.CenterStart,
+    ) {
         Text(
             text = stringResource(Res.string.library),
             style = MaterialTheme.typography.displayLarge,

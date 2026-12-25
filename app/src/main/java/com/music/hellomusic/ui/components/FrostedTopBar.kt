@@ -444,6 +444,8 @@ fun TopBarCircleButton(
                 }
                 .softCircleShadow(if (light) 0.10f else 0.30f)
                 .then(artworkPageSurface(shape = CircleShape, hazeState = hazeState))
+                // Frosted rather than clear: a bright cover passing under tints it, no more.
+                .background(MaterialTheme.colorScheme.background.copy(alpha = 0.6f), CircleShape)
                 .border(GLASS_EDGE_WIDTH, if (light) Color.Black.copy(alpha = 0.12f) else Color.Transparent, CircleShape),
             contentAlignment = Alignment.Center,
         ) {
