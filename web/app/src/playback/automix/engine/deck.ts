@@ -53,6 +53,9 @@ export class Deck {
   readonly fader: GainNode;
   /** Hello Music: the filter mix's high- and low-pass, open (inaudible) except during one. */
   readonly sweep: { highpass: BiquadFilterNode; lowpass: BiquadFilterNode };
+  /** Pre-gain tap for live RMS silence detection on the playing stream. */
+  private readonly analyser: AnalyserNode;
+  private readonly analyserSamples: Float32Array<ArrayBuffer>;
   readonly timeline = new Timeline();
   loaded: LoadedTrackMeta | null = null;
   /** How long play() takes to put audio out, learned from each start. */
@@ -89,6 +92,9 @@ export class Deck {
     };
     const source = existingSource ?? ctx.createMediaElementSource(audio);
     source.disconnect();
+    this.analyser = new AnalyserNode(ctx, { fftSize: 1024 });
+    this.analyserSamples = new Float32Array(new ArrayBuffer(this.analyser.fftSize * Float32Array.BYTES_PER_ELEMENT));
+    source.connect(this.analyser);
     source.connect(this.eq.input);
     this.eq.output.connect(this.sweep.highpass).connect(this.sweep.lowpass).connect(this.gain).connect(this.fader).connect(destination);
     audio.preservesPitch = true;
@@ -319,6 +325,18 @@ export class Deck {
   /** Reported track position from the element (measured truth). */
   get reportedTrackTime(): number {
     return this.audio.currentTime;
+  }
+
+  /** Live pre-fader RMS amplitude (0..1) of the raw audio stream for silence detection. */
+  signalRms(): number {
+    if (this.audio.paused || this.audio.ended) return 0;
+    this.analyser.getFloatTimeDomainData(this.analyserSamples);
+    let sum = 0;
+    for (let i = 0; i < this.analyserSamples.length; i++) {
+      const s = this.analyserSamples[i]!;
+      sum += s * s;
+    }
+    return Math.sqrt(sum / this.analyserSamples.length);
   }
 
   setVolume(v: number): void {
