@@ -557,9 +557,10 @@
     <string name="hours_minutes_short">%1$dч %2$dм</string>
     <string name="listen_most_around">Чаще всего вы слушаете музыку около %1$s.</string>
     <string name="lyrics_share_title">Поделиться текстом</string>
-    <string name="lyrics_share_description">Выбранные строки на карточке вместе с обложкой.</string>
-    <string name="lyrics_share_story">Преобразовать в сторис</string>
-    <string name="lyrics_share_story_revert">Преобразовать в карточку</string>
+    <string name="lyrics_share_format_story">Сторис</string>
+    <string name="lyrics_share_format_card">Карточка</string>
+    <string name="lyrics_share_instagram">Поделиться в Instagram Stories</string>
+    <string name="lyrics_share_no_instagram">Instagram недоступен. Выберите другое приложение.</string>
     <string name="lyrics_share_canvas">Canvas</string>
     <string name="lyrics_share_video">Видео</string>
     <string name="lyrics_share_image">Изображение</string>

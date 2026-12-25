@@ -537,9 +537,10 @@
     <string name="hours_minutes_short">%1$dh %2$dm</string>
     <string name="listen_most_around">आप सबसे ज़्यादा %1$s के आसपास सुनते हैं।</string>
     <string name="lyrics_share_title">गाने के शब्द साझा करें</string>
-    <string name="lyrics_share_description">आपकी चुनी हुई पंक्तियाँ, कवर के साथ एक कार्ड पर।</string>
-    <string name="lyrics_share_story">स्टोरी में बदलें</string>
-    <string name="lyrics_share_story_revert">कार्ड में बदलें</string>
+    <string name="lyrics_share_format_story">स्टोरी</string>
+    <string name="lyrics_share_format_card">कार्ड</string>
+    <string name="lyrics_share_instagram">Instagram स्टोरी पर शेयर करें</string>
+    <string name="lyrics_share_no_instagram">Instagram उपलब्ध नहीं है। कोई और ऐप चुनें।</string>
     <string name="lyrics_share_canvas">कैनवस</string>
     <string name="lyrics_share_video">वीडियो</string>
     <string name="lyrics_share_image">इमेज</string>

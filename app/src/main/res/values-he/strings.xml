@@ -501,9 +501,10 @@
     <string name="hours_minutes_short">%1$dh %2$dm</string>
     <string name="listen_most_around">אתה מאזין בעיקר סביב %1$s.</string>
     <string name="lyrics_share_title">שיתוף המילים</string>
-    <string name="lyrics_share_description">השורות שבחרת, על כרטיס עם העטיפה.</string>
-    <string name="lyrics_share_story">המר לסטורי</string>
-    <string name="lyrics_share_story_revert">המר לכרטיס</string>
+    <string name="lyrics_share_format_story">סטורי</string>
+    <string name="lyrics_share_format_card">כרטיס</string>
+    <string name="lyrics_share_instagram">שיתוף לסטורי באינסטגרם</string>
+    <string name="lyrics_share_no_instagram">אינסטגרם לא זמינה. בחרו אפליקציה אחרת.</string>
     <string name="lyrics_share_canvas">קנבס</string>
     <string name="lyrics_share_video">וידאו</string>
     <string name="lyrics_share_image">תמונה</string>

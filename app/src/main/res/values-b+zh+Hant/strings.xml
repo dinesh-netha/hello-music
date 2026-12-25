@@ -521,9 +521,10 @@
     <string name="hours_minutes_short">%1$d時%2$d分</string>
     <string name="listen_most_around">你通常在%1$s左右收聽最多。</string>
     <string name="lyrics_share_title">分享歌詞</string>
-    <string name="lyrics_share_description">你選中的幾行，連同封面排在一張卡片上。</string>
-    <string name="lyrics_share_story">轉為快拍</string>
-    <string name="lyrics_share_story_revert">轉為卡片</string>
+    <string name="lyrics_share_format_story">快拍</string>
+    <string name="lyrics_share_format_card">卡片</string>
+    <string name="lyrics_share_instagram">分享到 Instagram 限時動態</string>
+    <string name="lyrics_share_no_instagram">無法使用 Instagram，請選擇其他應用程式。</string>
     <string name="lyrics_share_canvas">動態封面</string>
     <string name="lyrics_share_video">影片</string>
     <string name="lyrics_share_image">圖片</string>

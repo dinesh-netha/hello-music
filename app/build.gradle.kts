@@ -31,6 +31,13 @@ val lastfmApiKey: String = setting("LASTFM_API_KEY")
 val lastfmSecret: String = setting("LASTFM_SECRET")
 
 /*
+ * The app's id on developers.facebook.com. A public number, not a secret:
+ * Instagram asks for it on its "add to story" intent. Empty is supported, and
+ * shares through Instagram's own share sheet entry; see InstagramStories.kt.
+ */
+val facebookAppId: String = setting("FACEBOOK_APP_ID")
+
+/*
  * Where Listen Together's party server lives. Not a credential — it is a public
  * URL, and every device in a party has to be pointed at the same one — but it is
  * deployment-specific rather than a property of the source, which is what puts
@@ -93,6 +100,7 @@ android {
         // Last.fm credentials are supplied locally and never committed.
         buildConfigField("String", "LASTFM_API_KEY", "\"${lastfmApiKey.replace("\\", "\\\\").replace("\"", "\\\"")}\"")
         buildConfigField("String", "LASTFM_SECRET", "\"${lastfmSecret.replace("\\", "\\\\").replace("\"", "\\\"")}\"")
+        buildConfigField("String", "FACEBOOK_APP_ID", "\"${facebookAppId.filter(Char::isDigit)}\"")
         buildConfigField(
             "String",
             "LISTEN_TOGETHER_SERVER",
@@ -244,6 +252,8 @@ android {
             // so a test of that layer fails on the logging rather than on the
             // logic it was written to check.
             isReturnDefaultValues = true
+            // The app's own fonts and strings, for the Robolectric tests.
+            isIncludeAndroidResources = true
         }
     }
     ndkVersion = "28.2.13676358"
@@ -449,6 +459,10 @@ dependencies {
     implementation("org.bouncycastle:bcpkix-jdk18on:1.85")
 
     testImplementation("junit:junit:4.13.2")
+    // Android's real canvas and text on the JVM, for the lyrics share card:
+    // whether a verse fits is a question for the text engine, not for a stub.
+    testImplementation("org.robolectric:robolectric:4.16")
+    testImplementation("androidx.test:core:1.7.0")
     // A real HTTP server for the addon tests. The addon protocol is entirely
     // "what does this app send, and what does it do with what comes back", and
     // a hand-rolled fake of the client would be a test of the fake. Pinned to

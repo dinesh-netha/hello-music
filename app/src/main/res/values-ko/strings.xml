@@ -746,9 +746,10 @@
     <string name="hours_minutes_short">%1$d시간 %2$d분</string>
     <string name="listen_most_around">%1$s쯤에 가장 많이 들었습니다.</string>
     <string name="lyrics_share_title">가사 공유</string>
-    <string name="lyrics_share_description">선택한 가사가 커버와 함께 카드에 나타납니다.</string>
-    <string name="lyrics_share_story">스토리로 변환</string>
-    <string name="lyrics_share_story_revert">카드로 변환</string>
+    <string name="lyrics_share_format_story">스토리</string>
+    <string name="lyrics_share_format_card">카드</string>
+    <string name="lyrics_share_instagram">Instagram 스토리에 공유</string>
+    <string name="lyrics_share_no_instagram">Instagram을 사용할 수 없습니다. 다른 앱을 선택하세요.</string>
     <string name="lyrics_share_canvas">캔버스</string>
     <string name="lyrics_share_video">동영상</string>
     <string name="lyrics_share_image">이미지</string>

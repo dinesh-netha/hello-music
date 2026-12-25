@@ -584,9 +584,10 @@
     <string name="hours_minutes_short">%1$dh %2$dm</string>
     <string name="listen_most_around">Ascolti soprattutto verso le %1$s.</string>
     <string name="lyrics_share_title">Condividi il testo</string>
-    <string name="lyrics_share_description">I versi che hai scelto, impaginati su una scheda con la copertina.</string>
-    <string name="lyrics_share_story">Converti in storia</string>
-    <string name="lyrics_share_story_revert">Converti in scheda</string>
+    <string name="lyrics_share_format_story">Storia</string>
+    <string name="lyrics_share_format_card">Scheda</string>
+    <string name="lyrics_share_instagram">Condividi nelle storie di Instagram</string>
+    <string name="lyrics_share_no_instagram">Instagram non è disponibile. Scegli un\'altra app.</string>
     <string name="lyrics_share_canvas">Canvas</string>
     <string name="lyrics_share_video">Video</string>
     <string name="lyrics_share_image">Immagine</string>

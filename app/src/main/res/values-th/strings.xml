@@ -550,9 +550,10 @@
     <string name="hours_minutes_short">%1$dชม. %2$dนาที</string>
     <string name="listen_most_around">คุณฟังเพลงมากที่สุดช่วง %1$s</string>
     <string name="lyrics_share_title">แชร์เนื้อเพลง</string>
-    <string name="lyrics_share_description">บรรทัดที่คุณเลือก เรียงเป็นการ์ดพร้อมปก</string>
-    <string name="lyrics_share_story">แปลงเป็นสตอรี่</string>
-    <string name="lyrics_share_story_revert">แปลงเป็นการ์ด</string>
+    <string name="lyrics_share_format_story">สตอรี่</string>
+    <string name="lyrics_share_format_card">การ์ด</string>
+    <string name="lyrics_share_instagram">แชร์ไปยังสตอรี่ Instagram</string>
+    <string name="lyrics_share_no_instagram">ใช้ Instagram ไม่ได้ เลือกแอปอื่น</string>
     <string name="lyrics_share_canvas">แคนวาส</string>
     <string name="lyrics_share_video">วิดีโอ</string>
     <string name="lyrics_share_image">รูปภาพ</string>

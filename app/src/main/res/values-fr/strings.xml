@@ -538,9 +538,10 @@
     <string name="hours_minutes_short">%1$dh %2$dmin</string>
     <string name="listen_most_around">Vous écoutez surtout vers %1$s.</string>
     <string name="lyrics_share_title">Partager les paroles</string>
-    <string name="lyrics_share_description">Les lignes que vous avez choisies, mises en page sur une carte avec la pochette.</string>
-    <string name="lyrics_share_story">Convertir en story</string>
-    <string name="lyrics_share_story_revert">Convertir en carte</string>
+    <string name="lyrics_share_format_story">Story</string>
+    <string name="lyrics_share_format_card">Carte</string>
+    <string name="lyrics_share_instagram">Partager en story Instagram</string>
+    <string name="lyrics_share_no_instagram">Instagram n\'est pas disponible. Choisissez une autre app.</string>
     <string name="lyrics_share_canvas">Canvas</string>
     <string name="lyrics_share_video">Vidéo</string>
     <string name="lyrics_share_image">Image</string>

@@ -502,9 +502,10 @@
     <string name="hours_minutes_short">%1$dh %2$dm</string>
     <string name="listen_most_around">Você ouve mais por volta das %1$s.</string>
     <string name="lyrics_share_title">Partilhar a letra</string>
-    <string name="lyrics_share_description">Os versos que escolheste, compostos num cartão com a capa.</string>
-    <string name="lyrics_share_story">Converter em story</string>
-    <string name="lyrics_share_story_revert">Converter em cartão</string>
+    <string name="lyrics_share_format_story">Story</string>
+    <string name="lyrics_share_format_card">Cartão</string>
+    <string name="lyrics_share_instagram">Compartilhar no Instagram Stories</string>
+    <string name="lyrics_share_no_instagram">O Instagram não está disponível. Escolha outro app.</string>
     <string name="lyrics_share_canvas">Canvas</string>
     <string name="lyrics_share_video">Vídeo</string>
     <string name="lyrics_share_image">Imagem</string>
