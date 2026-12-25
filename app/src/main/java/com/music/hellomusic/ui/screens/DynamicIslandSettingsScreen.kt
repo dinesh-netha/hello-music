@@ -8,7 +8,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -19,12 +18,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -64,6 +59,7 @@ import com.music.hellomusic.island.IslandRect
 import com.music.hellomusic.island.IslandScene
 import com.music.hellomusic.island.IslandScreen
 import com.music.hellomusic.ui.components.IosSwitch
+import com.music.hellomusic.ui.components.SettingsSlider
 import com.music.hellomusic.ui.icons.SfIcons
 import kotlin.math.roundToInt
 
@@ -142,8 +138,6 @@ fun DynamicIslandSettingsScreen(
             .verticalScroll(rememberScrollState())
             .padding(contentPadding),
     ) {
-        SettingsPageTitle(stringResource(R.string.dynamic_island))
-
         // ---- Live Preview ----
         DynamicIslandLivePreview(
             config = config,
@@ -178,8 +172,6 @@ fun DynamicIslandSettingsScreen(
                 subtitle = stringResource(R.string.dynamic_island_below_bar_subtitle),
                 checked = dynamicIslandBelowBar,
                 onCheckedChange = AppSettings::setDynamicIslandBelowBar,
-                titleMaxLines = 2,
-                subtitleEndPadding = 12.dp,
             )
         }
 
@@ -401,27 +393,11 @@ fun DynamicIslandSettingsScreen(
         }
 
         // ---- Reset to default ----
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 24.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            Button(
+        SettingsGroup {
+            DestructiveRow(
+                label = stringResource(R.string.dynamic_island_reset),
                 onClick = AppSettings::resetDynamicIslandDefaults,
-                shape = CircleShape,
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                    contentColor = MaterialTheme.colorScheme.error,
-                ),
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Text(
-                    text = stringResource(R.string.dynamic_island_reset),
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.padding(vertical = 4.dp),
-                )
-            }
+            )
         }
     }
 }
@@ -489,8 +465,8 @@ private fun DynamicIslandLivePreview(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 20.dp, vertical = 12.dp)
-            .clip(RoundedCornerShape(24.dp))
+            .padding(horizontal = GROUP_INSET)
+            .clip(GroupShape)
             .background(
                 Brush.linearGradient(
                     listOf(
@@ -500,7 +476,7 @@ private fun DynamicIslandLivePreview(
                     ),
                 ),
             )
-            .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(24.dp))
+            .border(1.dp, Color.White.copy(alpha = 0.12f), GroupShape)
             .padding(14.dp),
     ) {
         Row(
@@ -591,18 +567,21 @@ private fun <T> IslandChoiceRow(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+            .padding(top = 15.dp, bottom = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Text(
             text = title,
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.padding(horizontal = ROW_INSET),
         )
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .horizontalScroll(rememberScrollState()),
+                .horizontalScroll(rememberScrollState())
+                // Inside the scroll, so the options run off at the card's edge.
+                .padding(horizontal = ROW_INSET),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             options.forEach { (value, label) ->
@@ -645,17 +624,17 @@ private fun IslandSliderRow(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 10.dp),
+            .padding(start = ROW_INSET, end = ROW_INSET, top = 15.dp, bottom = 6.dp),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
                 text = title,
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = if (enabled) 1f else 0.45f),
+                modifier = Modifier.weight(1f).padding(end = 12.dp),
             )
             Text(
                 text = valueLabel,
@@ -663,7 +642,7 @@ private fun IslandSliderRow(
                 color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = if (enabled) 1f else 0.45f),
             )
         }
-        Slider(
+        SettingsSlider(
             value = value.coerceIn(valueRange.start, valueRange.endInclusive),
             onValueChange = onValueChange,
             valueRange = valueRange,

@@ -19,6 +19,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedContentTransitionScope.SlideDirection
 import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.CubicBezierEasing
@@ -302,9 +303,11 @@ import com.music.hellomusic.ui.components.ListenBrainzTokenAlert
 import com.music.hellomusic.ui.components.MiniPlayer
 import com.music.hellomusic.ui.components.QueueActionNotice
 import com.music.hellomusic.ui.components.QueueActionNoticeHost
+import com.music.hellomusic.ui.components.PinnedTitleBackdrop
 import com.music.hellomusic.ui.components.TopBarAccountButton
 import com.music.hellomusic.ui.screens.SegmentedControl
 import com.music.hellomusic.ui.components.SearchField
+import com.music.hellomusic.ui.components.SettingsTheme
 import com.music.hellomusic.sharedui.resources.Res as SharedRes
 import com.music.hellomusic.sharedui.resources.search_hint
 import com.music.hellomusic.sharedui.resources.search_addons_hint
@@ -3126,10 +3129,23 @@ private fun HelloMusicApp(
                         val libraryTab = AppDestination.Tab(TAB_LIBRARY)
                         fun AppDestination.isShowAll() =
                             (this as? AppDestination.Route)?.entry?.route is AppRoute.LibraryShowAll
+                        fun AppDestination.isSettingsPage() =
+                            (this as? AppDestination.Route)?.entry?.route?.isSettingsPage == true
+                        fun AppDestination.entryId() = (this as? AppDestination.Route)?.entry?.id ?: 0L
                         val libraryShowAllSwap = (initial.isShowAll() && target == libraryTab) ||
                             (target.isShowAll() && initial == libraryTab)
                         if (tabSwap || libraryShowAllSwap) {
                             EnterTransition.None togetherWith ExitTransition.None
+                        } else if (initial.isSettingsPage() && target.isSettingsPage() && !reducePlayerMotion) {
+                            // Deeper into Settings comes in from the end, back
+                            // out from the start. Entries are numbered as they
+                            // are pushed, so the higher one is the deeper.
+                            val deeper = target.entryId() > initial.entryId()
+                            val towards = if (deeper) SlideDirection.Start else SlideDirection.End
+                            (slideIntoContainer(towards, tween(280, easing = FastOutSlowInEasing)) { it / 6 } +
+                                fadeIn(tween(200, delayMillis = 40))) togetherWith
+                                (slideOutOfContainer(towards, tween(280, easing = FastOutSlowInEasing)) { it / 6 } +
+                                    fadeOut(tween(120)))
                         } else {
                             fadeIn(tween(180)) togetherWith fadeOut(tween(180))
                         }
@@ -4026,7 +4042,9 @@ private fun HelloMusicApp(
                             pageContent()
                         } else {
                             pageKeysSeen += key
-                            pageStates.SaveableStateProvider(key, pageContent)
+                            pageStates.SaveableStateProvider(key) {
+                                if (pageRoute?.isSettingsPage == true) SettingsTheme(pageContent) else pageContent()
+                            }
                         }
                     }
                 }
@@ -4078,7 +4096,17 @@ private fun HelloMusicApp(
                             (header * fadeRamp)).coerceIn(0f, 1f)
                     }
                 }
-                if (reduceDynamicBlur || !glassActive || !progressiveBlur) {
+                val settingsPage = route?.isSettingsPage == true
+                val blurTopEdge = !reduceDynamicBlur && glassActive && progressiveBlur
+                if (settingsPage) {
+                    // Its title stays up in the bar and has to be readable there.
+                    PinnedTitleBackdrop(
+                        hazeState = hazeState,
+                        pageColor = chromePageColor,
+                        blurred = blurTopEdge,
+                        modifier = Modifier.align(Alignment.TopCenter),
+                    )
+                } else if (!blurTopEdge) {
                     BottomFadeScrim(
                         pageColor = chromePageColor,
                         modifier = Modifier
@@ -4096,37 +4124,39 @@ private fun HelloMusicApp(
                     )
                 }
 
-                FrostedTopBar(
-                    title = when (route) {
-                        AppRoute.Spotify -> stringResource(R.string.spotify)
-                        AppRoute.Downloads -> stringResource(R.string.downloads)
-                        AppRoute.Discord -> "Discord"
-                        AppRoute.History -> stringResource(R.string.history)
-                        is AppRoute.LibraryShowAll -> route.shelf.title
-                        is AppRoute.ArtistShelf -> route.shelf.title
-                        AppRoute.Moods -> stringResource(R.string.find_your_mood)
-                        AppRoute.AccountScrobbling -> stringResource(R.string.account_scrobbling)
-                        AppRoute.Sources -> stringResource(R.string.sources)
-                        AppRoute.ListenTogether -> stringResource(R.string.listen_together)
-                        AppRoute.DrivingMode -> "Drive View"
-                        AppRoute.DriveBackup -> stringResource(R.string.drive_backup_title)
-                        AppRoute.DriveDevices -> stringResource(R.string.drive_devices_title)
-                        AppRoute.Equalizer -> stringResource(R.string.equalizer)
-                        AppRoute.Settings -> stringResource(R.string.settings)
-                        is AppRoute.SettingsSection -> stringResource(route.category.title)
-                        is AppRoute.SettingsChoice -> stringResource(route.choice.title)
-                        AppRoute.EqualizerPresets -> stringResource(R.string.equalizer_preset)
-                        AppRoute.DynamicIslandSettings -> stringResource(R.string.dynamic_island)
-                        AppRoute.Replay -> stringResource(R.string.replay)
-                        null -> when {
-                            detail != null && detailActiveShelf != null -> detailActiveShelf?.title.orEmpty()
-                            detail != null -> detail.title
-                            selectedMoodGenre != null -> selectedMoodGenre?.title.orEmpty()
-                            else -> tabs[selectedTab].let {
-                                if (it.label == "Play") stringResource(R.string.listen_now) else it.label
-                            }
+                val barTitle = when (route) {
+                    AppRoute.Spotify -> stringResource(R.string.spotify)
+                    AppRoute.Downloads -> stringResource(R.string.downloads)
+                    AppRoute.Discord -> stringResource(R.string.discord)
+                    AppRoute.History -> stringResource(R.string.history)
+                    is AppRoute.LibraryShowAll -> route.shelf.title
+                    is AppRoute.ArtistShelf -> route.shelf.title
+                    AppRoute.Moods -> stringResource(R.string.find_your_mood)
+                    AppRoute.AccountScrobbling -> stringResource(R.string.account_integrations)
+                    AppRoute.Sources -> stringResource(R.string.source)
+                    AppRoute.ListenTogether -> stringResource(R.string.listen_together)
+                    AppRoute.DrivingMode -> "Drive View"
+                    AppRoute.DriveBackup -> stringResource(R.string.drive_backup_title)
+                    AppRoute.DriveDevices -> stringResource(R.string.drive_devices_title)
+                    AppRoute.Equalizer -> stringResource(R.string.equalizer)
+                    AppRoute.Settings -> stringResource(R.string.settings)
+                    is AppRoute.SettingsSection -> stringResource(route.category.title)
+                    is AppRoute.SettingsChoice -> stringResource(route.choice.title)
+                    AppRoute.EqualizerPresets -> stringResource(R.string.equalizer_preset)
+                    AppRoute.DynamicIslandSettings -> stringResource(R.string.dynamic_island)
+                    AppRoute.Replay -> stringResource(R.string.replay)
+                    null -> when {
+                        detail != null && detailActiveShelf != null -> detailActiveShelf?.title.orEmpty()
+                        detail != null -> detail.title
+                        selectedMoodGenre != null -> selectedMoodGenre?.title.orEmpty()
+                        else -> tabs[selectedTab].let {
+                            if (it.label == "Play") stringResource(R.string.listen_now) else it.label
                         }
-                    },
+                    }
+                }
+                FrostedTopBar(
+                    title = barTitle,
+                    pinnedTitle = barTitle.takeIf { settingsPage },
                     // Every page, in either material, uses separated floating
                     // circles over the shared gradient — no full-width pane.
                     transparentBackdrop = true,
@@ -6316,10 +6346,14 @@ private fun HelloMusicSecondaryOverlays(
 ) {
     if (showLyricsSources) {
         BackHandler(onBack = onDismissLyricsSources)
-        LyricsSourcesDialog(
-            hazeState = hazeState,
-            onDismiss = onDismissLyricsSources,
-        )
+        // This and the two language lists below are opened from Settings alone,
+        // so they are drawn in its colours.
+        SettingsTheme {
+            LyricsSourcesDialog(
+                hazeState = hazeState,
+                onDismiss = onDismissLyricsSources,
+            )
+        }
     }
 
     if (songSortMenuOpen) {
@@ -6402,18 +6436,22 @@ private fun HelloMusicSecondaryOverlays(
 
     if (showAppLanguage) {
         BackHandler(onBack = onDismissAppLanguage)
-        AppLanguageDialog(
-            hazeState = hazeState,
-            onDismiss = onDismissAppLanguage,
-        )
+        SettingsTheme {
+            AppLanguageDialog(
+                hazeState = hazeState,
+                onDismiss = onDismissAppLanguage,
+            )
+        }
     }
 
     if (showTranslationLanguage) {
         BackHandler(onBack = onDismissTranslationLanguage)
-        TranslationLanguageDialog(
-            hazeState = hazeState,
-            onDismiss = onDismissTranslationLanguage,
-        )
+        SettingsTheme {
+            TranslationLanguageDialog(
+                hazeState = hazeState,
+                onDismiss = onDismissTranslationLanguage,
+            )
+        }
     }
 }
 
