@@ -142,9 +142,9 @@ fun TvApp(
     catalog: TvCatalog = rememberTvCatalog(),
 ) {
     val setupVersionCompleted by TvSettings.tvSetupVersionCompleted.collectAsState()
-    val savedLanguages by AppSettings.musicLanguages.collectAsState()
+    // Not "or no languages": those can be skipped, and skipping has to stick.
     var isRunningSetup by remember(setupVersionCompleted) {
-        mutableStateOf(setupVersionCompleted < 2 || savedLanguages.isEmpty())
+        mutableStateOf(setupVersionCompleted < 2)
     }
     val appScope = androidx.compose.runtime.rememberCoroutineScope()
     var isNowPlayingOpen by remember { mutableStateOf(false) }

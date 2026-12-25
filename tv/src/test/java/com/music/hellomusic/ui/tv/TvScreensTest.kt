@@ -236,7 +236,8 @@ open class TvScreensTest : TvTestCase() {
     @Test
     fun partyAndLanguages() {
         launch()
-        press(android.view.KeyEvent.KEYCODE_DPAD_LEFT, KEYCODE_DPAD_CENTER, KEYCODE_DPAD_DOWN, KEYCODE_DPAD_CENTER)
+        press(android.view.KeyEvent.KEYCODE_DPAD_LEFT, android.view.KeyEvent.KEYCODE_DPAD_LEFT)
+        press(KEYCODE_DPAD_CENTER, KEYCODE_DPAD_DOWN, KEYCODE_DPAD_CENTER)
         settle(500)
         assertTrue(shows("Listen Together"))
         shoot("34-listen-together")
@@ -258,7 +259,7 @@ open class TvScreensTest : TvTestCase() {
             press(KEYCODE_DPAD_CENTER, settle = 900)
             shoot("37-setup-look")
         } finally {
-            TvSettings.setTvPersonalization("Listener", "daylight", 1)
+            TvSettings.setTvPersonalization("Listener", "daylight", 2)
         }
     }
 }

@@ -34,7 +34,7 @@ class TvRemoteTest : TvTestCase() {
     }
 
     private fun openPlayer() {
-        repeat(TvDestination.tabs.indexOf(TvDestination.NOW_PLAYING)) { press(KEYCODE_DPAD_RIGHT, settle = 60) }
+        repeat(TvDestination.tabs.indexOf(TvDestination.NOW_PLAYING) - TvDestination.tabs.indexOf(TvDestination.LISTEN_NOW)) { press(KEYCODE_DPAD_RIGHT, settle = 60) }
         press(KEYCODE_DPAD_CENTER, settle = 1_500)
     }
 
@@ -46,13 +46,16 @@ class TvRemoteTest : TvTestCase() {
     @Test
     fun everyTabIsReachedInOrderAndOnlyOneThingHasFocus() {
         launch()
+        // The app opens on Listen Now; Search sits to its left.
+        assertFocus("Listen Now")
+        press(KEYCODE_DPAD_LEFT)
         TvDestination.tabs.forEachIndexed { index, tab ->
             assertFocus(tab.label)
             assertEquals(1, focusedNodes().size)
             if (index < TvDestination.tabs.lastIndex) press(KEYCODE_DPAD_RIGHT)
         }
         press(KEYCODE_DPAD_RIGHT)
-        assertFocus("Search")
+        assertFocus("Settings")
     }
 
     @Test
@@ -327,7 +330,8 @@ class TvRemoteTest : TvTestCase() {
         launch()
         press(KEYCODE_DPAD_RIGHT, KEYCODE_DPAD_RIGHT)
         settle(300)
-        press(KEYCODE_DPAD_DOWN, KEYCODE_DPAD_CENTER)
+        // Past the search field above the videos.
+        press(KEYCODE_DPAD_DOWN, KEYCODE_DPAD_DOWN, KEYCODE_DPAD_CENTER)
         settle(1_500)
         press(KEYCODE_DPAD_UP)
         if (focused()?.contains("Lyrics") == true) press(KEYCODE_DPAD_RIGHT)
@@ -353,7 +357,7 @@ class TvRemoteTest : TvTestCase() {
     @Test
     fun theProfileMenuOpensSettingsWithFocusInside() {
         launch()
-        press(KEYCODE_DPAD_LEFT)
+        press(KEYCODE_DPAD_LEFT, KEYCODE_DPAD_LEFT)
         assertFocus("Profile")
         press(KEYCODE_DPAD_CENTER)
         settle(400)

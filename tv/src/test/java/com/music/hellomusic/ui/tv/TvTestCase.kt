@@ -67,7 +67,7 @@ class TvTestApplication : Application(), SingletonImageLoader.Factory {
         HelloMusicApplication::class.java.getDeclaredField("authStore").apply { isAccessible = true }.set(null, authStore)
         AppSettings.init(this, authStore)
         TvSettings.init(this)
-        TvSettings.setTvPersonalization("Listener", "daylight", 1)
+        TvSettings.setTvPersonalization("Listener", "daylight", 2)
         SearchHistory.init(this)
         ListenTogether.init(this)
         PlayerPlatform.install(AndroidPlayerHost(this))
