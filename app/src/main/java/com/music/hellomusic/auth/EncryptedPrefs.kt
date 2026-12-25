@@ -25,6 +25,7 @@ import com.music.hellomusic.data.DebugLog as Log
 internal object EncryptedPrefs {
 
     private const val TAG = "HelloMusic"
+    private const val KEYSTORE_RETRY_MS = 60L
 
     /** Tink's own entry inside the prefs file; its presence is what makes a failed open a stale keyset. */
     private const val KEYSET_ENTRY = "__androidx_security_crypto_encrypted_prefs_key_keyset__"
@@ -46,7 +47,12 @@ internal object EncryptedPrefs {
 
     private fun resolve(context: Context, name: String, plainName: String): SharedPreferences {
         val encrypted = try {
-            create(context, name)
+            // The Keystore is another process and can be briefly unavailable
+            // right after boot. One failure isn't worth the plain file.
+            runCatching { create(context, name) }.getOrElse {
+                Thread.sleep(KEYSTORE_RETRY_MS)
+                create(context, name)
+            }
         } catch (e: Throwable) {
             val staleKeyset = isUnverifiable(e) &&
                 context.getSharedPreferences(name, Context.MODE_PRIVATE).contains(KEYSET_ENTRY)

@@ -23,6 +23,9 @@ const RENEW_MARGIN_MS = 10 * 60_000;
 /** Only if GenerateIT ever omits the lifetime; a conservative guess, not a measured value. */
 const DEFAULT_TTL_MS = 60 * 60_000;
 
+/** The interpreter this page has already run; it defines globals, so once is enough. */
+let loadedInterpreter: string | null = null;
+
 class BotguardService {
   private client?: BotGuardClient;
   private challenge?: IBotguardClientSideBgChallenge;
@@ -65,12 +68,10 @@ class BotguardService {
 
     const interpreter = challenge.interpreterJavascript?.privateDoNotAccessOrElseSafeScriptWrappedValue;
     if (!interpreter) throw new Error(`No BotGuard interpreter (hash ${challenge.interpreterHash})`);
-    if (!document.getElementById(challenge.interpreterHash!)) {
-      const script = document.createElement('script');
-      script.type = 'text/javascript';
-      script.id = challenge.interpreterHash!;
-      script.textContent = interpreter;
-      document.head.appendChild(script);
+    // Run as a function, not an inline script tag: the page's content policy refuses those.
+    if (loadedInterpreter !== challenge.interpreterHash) {
+      new Function(interpreter)();
+      loadedInterpreter = challenge.interpreterHash ?? null;
     }
 
     this.client = await BotGuardClient.create({

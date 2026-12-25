@@ -21,16 +21,13 @@ val localProps = Properties().apply {
     val file = rootProject.file("local.properties")
     if (file.exists()) file.inputStream().use { load(it) }
 }
-val lastfmApiKey: String = (
-    localProps.getProperty("LASTFM_API_KEY")
-        ?: System.getenv("LASTFM_API_KEY")
-        ?: ""
-    ).trim()
-val lastfmSecret: String = (
-    localProps.getProperty("LASTFM_SECRET")
-        ?: System.getenv("LASTFM_SECRET")
-        ?: ""
-    ).trim()
+
+/** A build setting from local.properties, else the environment. A blank one, as CI writes for a missing secret, counts as unset. */
+fun setting(name: String, default: String = ""): String =
+    (localProps.getProperty(name)?.takeIf { it.isNotBlank() } ?: System.getenv(name)?.takeIf { it.isNotBlank() } ?: default).trim()
+
+val lastfmApiKey: String = setting("LASTFM_API_KEY")
+val lastfmSecret: String = setting("LASTFM_SECRET")
 
 /*
  * Where Listen Together's party server lives. Not a credential — it is a public
@@ -38,17 +35,12 @@ val lastfmSecret: String = (
  * deployment-specific rather than a property of the source, which is what puts
  * it here beside the others instead of in a constant.
  *
- * Empty is a supported state, not a broken build: the field below is only the
- * *default* the address box on the Listen Together screen starts with, and
- * anything typed there wins and persists. So a fresh checkout without this line
- * builds and runs, and simply asks for an address the first time somebody opens
- * the screen. See ListenTogether.DEFAULT_SERVER.
+ * This is only the *default* the address box on the Listen Together screen
+ * starts with; anything typed there wins and persists. Keep the fallback the
+ * same in app/ and tv/, or a phone and a TV start out on different servers and
+ * can't find each other's parties. See ListenTogether.DEFAULT_SERVER.
  */
-val listenTogetherServer: String = (
-    localProps.getProperty("LISTEN_TOGETHER_SERVER")
-        ?: System.getenv("LISTEN_TOGETHER_SERVER")
-        ?: "https://hellomusic-listen-together.onrender.com"
-    ).trim().trimEnd('/')
+val listenTogetherServer: String = setting("LISTEN_TOGETHER_SERVER", "https://hello-music-server.onrender.com").trimEnd('/')
 
 /*
  * Bump this by hand before cutting each sideloaded test build ("beta2",
@@ -216,9 +208,11 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "../app/proguard-rules.pro"
             )
-            // Null without a keystore to sign with: fallback to debug signing
-            // so the release build is fully R8 optimized and directly installable.
-            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
+            // Null without a keystore to sign with, which leaves the APK unsigned
+            // and uninstallable. Never the debug key: anybody can sign an
+            // "update" to an app that carries it. `installDevBenchmark` is the
+            // R8 build to try on a device.
+            signingConfig = signingConfigs.findByName("release")
         }
         /*
          * The release build, installable next to the dev and prod apps: same R8,
@@ -452,7 +446,7 @@ dependencies {
     implementation("org.mozilla:rhino-engine:1.8.1")
 
     // ---- Auth/session storage ----
-    implementation("androidx.security:security-crypto:1.1.0-alpha06")
+    implementation("androidx.security:security-crypto:1.1.0")
 
     // ---- JS module execution: QuickJS VM for style source plugins ----
     // Held at InnerTubeX's version; the same VM runs QuickJsExecutor's module sources.

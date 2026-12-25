@@ -330,10 +330,13 @@ Every one of these is optional — `config/config.go` carries the same defaults.
 | `JAM_CONTROL_RATE_PER_SECOND` | `25` | Per-member control ceiling. |
 | `JAM_FRAME_RATE_PER_SECOND` | `30` | Per-member WebSocket frame ceiling, including ping and sync frames. |
 | `JAM_MAX_PARTIES` | `50` | Maximum concurrent parties. Conservative default for Render Free (250 sockets at five devices each). |
-| `JAM_CREATE_RATE_PER_MINUTE` | `2` | Maximum new parties per client IP per minute. |
+| `JAM_CREATE_RATE_PER_MINUTE` | `2` | Maximum new parties per client IP per minute. An IPv6 /64 counts as one client, here and below. |
+| `JAM_LOOKUP_RATE_PER_MINUTE` | `60` | Joins, previews and invite pages together, per client IP per minute. |
+| `JAM_MAX_PARTIES_PER_ADDRESS` | `10` | Live parties one client IP may have created. |
+| `JAM_MAX_QUEUE_HISTORY` | `20` | Songs already played that a party's queue keeps. |
 | `JAM_RATE_LIMIT_MAX_ENTRIES` | `10000` | Maximum tracked client IPs before new creations are rejected, preventing the limiter itself from growing without bound. |
 | `JAM_REQUEST_MAX_BYTES` | `16384` | Maximum REST request size. |
-| `JAM_WEBSOCKET_MAX_BYTES` | `16384` | Maximum incoming WebSocket message size. |
+| `JAM_WEBSOCKET_MAX_BYTES` | `131072` | Maximum incoming WebSocket message size. |
 | `JAM_CONNECTION_IDLE_MS` | `900000` | Close a WebSocket that sends no message for 15 minutes. |
 | `JAM_ALLOWED_ORIGINS` | *(none)* | Comma-separated browser Origin allowlist. Native clients send no Origin and remain supported. |
 | `JAM_TRUST_PROXY` | `false` | Read `X-Forwarded-For` for rate limiting only when a trusted proxy terminates requests. |
@@ -382,7 +385,7 @@ Publishing a release:
    https (a GitHub release asset works). In the dashboard pick *Android app*,
    enter the same version name and code, the APK URL, and its size and SHA-256
    (`Get-FileHash HelloMusic.apk`): the app refuses a download that doesn't
-   match. "Update Now" downloads it and opens Android's installer; settings,
+   match, and the server won't publish an Android release without it. "Update Now" downloads it and opens Android's installer; settings,
    library and downloads stay, because it installs over the same package.
 2. **Web.** Raise `version` in `web/app/package.json`, deploy the build, and
    only then publish a *Web app* release with that version. "Update Now"

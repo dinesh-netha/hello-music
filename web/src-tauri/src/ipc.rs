@@ -1,6 +1,6 @@
 use crate::protocol::{
-    named_pipe_name, now_epoch_ms, validate_v1_message, DesktopConnectionSnapshot,
-    YtmPlaybackCommand, YtmTabTrackState, HOST_VERSION, NATIVE_PROTOCOL_VERSION,
+    now_epoch_ms, DesktopConnectionSnapshot, YtmPlaybackCommand, YtmTabTrackState, HOST_VERSION,
+    NATIVE_PROTOCOL_VERSION,
 };
 use crate::registry::{
     is_native_host_registered, load_allowed_extension_ids, registered_manifest_path,
@@ -11,8 +11,13 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use tauri::{AppHandle, Emitter};
-use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::sync::{mpsc, oneshot};
+#[cfg(windows)]
+use {
+    crate::pipe_security::create_user_only_pipe,
+    crate::protocol::{named_pipe_name, read_bounded_line, validate_v1_message, MAX_INBOUND_FRAME_BYTES},
+    tokio::io::{AsyncWriteExt, BufReader},
+};
 
 /// Timeout after which an extension connection without heartbeats is marked disconnected.
 /// Set comfortably above Chrome's background timer throttling (~60s) so minimized
@@ -161,19 +166,16 @@ impl DesktopIpcHub {
     pub fn start_named_pipe_server(&self, app: AppHandle) {
         let hub = self.clone();
         tauri::async_runtime::spawn(async move {
-            use tokio::net::windows::named_pipe::ServerOptions;
-
             let pipe_name = named_pipe_name();
+            // Until the first instance exists the name must be unused: joining a pipe
+            // someone else made would hand them this app's requests.
             let mut first = true;
             loop {
-                let server_res = ServerOptions::new()
-                    .first_pipe_instance(first)
-                    .reject_remote_clients(true)
-                    .create(&pipe_name);
-                first = false;
-
-                let server = match server_res {
-                    Ok(s) => s,
+                let server = match create_user_only_pipe(&pipe_name, first) {
+                    Ok(s) => {
+                        first = false;
+                        s
+                    }
                     Err(e) => {
                         eprintln!("Hello Music IPC: failed to create named pipe {pipe_name}: {e}");
                         tokio::time::sleep(std::time::Duration::from_secs(2)).await;
@@ -209,12 +211,7 @@ impl DesktopIpcHub {
         let (reader, mut writer) = tokio::io::split(pipe);
         let (tx, mut rx) = mpsc::unbounded_channel::<String>();
 
-        {
-            let mut guard = self.inner.lock().unwrap();
-            guard.active_client_id = client_id;
-            guard.outbound_tx = Some(tx.clone());
-            guard.last_heartbeat_at = Some(now_epoch_ms());
-        }
+        // The client becomes the active one when it speaks (adopt), not by connecting.
 
         // Immediately announce to `hellomusic-native-host.exe` that Hello Music Desktop is running and connected.
         let welcome = json!({
@@ -240,9 +237,9 @@ impl DesktopIpcHub {
             }
         });
 
-        let mut lines = BufReader::new(reader).lines();
-        while let Ok(Some(line)) = lines.next_line().await {
-            if line.trim().is_empty() || line.len() > crate::protocol::MAX_INBOUND_FRAME_BYTES {
+        let mut reader = BufReader::new(reader);
+        while let Ok(Some(line)) = read_bounded_line(&mut reader, MAX_INBOUND_FRAME_BYTES).await {
+            if line.trim().is_empty() {
                 continue;
             }
             let Ok(parsed) = serde_json::from_str::<serde_json::Value>(&line) else {
@@ -275,6 +272,17 @@ impl DesktopIpcHub {
         }
     }
 
+    /// Makes the client that just spoke the one requests go to.
+    fn adopt(guard: &mut InnerState, client_id: u64, tx: &mpsc::UnboundedSender<String>, now: u64) {
+        if guard.active_client_id != client_id || guard.outbound_tx.is_none() {
+            guard.active_client_id = client_id;
+            guard.outbound_tx = Some(tx.clone());
+        }
+        guard.extension_connected = true;
+        guard.last_heartbeat_at = Some(now);
+    }
+
+    #[cfg_attr(not(windows), allow(dead_code))]
     fn process_inbound_message(
         &self,
         client_id: u64,
@@ -292,10 +300,8 @@ impl DesktopIpcHub {
                     .map(|s| s.to_string());
                 {
                     let mut guard = self.inner.lock().unwrap();
-                    guard.active_client_id = client_id;
-                    guard.extension_connected = true;
+                    Self::adopt(&mut guard, client_id, tx, now);
                     guard.extension_version = ext_ver;
-                    guard.last_heartbeat_at = Some(now);
                 }
                 let ack = json!({
                     "version": NATIVE_PROTOCOL_VERSION,
@@ -314,9 +320,7 @@ impl DesktopIpcHub {
                 let became_connected = {
                     let mut guard = self.inner.lock().unwrap();
                     let was = guard.extension_connected;
-                    guard.active_client_id = client_id;
-                    guard.extension_connected = true;
-                    guard.last_heartbeat_at = Some(now);
+                    Self::adopt(&mut guard, client_id, tx, now);
                     !was
                 };
                 let ack = json!({
@@ -338,9 +342,7 @@ impl DesktopIpcHub {
                     {
                         {
                             let mut guard = self.inner.lock().unwrap();
-                            guard.active_client_id = client_id;
-                            guard.extension_connected = true;
-                            guard.last_heartbeat_at = Some(now);
+                            Self::adopt(&mut guard, client_id, tx, now);
                             guard.ytm = ytm_state.clone();
                         }
                         let _ = app.emit("desktop://ytm-state", &ytm_state);
@@ -357,6 +359,9 @@ impl DesktopIpcHub {
                 };
                 let sender = {
                     let mut guard = self.inner.lock().unwrap();
+                    if guard.active_client_id != client_id {
+                        return;
+                    }
                     guard.last_heartbeat_at = Some(now);
                     guard.pending_bridge.remove(id)
                 };

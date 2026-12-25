@@ -878,9 +878,9 @@
     <string name="square_video_thumbnails_subtitle">Show music videos as squares everywhere, including the player</string>
     <string name="prefer_music_only">Prefer music-only version</string>
     <string name="prefer_music_only_subtitle">Music videos play as their audio version, and the next track in the queue is converted ahead of time so Automix and crossfade work</string>
-    <string name="smart_version_alignment">Smart audio alignment</string>
+    <string name="smart_version_alignment">Căn chỉnh âm thanh thông minh</string>
 
-    <string name="smart_version_alignment_subtitle">Analyze audio waveforms to match the exact corresponding playback moment</string>
+    <string name="smart_version_alignment_subtitle">Phân tích dạng sóng âm thanh để khớp chính xác thời điểm phát tương ứng</string>
 
     <string name="equalizer_footer">Shapes the sound inside Hello Music, before it reaches the system.</string>
 
@@ -1064,23 +1064,23 @@
 
     <string name="listen_together">Listen together</string>
 
-    <string name="listen_together_subtitle">Share a code and play the same music, in time</string>
+    <string name="listen_together_subtitle">Chia sẻ mã và cùng nghe một bản nhạc, cùng lúc</string>
 
-    <string name="listen_together_in_party">In a party · %1$s</string>
+    <string name="listen_together_in_party">Trong bữa tiệc · %1$s</string>
 
-    <string name="listen_together_sign_in_footer">Listening together needs an account, so everyone in the party can see who else is in it.</string>
+    <string name="listen_together_sign_in_footer">Cần có tài khoản để nghe cùng nhau, để mọi người trong bữa tiệc thấy được ai đang tham gia.</string>
 
     <string name="listen_together_server">Party server</string>
 
     <string name="listen_together_server_online">Online · %1$d ms</string>
 
-    <string name="listen_together_server_offline">Can’t be reached right now</string>
+    <string name="listen_together_server_offline">Hiện không thể kết nối</string>
 
     <string name="listen_together_server_checking">Checking…</string>
 
-    <string name="listen_together_server_unknown">Tap to check</string>
+    <string name="listen_together_server_unknown">Chạm để kiểm tra</string>
 
-    <string name="listen_together_custom_server">Use your own server</string>
+    <string name="listen_together_custom_server">Dùng máy chủ của bạn</string>
 
     <string name="listen_together_custom_server_footer">Để trống mục này để sử dụng máy chủ mặc định. Nếu bạn chạy bản sao riêng, mọi người trong nhóm phải trỏ đến cùng một máy chủ.</string>
 
@@ -1089,39 +1089,39 @@
     <string name="listen_together_switched_to_default">Đã chuyển sang máy chủ mặc định</string>
     <string name="listen_together_custom_server_saved">Đã lưu máy chủ tùy chỉnh</string>
 
-    <string name="listen_together_create">Create a party</string>
+    <string name="listen_together_create">Tạo bữa tiệc</string>
 
-    <string name="listen_together_create_subtitle">Get a code to share with friends</string>
+    <string name="listen_together_create_subtitle">Nhận mã để chia sẻ với bạn bè</string>
 
     <string name="listen_together_create_footer">Bạn sẽ nhận được mã gồm sáu ký tự. Ai có mã đều có thể tham gia, tối đa %1$d thiết bị kể cả của bạn.</string>
 
-    <string name="listen_together_join">Join a party</string>
+    <string name="listen_together_join">Tham gia bữa tiệc</string>
 
     <string name="listen_together_join_action">Join</string>
 
-    <string name="listen_together_code_hint">Six letters or digits</string>
+    <string name="listen_together_code_hint">Sáu chữ cái hoặc chữ số</string>
 
     <string name="listen_together_code">Party code</string>
 
-    <string name="listen_together_code_footer">Read it out or send it. O and I aren’t used, so an “oh” is always a zero.</string>
+    <string name="listen_together_code_footer">Đọc to hoặc gửi mã. Không dùng chữ O và I, nên ký tự giống chữ O luôn là số 0.</string>
 
     <string name="copy_code">Copy code</string>
 
-    <string name="listen_together_share_text">Listen with me on Hello Music — party code %1$s</string>
+    <string name="listen_together_share_text">Nghe cùng mình trên Hello Music — mã bữa tiệc %1$s</string>
 
     <string name="listen_together_now_playing">Now playing</string>
 
-    <string name="listen_together_nothing_playing">Nothing playing yet</string>
+    <string name="listen_together_nothing_playing">Chưa phát gì</string>
 
-    <string name="listen_together_listening">Listening · %1$d of %2$d</string>
+    <string name="listen_together_listening">Đang nghe · %1$d/%2$d</string>
 
-    <string name="listen_together_members_footer">A party holds %1$d devices. Anyone in it can control the music.</string>
+    <string name="listen_together_members_footer">Một bữa tiệc có tối đa %1$d thiết bị. Ai trong bữa tiệc cũng có thể điều khiển nhạc.</string>
 
     <string name="listen_together_you">You</string>
 
     <string name="listen_together_host">Host</string>
 
-    <string name="listen_together_away">Away — their slot is held</string>
+    <string name="listen_together_away">Vắng mặt — vẫn giữ chỗ</string>
 
     <string name="listen_together_create_action">Tạo bữa tiệc</string>
     <string name="listen_together_create_sheet_subtitle">Chọn cách bạn xuất hiện và số người có thể tham gia.</string>
@@ -1144,47 +1144,47 @@
     <string name="listen_together_host_only_subtitle">Những người khác cùng nghe và có thể tạm dừng trên thiết bị của họ</string>
     <string name="listen_together_host_only_notice">Chỉ chủ phòng mới có thể điều khiển nhạc</string>
 
-    <string name="listen_together_leave">Leave the party</string>
+    <string name="listen_together_leave">Rời bữa tiệc</string>
 
-    <string name="listen_together_leave_subtitle">The others carry on listening</string>
+    <string name="listen_together_leave_subtitle">Những người khác vẫn tiếp tục nghe</string>
 
     <string name="listen_together_reconnecting">Reconnecting…</string>
 
-    <string name="listen_together_syncing_clock">Measuring the clock…</string>
+    <string name="listen_together_syncing_clock">Đang đo đồng hồ…</string>
 
-    <string name="listen_together_in_sync">In sync · %1$d ms round trip</string>
-
-
+    <string name="listen_together_in_sync">Đã đồng bộ · độ trễ khứ hồi %1$d ms</string>
 
 
-    <string name="party_queue_full">Queue is full (maximum %d songs in party)</string>
-    <string name="listen_together_profile">Your party profile</string>
-    <string name="listen_together_nickname_hint">Nickname for this party</string>
+
+
+    <string name="party_queue_full">Hàng đợi đã đầy (tối đa %d bài hát trong bữa tiệc)</string>
+    <string name="listen_together_profile">Hồ sơ của bạn trong bữa tiệc</string>
+    <string name="listen_together_nickname_hint">Biệt danh cho bữa tiệc này</string>
     <string name="listen_together_party_size">Party size</string>
-    <string name="listen_together_party_size_subtitle">Choose 2–10 listeners</string>
-    <string name="listen_together_host_controls">Only you can change capacity or remove listeners</string>
+    <string name="listen_together_party_size_subtitle">Chọn 2–10 người nghe</string>
+    <string name="listen_together_host_controls">Chỉ bạn mới có thể thay đổi số chỗ hoặc xóa người nghe</string>
     <string name="listen_together_remove">Remove</string>
     <string name="listen_together_activity">Recent activity</string>
-    <string name="listen_together_activity_footer">This session only · latest first · up to 100 actions</string>
+    <string name="listen_together_activity_footer">Chỉ phiên này · mới nhất trước · tối đa 100 hoạt động</string>
     <string name="listen_together_activity_played">Started playback</string>
     <string name="listen_together_activity_paused">Paused playback</string>
-    <string name="listen_together_activity_seeked">Sought in the track</string>
+    <string name="listen_together_activity_seeked">Đã tua trong bài hát</string>
     <string name="listen_together_activity_skipped">Skipped ahead</string>
     <string name="listen_together_activity_went_back">Went back</string>
-    <string name="listen_together_activity_added">Added to the queue</string>
-    <string name="listen_together_activity_removed_track">Removed a queued track</string>
-    <string name="listen_together_activity_cleared">Cleared upcoming tracks</string>
-    <string name="listen_together_activity_reordered">Reordered the queue</string>
-    <string name="listen_together_activity_removed_member">Removed a listener</string>
-    <string name="listen_together_activity_changed_size">Changed party size</string>
-    <string name="listen_together_activity_updated">Updated the party</string>
-    <string name="listen_together_custom_server_dialog_title">Join party on custom server?</string>
-    <string name="listen_together_custom_server_dialog_message">This party is hosted on an external server:\n\n%1$s\n\nDo you want to switch your party server and join party %2$s?</string>
-    <string name="listen_together_custom_server_switch_and_join">Switch &amp; Join</string>
-    <string name="listen_together_official_server_dialog_title">Switch to official server?</string>
-    <string name="listen_together_official_server_dialog_message">This party is hosted on the official Hello Music server.\n\nDo you want to switch back to the official server and join party %1$s?</string>
-    <string name="listen_together_switch_failed_stayed_in_party">Couldn’t join party: %1$s. Remaining in party %2$s.</string>
-    <string name="listen_together_switch_failed">Couldn’t join party: %1$s.</string>
+    <string name="listen_together_activity_added">Đã thêm vào hàng đợi</string>
+    <string name="listen_together_activity_removed_track">Đã xóa một bài trong hàng đợi</string>
+    <string name="listen_together_activity_cleared">Đã xóa các bài sắp phát</string>
+    <string name="listen_together_activity_reordered">Đã sắp xếp lại hàng đợi</string>
+    <string name="listen_together_activity_removed_member">Đã xóa một người nghe</string>
+    <string name="listen_together_activity_changed_size">Đã đổi số chỗ trong bữa tiệc</string>
+    <string name="listen_together_activity_updated">Đã cập nhật bữa tiệc</string>
+    <string name="listen_together_custom_server_dialog_title">Tham gia bữa tiệc trên máy chủ tùy chỉnh?</string>
+    <string name="listen_together_custom_server_dialog_message">Bữa tiệc này nằm trên một máy chủ bên ngoài:\n\n%1$s\n\nBạn có muốn chuyển máy chủ và tham gia bữa tiệc %2$s không?</string>
+    <string name="listen_together_custom_server_switch_and_join">Chuyển và tham gia</string>
+    <string name="listen_together_official_server_dialog_title">Chuyển sang máy chủ chính thức?</string>
+    <string name="listen_together_official_server_dialog_message">Bữa tiệc này nằm trên máy chủ chính thức của Hello Music.\n\nBạn có muốn quay lại máy chủ chính thức và tham gia bữa tiệc %1$s không?</string>
+    <string name="listen_together_switch_failed_stayed_in_party">Không thể tham gia bữa tiệc: %1$s. Vẫn ở bữa tiệc %2$s.</string>
+    <string name="listen_together_switch_failed">Không thể tham gia bữa tiệc: %1$s.</string>
     <string name="cast_dialog_title">Cast</string>
     <string name="cast_dialog_subtitle">Play on a Chromecast or Google Cast speaker</string>
     <string name="cast_searching">Looking for devices…</string>
@@ -1194,9 +1194,9 @@
     <string name="cast_stop">Stop casting</string>
     <string name="cast_track_unsupported">This track can\'t be cast</string>
     <string name="cast_connect_failed">Couldn\'t connect to the receiver</string>
-    <string name="audio_pipeline_subtitle">Live signal path, decoder to output</string>
-    <string name="song_added_to_playlist">Added to playlist</string>
-    <string name="song_already_in_playlist">Already in playlist</string>
+    <string name="audio_pipeline_subtitle">Đường tín hiệu trực tiếp, từ bộ giải mã đến đầu ra</string>
+    <string name="song_added_to_playlist">Đã thêm vào danh sách phát</string>
+    <string name="song_already_in_playlist">Đã có trong danh sách phát</string>
     <plurals name="add_to_playlists_count">
         <item quantity="other">Thêm vào %1$d danh sách phát</item>
     </plurals>

@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"html"
 	"html/template"
 	"io"
 	"log"
@@ -32,6 +31,7 @@ var (
 	store    = party.NewPartyStore()
 	hubInst  = hub.NewHub()
 	createLimiter = newIPRateLimiter(time.Minute, config.CreateRatePerMinute, config.RateLimitMaxEntries)
+	lookupLimiter = newIPRateLimiter(time.Minute, config.LookupRatePerMinute, config.RateLimitMaxEntries)
 	presenceTracker = presence.NewTracker(
 		time.Duration(config.PresenceIntervalSec+config.PresenceGraceSec)*time.Second,
 		config.PresenceMaxEntries,
@@ -175,6 +175,28 @@ func (l *ipRateLimiter) Allow(ip string) bool {
 	entry.count++
 	l.entries[ip] = entry
 	return true
+}
+
+// rateKey is who a per-address limit counts against. One IPv6 customer is given
+// at least a whole /64, so counting single addresses would limit nobody.
+func rateKey(r *http.Request) string {
+	raw := clientIP(r)
+	ip := net.ParseIP(raw)
+	if ip == nil || ip.To4() != nil {
+		return raw
+	}
+	return ip.Mask(net.CIDRMask(64, 128)).String() + "/64"
+}
+
+// allowLookup spends one of the caller's party lookups, answering 429 when they
+// have none left.
+func allowLookup(w http.ResponseWriter, r *http.Request) bool {
+	if lookupLimiter.Allow(rateKey(r)) {
+		return true
+	}
+	w.Header().Set("Retry-After", "60")
+	jsonError(w, http.StatusTooManyRequests, "rate_limited", "Too many tries from this network. Please wait a minute.")
+	return false
 }
 
 func clientIP(r *http.Request) string {
@@ -388,7 +410,7 @@ func handleLiveBadge(w http.ResponseWriter, r *http.Request) {
 }
 
 func handleCreateParty(w http.ResponseWriter, r *http.Request) {
-	if !createLimiter.Allow(clientIP(r)) {
+	if !createLimiter.Allow(rateKey(r)) {
 		jsonError(w, http.StatusTooManyRequests, "create_rate_limited", "You can create up to two parties per minute. Please try again shortly.")
 		return
 	}
@@ -403,7 +425,7 @@ func handleCreateParty(w http.ResponseWriter, r *http.Request) {
 
 	maxMembers := 5
 	if req.MaxMembers != nil { maxMembers = *req.MaxMembers }
-	p, err := store.CreateWithLimits(config.MaxParties, maxMembers)
+	p, err := store.CreateWithLimits(config.MaxParties, maxMembers, rateKey(r))
 	if err != nil {
 		if pe, ok := err.(*party.PartyError); ok {
 			jsonError(w, pe.Status, pe.Code, pe.Message)
@@ -414,11 +436,10 @@ func handleCreateParty(w http.ResponseWriter, r *http.Request) {
 	}
 	// This must be present in the creation response. Waiting for the first
 	// WebSocket control can lose the setting before that socket is established.
+	p.Lock()
 	if req.AutoplayEnabled != nil {
 		p.Playback.AutoplayEnabled = *req.AutoplayEnabled
 	}
-
-	p.Lock()
 	// A brand-new party has no member for this device yet, so there is nothing
 	// to authenticate against; the token is issued by this call.
 	m, err := p.Join(req.UserId, req.DeviceId, req.DisplayName, req.AvatarUrl, "")
@@ -447,6 +468,9 @@ func handleCreateParty(w http.ResponseWriter, r *http.Request) {
 }
 
 func handleJoinParty(w http.ResponseWriter, r *http.Request) {
+	if !allowLookup(w, r) {
+		return
+	}
 	code := r.PathValue("code")
 	var req protocol.JoinRequest
 	if !decodeJSONBody(w, r, &req) {
@@ -516,9 +540,12 @@ func canUseInvite(p *party.Party) bool {
 // can join. What it does not disclose is what the party is playing, its queue,
 // member or user ids, or anything that would let a caller act on the party.
 //
-// Not rate-limited beyond the service-wide limits: it takes no locks it does
-// not release, allocates a short slice, and creates nothing.
+// Rate-limited per address together with joining, so codes cannot be tried one
+// after another.
 func handlePreviewParty(w http.ResponseWriter, r *http.Request) {
+	if !allowLookup(w, r) {
+		return
+	}
 	code := r.PathValue("code")
 	p, err := store.Get(code)
 	if err != nil {
@@ -644,11 +671,13 @@ func handleLeaveParty(w http.ResponseWriter, r *http.Request) {
 	membersFrame := membersFrame(p)
 	p.Unlock()
 
-	// Notify room and drop leaving member socket
+	// Notify the room, and end the leaving device's socket: it is no longer a
+	// member and must not go on hearing or steering the party.
 	hubInst.Send(p.Code, memberId, map[string]interface{}{
 		"type":   protocol.FrameBye,
 		"reason": "left",
 	})
+	hubInst.CloseMember(p.Code, memberId)
 	hubInst.Broadcast(p.Code, membersFrame, memberId)
 
 	jsonResponse(w, http.StatusOK, map[string]bool{"ok": true})
@@ -662,8 +691,6 @@ type invitePageData struct {
 	IntentURI         template.URL
 	SafeDeepLink      template.URL
 	ServerOrigin      string
-	CurrentSongTitle  string
-	CurrentSongArtist string
 	MemberCount       int
 	IsActive          bool
 }
@@ -755,14 +782,6 @@ var inviteTemplate = template.Must(template.New("invite").Parse(`<!DOCTYPE html>
             letter-spacing: 6px;
             color: #ffffff;
         }
-        .now-playing {
-            font-size: 14px;
-            color: #d1d1d6;
-            margin-top: 10px;
-            overflow: hidden;
-            text-overflow: ellipsis;
-            white-space: nowrap;
-        }
         .btn {
             display: block;
             width: 100%;
@@ -812,9 +831,6 @@ var inviteTemplate = template.Must(template.New("invite").Parse(`<!DOCTYPE html>
             <div class="code-box">
                 <div class="code-label">Party Code</div>
                 <div class="code-val">{{.Code}}</div>
-                {{if .CurrentSongTitle}}
-                    <div class="now-playing">🎵 {{.CurrentSongTitle}} - {{.CurrentSongArtist}}</div>
-                {{end}}
             </div>
             <a id="joinBtn" href="{{.IntentURI}}" class="btn">Join Party in Hello Music</a>
             <p class="footer-note">
@@ -876,31 +892,31 @@ func requestOrigin(r *http.Request) string {
 }
 
 func handleInviteLanding(w http.ResponseWriter, r *http.Request) {
+	if !allowLookup(w, r) {
+		return
+	}
 	code := codes.Normalise(r.PathValue("code"))
 	origin := requestOrigin(r)
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-store")
+	w.Header().Set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
+	w.Header().Set("Referrer-Policy", "no-referrer")
 
 	if len(code) != codes.CodeLength {
 		w.WriteHeader(http.StatusBadRequest)
 		_ = inviteTemplate.Execute(w, invitePageData{
-			Code:     html.EscapeString(r.PathValue("code")),
+			Code:     r.PathValue("code"),
 			IsActive: false,
 		})
 		return
 	}
 
 	p := store.Find(code)
-	currentSongTitle := ""
-	currentSongArtist := ""
 	memberCount := 0
 	active := false
 	if p != nil {
 		p.Lock()
 		active = !p.IsExpired(clock.NowMs())
-		if p.Playback != nil && p.Playback.Track != nil {
-			currentSongTitle = p.Playback.Track.Title
-			currentSongArtist = p.Playback.Track.Artist
-		}
 		memberCount = len(p.Members)
 		p.Unlock()
 	}
@@ -923,8 +939,6 @@ func handleInviteLanding(w http.ResponseWriter, r *http.Request) {
 		IntentURI:         template.URL(intentURI),
 		SafeDeepLink:      template.URL(deepLink),
 		ServerOrigin:      origin,
-		CurrentSongTitle:  currentSongTitle,
-		CurrentSongArtist: currentSongArtist,
 		MemberCount:       memberCount,
 		IsActive:          true,
 	})
@@ -963,37 +977,39 @@ func handleWebSocket(w http.ResponseWriter, r *http.Request) {
 	conn.SetReadLimit(config.WebSocketMaxBytes)
 	_ = conn.SetReadDeadline(time.Now().Add(time.Duration(config.ConnectionIdleMs) * time.Millisecond))
 
+	// Going online, or offline below, changes the member and the hub together
+	// under the party's lock, so the two can never disagree about it. Sending
+	// under that lock is fine: it only queues.
 	p.Lock()
+	if !p.IsMember(member) || !canUseInvite(p) {
+		p.Unlock()
+		_ = conn.Close()
+		return
+	}
 	p.MarkConnected(member, true)
-	p.Unlock()
-
 	sc := hubInst.Attach(p.Code, member.MemberId, conn)
-
-	// Send welcome frame
-	p.Lock()
 	welcome := map[string]interface{}{
 		"type":     protocol.FrameWelcome,
 		"you":      member.ToWire(),
 		"party":    p.ToWire(),
 		"serverMs": clock.NowMs(),
 	}
-	membersF := membersFrame(p)
-	p.Unlock()
-
 	_ = sc.WriteJSON(welcome)
-	hubInst.Broadcast(p.Code, membersF, "")
+	hubInst.Broadcast(p.Code, membersFrame(p), "")
+	p.Unlock()
 
 	// Read loop
 	defer func() {
-		hubInst.Detach(p.Code, member.MemberId, sc)
 		_ = sc.Close()
 
 		p.Lock()
-		p.MarkConnected(member, false)
-		mFrame := membersFrame(p)
-		p.Unlock()
-
-		hubInst.Broadcast(p.Code, mFrame, "")
+		defer p.Unlock()
+		// A device that reconnected before this socket's end was noticed is
+		// online on its new one, and must stay so.
+		if hubInst.Detach(p.Code, member.MemberId, sc) && p.IsMember(member) {
+			p.MarkConnected(member, false)
+			hubInst.Broadcast(p.Code, membersFrame(p), "")
+		}
 	}()
 
 	for {
@@ -1014,6 +1030,10 @@ func handleSocketFrame(p *party.Party, member *party.Member, sc *hub.SafeConn, f
 
 	p.Lock()
 	defer p.Unlock()
+	if !p.IsMember(member) {
+		_ = sc.Close()
+		return
+	}
 	if !p.SpendFrameBudget(member) {
 		_ = sc.WriteJSON(map[string]interface{}{
 			"type": protocol.FrameError, "error": "rate_limited", "message": "Too many messages at once.",
@@ -1179,9 +1199,10 @@ func applyControl(p *party.Party, member *party.Member, action string, frame map
 
 	case protocol.ActionQueueRemove:
 		vid, _ := frame["videoId"].(string)
-		if vid == "" {
-			if idxNum, ok := frame["index"].(float64); ok {
-				idx := int(idxNum)
+		idx := -1
+		if idxNum, ok := frame["index"].(float64); ok {
+			idx = int(idxNum)
+			if vid == "" {
 				if idx >= 0 && idx < len(p.Playback.Queue) {
 					vid = p.Playback.Queue[idx].VideoId
 				}
@@ -1190,7 +1211,7 @@ func applyControl(p *party.Party, member *party.Member, action string, frame map
 		if vid == "" {
 			return false, "missing_track", "queueRemove requires videoId or index"
 		}
-		if !p.Playback.RemoveUpcoming(&member.MemberId, vid) {
+		if !p.Playback.RemoveUpcoming(&member.MemberId, vid, idx) {
 			return false, "not_found", "Track is not in the upcoming queue"
 		}
 		return true, "", ""
@@ -1380,10 +1401,8 @@ func runHeartbeatPasses(interval time.Duration, limit int, pass func()) {
 	}
 }
 
-// heartbeatFanOut writes one party's heartbeat per goroutine, because a single
-// broadcast waits for every target write and each of those is capped by the
-// socket write deadline: sequentially, one client that stopped reading would hold
-// the heartbeat of every party after it [SEC-13].
+// heartbeatFanOut sends one party's heartbeat per goroutine, so no party waits
+// for the one before it [SEC-13].
 //
 // A panic in one party's write is contained rather than fatal, since it now runs
 // on a goroutine of its own.

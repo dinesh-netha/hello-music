@@ -250,16 +250,20 @@ object AppUpdateChecker {
             ?.mapNotNull { it.jsonPrimitive.contentOrNull?.trim()?.takeIf(String::isNotEmpty) }
             .orEmpty()
         val description = str("description")
-        val apkUrl = str("downloadUrl")
+        val downloadUrl = str("downloadUrl")?.takeIf { it.startsWith("https://") }
+        val sha256 = str("sha256")?.lowercase()?.takeIf { Regex("[0-9a-f]{64}").matches(it) }
+        // Without a checksum the app can't tell what it downloaded, so it
+        // doesn't install it: the release opens in the browser instead.
+        val apkUrl = downloadUrl?.takeIf { sha256 != null }
         val notes = buildString {
             description?.let { append(it).append("\n\n") }
             features.forEach { append("- ").append(it).append('\n') }
         }.trim().ifEmpty { null }
         return UpdateInfo(
             version = version,
-            releaseUrl = apkUrl ?: BuildConfig.UPDATE_SERVER_URL,
+            releaseUrl = downloadUrl ?: BuildConfig.UPDATE_SERVER_URL,
             apkUrl = apkUrl,
-            apkSha256 = str("sha256")?.lowercase()?.takeIf { it.length == 64 },
+            apkSha256 = sha256,
             apkSize = latest["size"]?.jsonPrimitive?.longOrNull?.takeIf { it > 0 },
             notes = notes,
             title = str("title").orEmpty(),
@@ -362,7 +366,7 @@ object AppUpdateChecker {
             val expectedSize = info.apkSize
             val failure = when {
                 expectedSize != null && readTotal != expectedSize -> "Downloaded APK size does not match the release"
-                info.apkSha256 != null && !info.apkSha256.equals(actual, ignoreCase = true) ->
+                !actual.equals(info.apkSha256, ignoreCase = true) ->
                     "Downloaded APK failed its SHA-256 check"
                 else -> null
             }

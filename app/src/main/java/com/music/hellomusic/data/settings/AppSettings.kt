@@ -2750,14 +2750,37 @@ object AppSettings {
      * asked for. Keys in [SECRETS] survive untouched — they were never in the
      * file being restored from, and clearing them would sign the user out of
      * services the backup has nothing to say about.
+     *
+     * The exception is a password whose server the backup changes: it was given
+     * for the old address, and keeping it would send it to whatever address the
+     * file names.
      */
     fun importPrefs(values: Map<String, Any?>) {
         if (!this::prefs.isInitialized) return
-        val kept = prefs.all.filterKeys { it in SECRETS || it in DEVICE_LOCAL }
+        val before = prefs.all.toMap()
+        val kept = before.filterKeys { it in SECRETS || it in DEVICE_LOCAL }
+        val incoming = values.filterKeys { it !in SECRETS && it !in DEVICE_LOCAL }
+        replacePrefs(kept + incoming)
+        try {
+            reload()
+        } catch (e: RuntimeException) {
+            // A value of the wrong type fails here, and would again at every
+            // launch. The settings that worked go back.
+            replacePrefs(before)
+            reload()
+            throw IllegalArgumentException("That backup's settings are damaged", e)
+        }
+        fun changed(key: String) =
+            before[key]?.toString().orEmpty() != prefs.all[key]?.toString().orEmpty()
+        if (changed(KEY_WEBDAV_URL)) setWebDavPassword("")
+        if (changed(KEY_SMB_HOST)) setSmbPassword("")
+        if (changed(KEY_LASTFM_ENDPOINT)) setLastfmSessionKey("")
+    }
+
+    private fun replacePrefs(values: Map<String, Any?>) {
         prefs.edit().apply {
             clear()
-            val incoming = values.filterKeys { it !in SECRETS && it !in DEVICE_LOCAL }
-            (kept + incoming).forEach { (key, value) ->
+            values.forEach { (key, value) ->
                 when (value) {
                     is Boolean -> putBoolean(key, value)
                     is Int -> putInt(key, value)
@@ -2769,7 +2792,6 @@ object AppSettings {
                 }
             }
         }.apply()
-        reload()
     }
 
     /**

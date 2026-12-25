@@ -13,7 +13,10 @@ set -euo pipefail
 export DEBIAN_FRONTEND=noninteractive
 
 DOMAIN="${DOMAIN:?set DOMAIN, e.g. DOMAIN=jam.hellomusic.dinesh.in}"
-GO_VERSION="${GO_VERSION:-1.27.0}"
+GO_VERSION=1.27.5
+# From https://dl.google.com/go/go<version>.linux-<arch>.tar.gz.sha256
+GO_SHA256_amd64=174b28eaedab04ef98bf14ee72d24122d14f66fcde618c76028b61d9f88fff91
+GO_SHA256_arm64=6646f0fca41f88090aef3ebbfc2b93a80b33c329f16f8a140302809eea0ebbdb
 BACKEND_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 
 case "$(uname -m)" in
@@ -30,8 +33,12 @@ fi
 
 echo "== Go $GO_VERSION"
 if ! /usr/local/go/bin/go version 2>/dev/null | grep -q "go$GO_VERSION"; then
-  curl -fsSL "https://go.dev/dl/go$GO_VERSION.linux-$GOARCH.tar.gz" -o /tmp/go.tgz
-  rm -rf /usr/local/go && tar -C /usr/local -xzf /tmp/go.tgz && rm /tmp/go.tgz
+  sum="GO_SHA256_$GOARCH"
+  go_tgz="$(mktemp)"
+  curl -fsSL "https://go.dev/dl/go$GO_VERSION.linux-$GOARCH.tar.gz" -o "$go_tgz"
+  # Checked before the old toolchain is removed.
+  echo "${!sum}  $go_tgz" | sha256sum -c -
+  rm -rf /usr/local/go && tar -C /usr/local -xzf "$go_tgz" && rm "$go_tgz"
 fi
 
 echo "== build"
@@ -41,6 +48,7 @@ install -d -o hellomusic -g hellomusic /opt/hellomusic-jam
 chown hellomusic:hellomusic /opt/hellomusic-jam/server
 
 echo "== service"
+[ ! -f /etc/hellomusic-jam.env ] || { chown root:root /etc/hellomusic-jam.env; chmod 600 /etc/hellomusic-jam.env; }
 install -m 644 "$BACKEND_DIR/deploy/hellomusic-jam.service" /etc/systemd/system/hellomusic-jam.service
 systemctl daemon-reload
 systemctl enable hellomusic-jam
@@ -58,9 +66,11 @@ if ! command -v caddy >/dev/null; then
   curl -1sLf 'https://dl.cloudsmith.io/public/caddy/stable/debian.deb.txt' > /etc/apt/sources.list.d/caddy-stable.list
   apt-get update -y && apt-get install -y caddy
 fi
-sed "s/{\$DOMAIN}/$DOMAIN/" "$BACKEND_DIR/deploy/Caddyfile" > /tmp/Caddyfile
-if ! cmp -s /tmp/Caddyfile /etc/caddy/Caddyfile; then
-  mv /tmp/Caddyfile /etc/caddy/Caddyfile
+sed "s/{\$DOMAIN}/$DOMAIN/" "$BACKEND_DIR/deploy/Caddyfile" > /etc/caddy/Caddyfile.new
+if cmp -s /etc/caddy/Caddyfile.new /etc/caddy/Caddyfile; then
+  rm /etc/caddy/Caddyfile.new
+else
+  mv /etc/caddy/Caddyfile.new /etc/caddy/Caddyfile
   systemctl reload caddy || systemctl restart caddy
 fi
 # Hard memory cap so a runaway Caddy is killed and restarted alone rather than the

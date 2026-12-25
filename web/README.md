@@ -9,7 +9,8 @@ The web player and its companion browser extension. The plan, and the decisions 
 | `shared/` | The page ↔ extension bridge contract and client, used by both |
 | `docs/` | `apple-music-dom.md` (the design measurements), `kira-notes.md` (how the reference YouTube web client plays), `youtube-playback.md`, `youtube-signin.md`, `queue-and-player.md`, `lyrics.md`, `spotify-and-discord.md` |
 | `fixtures/` | Real captured responses for parser tests (see its README) |
-| `scripts/` | `capture-fixtures.mjs` |
+| `src-tauri/` | The Windows app (Tauri 2) and its native messaging host |
+| `scripts/` | `capture-fixtures.mjs`, `gen-desktop-icons.mjs`, `prepare-desktop.mjs` |
 
 ## Setup
 
@@ -44,9 +45,9 @@ To offer the extension as a download from the site's Extension page, package it:
 corepack pnpm --dir web/extension package
 ```
 
-This builds both targets and writes three files to `app/public/downloads/` (git-ignored):
+This builds both targets for release (they do not trust the dev server) and writes to `app/public/downloads/`:
 
-- `hellomusic-extension-chrome.zip` and `hellomusic-extension-firefox.zip`. Each holds a single folder (`hellomusic-extension-<browser>/`), so extracting it in place leaves one folder to load unpacked.
+- `hellomusic-extension-<browser> (<version>).zip` for Chrome and Firefox, and the same zips without the version for the fallback link. Each holds a single folder, so extracting it in place leaves one folder to load unpacked.
 - `extension.json`, with the version. The site compares it with the installed extension's version and shows **Update** in the sidebar and an update row on the Extension page when the zip is newer. Bump `version` in `extension/package.json` to publish an update.
 
 `VITE_EXTENSION_CHROME_URL`, `VITE_EXTENSION_FIREFOX_URL` and `VITE_EXTENSION_MANIFEST_URL` override those links, for example to point at store listings.
@@ -55,11 +56,21 @@ The toolbar icons (`extension/public/icon/`) are rendered from `app/public/favic
 
 Then open `http://localhost:5173/extension`. It shows "Installed", with the version and the transport: **Direct** on Chromium (`externally_connectable`), **Page relay** on Firefox (content script).
 
+## Build the Windows app
+
+On Windows, with [Rust](https://rustup.rs) installed:
+
+```bash
+corepack pnpm --dir web desktop:build
+```
+
+`scripts/prepare-desktop.mjs` runs first and builds what goes inside: the site, the extension and the native messaging host. The installer lands in `src-tauri/target/release/bundle/nsis/`. Every pull request that touches `web/` builds one too (the *Web* workflow's artifacts).
+
 ## Configuration
 
 | Variable | Where | Default |
 |---|---|---|
-| `HELLOMUSIC_SITE_ORIGINS` | extension build | `https://hellomusic.in,https://hellomusic-8bw.pages.dev,http://localhost:5173` (store builds leave out localhost). Comma-separated origins the extension serves; replaces the default |
+| `HELLOMUSIC_SITE_ORIGINS` | extension build | `https://hellomusic.in` and the desktop app, plus `http://localhost:5173` in development builds (`package` and store builds leave it out). Comma-separated origins the extension serves; replaces the default |
 | `HELLOMUSIC_STORE_BUILD=1` | extension build | Leaves out the dev `key` for a Chrome Web Store upload |
 | `VITE_EXTENSION_ID_CHROMIUM` | app (`app/.env.local`) | The pinned dev id. Set it for a store-built extension |
 | `VITE_ANDROID_APP_URL` | app | The GitHub releases page |

@@ -49,7 +49,6 @@ import androidx.compose.material.icons.rounded.Tv
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -57,7 +56,6 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -79,6 +77,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.window.DialogProperties
+import androidx.lifecycle.viewModelScope
 import com.music.hellomusic.BuildConfig
 import com.music.hellomusic.auth.GoogleAccountSession
 import com.music.hellomusic.auth.WebSessionMode
@@ -88,6 +87,7 @@ import com.music.hellomusic.data.settings.AppSettings
 import com.music.hellomusic.data.settings.TvPinThrottle
 import com.music.hellomusic.data.settings.TvSettings
 import kotlin.math.ceil
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
 import com.music.hellomusic.ui.MainViewModel
 import com.music.hellomusic.ui.configureTvSignInWebView
@@ -114,6 +114,7 @@ import com.music.hellomusic.ui.tv.theme.TvGlass
 import com.music.hellomusic.ui.tv.theme.TvType
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 private tailrec fun Context.findActivity(): Activity? = when (this) {
     is Activity -> this
@@ -1028,15 +1029,23 @@ private fun TvPinDialog(
 /** A code for the phone to open; the TV serves a page there that takes the session. */
 @Composable
 private fun TvPhoneSignIn(viewModel: MainViewModel, onBack: () -> Unit) {
-    var url by remember { mutableStateOf<String?>(null) }
-    val scope = rememberCoroutineScope()
-    DisposableEffect(Unit) {
-        scope.launch {
-            TvAuthServer.start { cookie ->
-                scope.launch(Dispatchers.Main) { viewModel.onSignedIn(cookie) }
-            }?.let { (port, ip) -> url = "http://$ip:$port/" }
+    var server by remember { mutableStateOf<TvAuthServer?>(null) }
+    var unavailable by remember { mutableStateOf(false) }
+    // The server belongs to this screen: however it goes, the port closes with it.
+    LaunchedEffect(Unit) {
+        var opened: TvAuthServer? = null
+        try {
+            withContext(Dispatchers.IO) {
+                opened = TvAuthServer.open { cookie ->
+                    viewModel.viewModelScope.launch(Dispatchers.Main) { viewModel.onSignedIn(cookie) }
+                }
+            }
+            server = opened
+            unavailable = opened == null
+            awaitCancellation()
+        } finally {
+            opened?.close()
         }
-        onDispose { TvAuthServer.stop() }
     }
 
     TvDialog(title = "Sign In with Your Phone", width = 576.dp, onDismissRequest = onBack) {
@@ -1051,12 +1060,23 @@ private fun TvPhoneSignIn(viewModel: MainViewModel, onBack: () -> Unit) {
                     .background(Color.White),
                 contentAlignment = Alignment.Center,
             ) {
-                val link = url
-                if (link != null) TvQrCodeView(content = link, size = 147.dp) else TvActivityIndicator(color = Color.Black)
+                val link = server?.link
+                when {
+                    link != null -> TvQrCodeView(content = link, size = 147.dp)
+                    !unavailable -> TvActivityIndicator(color = Color.Black)
+                }
             }
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(11.dp)) {
                 TvStep(1, "Connect your phone to the same Wi-Fi as this TV.")
-                TvStep(2, "Scan the code, or open ${url ?: "the address shown here"}.")
+                val open = server
+                TvStep(
+                    2,
+                    when {
+                        open != null -> "Scan the code, or open ${open.address} and enter ${open.code}."
+                        unavailable -> "This TV isn’t on a home network. Connect it to Wi-Fi, then open this screen again."
+                        else -> "Scan the code when it appears."
+                    },
+                )
                 TvStep(3, "Follow the steps on your phone. This TV signs in by itself.")
             }
         }

@@ -12,6 +12,7 @@
     "dev:ext:firefox": "pnpm --filter @hellomusic/extension dev:firefox",
     "build": "pnpm -r build",
     "build:site": "pnpm --filter @hellomusic/extension package && pnpm --filter @hellomusic/app build",
+    "desktop:build": "pnpm dlx @tauri-apps/cli@2.13.1 build",
     "typecheck": "pnpm -r typecheck",
     "test": "pnpm -r test",
     "fixtures": "node scripts/capture-fixtures.mjs"

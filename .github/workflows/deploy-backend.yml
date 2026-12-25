@@ -6,6 +6,9 @@ on:
     paths: ['backend/**', '.github/workflows/deploy-backend.yml']
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 concurrency:
   group: deploy-backend
   cancel-in-progress: false
@@ -14,16 +17,45 @@ jobs:
   test:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
         with:
           go-version-file: backend/go.mod
           cache-dependency-path: backend/go.sum
       - run: go vet ./... && go test ./...
         working-directory: backend
 
-  deploy:
+  # Without the VM's address and key there is nowhere to deploy to: a push then
+  # skips the deploy with a warning, and a run started by hand fails and says
+  # what to add.
+  target:
     needs: test
+    runs-on: ubuntu-latest
+    outputs:
+      ready: ${{ steps.check.outputs.ready }}
+    steps:
+      - id: check
+        env:
+          ORACLE_DEPLOY_KEY: ${{ secrets.ORACLE_DEPLOY_KEY }}
+          ORACLE_HOST: ${{ secrets.ORACLE_HOST }}
+          ORACLE_KNOWN_HOSTS: ${{ secrets.ORACLE_KNOWN_HOSTS }}
+        run: |
+          missing=""
+          for name in ORACLE_DEPLOY_KEY ORACLE_HOST ORACLE_KNOWN_HOSTS; do
+            [ -n "${!name}" ] || missing="$missing $name"
+          done
+          if [ -z "$missing" ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          elif [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then
+            echo "::error::Add these repository secrets to deploy:$missing"
+            exit 1
+          else
+            echo "::warning::The live server was not updated. Missing repository secrets:$missing"
+          fi
+
+  deploy:
+    needs: target
+    if: needs.target.outputs.ready == 'true'
     runs-on: ubuntu-latest
     steps:
       - name: Deploy to the Oracle VM

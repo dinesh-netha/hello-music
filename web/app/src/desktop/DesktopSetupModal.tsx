@@ -177,17 +177,15 @@ export function DesktopSetupModal() {
         'Download complete! Go to your Downloads folder and extract the Hello Music extension (.zip), then select the extracted folder with Load unpacked.',
       );
     } catch {
-      // Fallback to direct link / external download if fetch is blocked
-      const link = document.createElement('a');
-      link.href = chromeDownloadHref;
-      link.download = chromeDownloadName;
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      setDownloadCompleted(true);
-      setStatusMessage(
-        'Download started! Once it finishes, go to your Downloads folder and extract the Hello Music extension (.zip).',
-      );
+      const target = new URL(chromeDownloadHref, location.href);
+      if (target.origin === location.origin) {
+        // The same address just failed, so a link to it would only save an error page.
+        setStatusMessage('The download didn’t work. Check your connection and try again.');
+      } else {
+        // Another site may refuse a fetch and still serve the file, or be a store listing.
+        await openExternalDesktopUrl(target.toString()).catch(() => undefined);
+        setStatusMessage('The download page opened in your browser.');
+      }
     } finally {
       setDownloadingExt(false);
     }

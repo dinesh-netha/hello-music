@@ -474,8 +474,9 @@ open class DiscordWebSocket(
                 d = json.encodeToJsonElement(d),
             ),
         )
-        if (op == IDENTIFY) {
-            logger.info("Gateway sending payload: [REDACTED IDENTIFY PAYLOAD]")
+        // Both carry the account's token.
+        if (op == IDENTIFY || op == RESUME) {
+            logger.info("Gateway sending payload: [REDACTED $op PAYLOAD]")
         } else {
             logger.info("Gateway sending payload: $payload")
         }

@@ -16,6 +16,16 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.google.zxing.EncodeHintType
+import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel
+import com.google.zxing.qrcode.encoder.Encoder
+
+/** The code's modules, true for dark, without the quiet zone. */
+internal fun qrMatrix(content: String): Array<BooleanArray> {
+    val hints = mapOf(EncodeHintType.CHARACTER_SET to "UTF-8")
+    val matrix = Encoder.encode(content, ErrorCorrectionLevel.M, hints).matrix
+    return Array(matrix.height) { y -> BooleanArray(matrix.width) { x -> matrix.get(x, y).toInt() == 1 } }
+}
 
 @Composable
 fun TvQrCodeView(
@@ -25,11 +35,7 @@ fun TvQrCodeView(
     quietZone: Int = 3,
 ) {
     val matrix = remember(content) {
-        try {
-            QrCodeGenerator.encode(content)
-        } catch (e: Exception) {
-            emptyArray()
-        }
+        runCatching { qrMatrix(content) }.getOrDefault(emptyArray())
     }
 
     Box(

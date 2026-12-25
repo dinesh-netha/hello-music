@@ -5,8 +5,12 @@ import (
 	"crypto/subtle"
 	"encoding/hex"
 	"fmt"
+	"net"
+	"net/url"
 	"sort"
+	"strings"
 	"sync"
+	"unicode/utf8"
 
 	"github.com/dinesh-netha/hello-music/backend/clock"
 	"github.com/dinesh-netha/hello-music/backend/codes"
@@ -38,6 +42,65 @@ type Track struct {
 	FromAutoplay bool    `json:"fromAutoplay"`
 }
 
+// clip shortens s to at most n characters. By characters rather than bytes: a
+// cut inside one leaves invalid text, and a Telugu or Hindi title would get a
+// third of the room an English one does.
+func clip(s string, n int) string {
+	if !utf8.ValidString(s) {
+		s = strings.ToValidUTF8(s, "")
+	}
+	if utf8.RuneCountInString(s) <= n {
+		return s
+	}
+	return string([]rune(s)[:n])
+}
+
+// publicImageURL keeps an artwork link only when every member's device may
+// safely fetch it: https (http is upgraded, no artwork host needs it) on a
+// named public host, so a member cannot make the others call their own network.
+func publicImageURL(raw string) *string {
+	raw = strings.TrimSpace(raw)
+	if raw == "" || len(raw) > 1000 {
+		return nil
+	}
+	u, err := url.Parse(raw)
+	if err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.User != nil || u.Port() != "" {
+		return nil
+	}
+	host := strings.ToLower(strings.TrimSuffix(u.Hostname(), "."))
+	last := host[strings.LastIndex(host, ".")+1:]
+	if !strings.Contains(host, ".") || net.ParseIP(host) != nil || strings.Trim(last, "0123456789") == "" ||
+		last == "localhost" || last == "local" || last == "internal" || last == "lan" {
+		return nil
+	}
+	u.Scheme = "https"
+	out := u.String()
+	return &out
+}
+
+// Account pictures come from Google, on every client.
+var avatarHosts = []string{"googleusercontent.com", "ggpht.com", "ytimg.com"}
+
+// SafeAvatarURL drops a picture hosted anywhere else: the other members' devices
+// load it, which would hand whoever runs that host their addresses.
+func SafeAvatarURL(raw *string) *string {
+	if raw == nil {
+		return nil
+	}
+	safe := publicImageURL(*raw)
+	if safe == nil {
+		return nil
+	}
+	u, _ := url.Parse(*safe)
+	host := strings.ToLower(u.Hostname())
+	for _, known := range avatarHosts {
+		if host == known || strings.HasSuffix(host, "."+known) {
+			return safe
+		}
+	}
+	return nil
+}
+
 func TrackFromWire(raw map[string]interface{}) *Track {
 	if raw == nil {
 		return nil
@@ -46,30 +109,21 @@ func TrackFromWire(raw map[string]interface{}) *Track {
 	if vid == "" {
 		return nil
 	}
-	if len(vid) > 128 {
-		vid = vid[:128]
-	}
+	vid = clip(vid, 128)
 
 	title, _ := raw["title"].(string)
-	if len(title) > 300 {
-		title = title[:300]
-	}
+	title = clip(title, 300)
 
 	artist, _ := raw["artist"].(string)
-	if len(artist) > 300 {
-		artist = artist[:300]
-	}
+	artist = clip(artist, 300)
 
 	var thumbPtr *string
-	if t, ok := raw["thumbnailUrl"].(string); ok && t != "" {
-		if len(t) > 1000 {
-			t = t[:1000]
-		}
-		thumbPtr = &t
+	if t, ok := raw["thumbnailUrl"].(string); ok {
+		thumbPtr = publicImageURL(t)
 	}
 
 	var durPtr *int64
-	if d, ok := raw["durationMs"].(float64); ok && d > 0 {
+	if d, ok := raw["durationMs"].(float64); ok && d > 0 && d < maxPositionMs {
 		dur := int64(d)
 		durPtr = &dur
 	}
@@ -84,6 +138,13 @@ func TrackFromWire(raw map[string]interface{}) *Track {
 		DurationMs:   durPtr,
 		FromAutoplay: fromAutoplay,
 	}
+}
+
+// maxPositionMs (about a year) bounds every position and length a client sends.
+const maxPositionMs = 1 << 35
+
+func clampPosition(ms int64) int64 {
+	return min(max(ms, 0), maxPositionMs)
 }
 
 // PlaybackState tracks playhead, playback mode, anchor timestamps, and queue sequencing.
@@ -148,9 +209,7 @@ func (p *PlaybackState) Play(memberId *string, positionMs *int64) {
 	if positionMs != nil {
 		startAt = *positionMs
 	}
-	if startAt < 0 {
-		startAt = 0
-	}
+	startAt = clampPosition(startAt)
 	p.PositionMs = startAt
 	p.IsPlaying = true
 	p.AnchorMs = now + int64(config.PlayLeadMs)
@@ -163,9 +222,7 @@ func (p *PlaybackState) Pause(memberId *string, positionMs *int64) {
 	if positionMs != nil {
 		pauseAt = *positionMs
 	}
-	if pauseAt < 0 {
-		pauseAt = 0
-	}
+	pauseAt = clampPosition(pauseAt)
 	p.PositionMs = pauseAt
 	p.IsPlaying = false
 	p.AnchorMs = now
@@ -173,10 +230,7 @@ func (p *PlaybackState) Pause(memberId *string, positionMs *int64) {
 }
 
 func (p *PlaybackState) Seek(memberId *string, positionMs int64) {
-	if positionMs < 0 {
-		positionMs = 0
-	}
-	p.PositionMs = positionMs
+	p.PositionMs = clampPosition(positionMs)
 	lead := int64(0)
 	if p.IsPlaying {
 		lead = int64(config.PlayLeadMs)
@@ -194,10 +248,7 @@ func (p *PlaybackState) SetTrack(
 	memberName *string,
 ) {
 	p.Track = track
-	if positionMs < 0 {
-		positionMs = 0
-	}
-	p.PositionMs = positionMs
+	p.PositionMs = clampPosition(positionMs)
 	p.IsPlaying = isPlaying && track != nil
 	lead := int64(0)
 	if p.IsPlaying {
@@ -210,8 +261,8 @@ func (p *PlaybackState) SetTrack(
 		p.QueueIndex = *queueIndex
 	} else if track != nil {
 		p.QueueIndex = nearestIndexOf(p.Queue, track.VideoId, p.QueueIndex)
-	} else if queueIndex != nil {
-		p.QueueIndex = *queueIndex
+	} else {
+		p.QueueIndex = -1
 	}
 
 	p.StartedBy = memberId
@@ -254,7 +305,34 @@ func (p *PlaybackState) SetQueue(memberId *string, queue []*Track, queueIndex in
 			p.QueueIndex = -1
 		}
 	}
+	p.trimHistory()
 	p.touchQueue(memberId)
+}
+
+// trimHistory forgets all but the last MaxQueueHistory songs already played.
+// AutoPlay keeps a party going for hours, and a queue that only ever grew ended
+// up larger than one message may be.
+func (p *PlaybackState) trimHistory() {
+	drop := p.QueueIndex - config.MaxQueueHistory
+	if drop <= 0 || drop >= len(p.Queue) {
+		return
+	}
+	p.Queue = append([]*Track(nil), p.Queue[drop:]...)
+	p.QueueIndex -= drop
+}
+
+// upcomingIndexOf finds videoId among the songs still to come, preferring the
+// row the caller pointed at. The same song may also be in the history.
+func (p *PlaybackState) upcomingIndexOf(videoId string, hint int) int {
+	if hint > p.QueueIndex && hint >= 0 && hint < len(p.Queue) && p.Queue[hint].VideoId == videoId {
+		return hint
+	}
+	for i := max(p.QueueIndex+1, 0); i < len(p.Queue); i++ {
+		if p.Queue[i].VideoId == videoId {
+			return i
+		}
+	}
+	return -1
 }
 
 // nearestIndexOf finds videoId in queue closest to around: the slot right after
@@ -358,26 +436,18 @@ func (p *PlaybackState) AddUpcoming(memberId *string, tracks []*Track, playNext 
 		p.Queue = append(p.Queue, toAdd...)
 	}
 
+	p.trimHistory()
 	p.touchQueue(memberId)
 	return true, ""
 }
 
-func (p *PlaybackState) RemoveUpcoming(memberId *string, videoId string) bool {
-	match := -1
-	for i, item := range p.Queue {
-		if item.VideoId == videoId {
-			match = i
-			break
-		}
-	}
-	if match == -1 || match == p.QueueIndex {
+func (p *PlaybackState) RemoveUpcoming(memberId *string, videoId string, hint int) bool {
+	match := p.upcomingIndexOf(videoId, hint)
+	if match == -1 {
 		return false
 	}
 
 	p.Queue = append(p.Queue[:match], p.Queue[match+1:]...)
-	if p.QueueIndex > match {
-		p.QueueIndex--
-	}
 	p.touchQueue(memberId)
 	return true
 }
@@ -400,17 +470,7 @@ func (p *PlaybackState) ClearUpcoming(memberId *string) bool {
 
 func (p *PlaybackState) MoveUpcoming(memberId *string, fromIdx, toIdx int, videoId string) bool {
 	if videoId != "" {
-		match := -1
-		for i, item := range p.Queue {
-			if item.VideoId == videoId {
-				match = i
-				break
-			}
-		}
-		if match == -1 {
-			return false
-		}
-		fromIdx = match
+		fromIdx = p.upcomingIndexOf(videoId, fromIdx)
 	}
 
 	if fromIdx < 0 || fromIdx >= len(p.Queue) || toIdx < 0 || toIdx >= len(p.Queue) {
@@ -445,6 +505,16 @@ func (p *PlaybackState) Step(memberId *string, delta int, memberName *string) bo
 	return true
 }
 
+// copyOf keeps a frame from sharing memory with a member who may be renamed
+// while the frame is being encoded.
+func copyOf(s *string) *string {
+	if s == nil {
+		return nil
+	}
+	c := *s
+	return &c
+}
+
 func (p *PlaybackState) ToWire(serverMs int64) map[string]interface{} {
 	var trackWire interface{}
 	if p.Track != nil {
@@ -461,9 +531,9 @@ func (p *PlaybackState) ToWire(serverMs int64) map[string]interface{} {
 		"positionMs":          p.PositionMs,
 		"anchorMs":            p.AnchorMs,
 		"effectivePositionMs": p.PositionAt(serverMs),
-		"updatedBy":           p.UpdatedBy,
-		"startedBy":           p.StartedBy,
-		"startedByName":       p.StartedByName,
+		"updatedBy":           copyOf(p.UpdatedBy),
+		"startedBy":           copyOf(p.StartedBy),
+		"startedByName":       copyOf(p.StartedByName),
 		"autoplayEnabled":     p.AutoplayEnabled,
 		"updatedAtMs":         p.UpdatedAtMs,
 	}
@@ -484,7 +554,9 @@ func (p *PlaybackState) QueueToWire() map[string]interface{} {
 	return map[string]interface{}{
 		"seq":   p.QueueSeq,
 		"index": p.QueueIndex,
-		"items": p.Queue,
+		// A copy: the frame is encoded after the party's lock is released, and
+		// the queue is edited in place.
+		"items": append([]*Track{}, p.Queue...),
 	}
 }
 
@@ -523,6 +595,7 @@ func (m *Member) ToWire() map[string]interface{} {
 type Party struct {
 	mu         sync.Mutex
 	Code       string
+	Creator    string // rate-limit key of the address that made it; set once, never sent
 	Members    map[string]*Member
 	Playback   *PlaybackState
 	MaxMembers int
@@ -593,6 +666,8 @@ func (p *Party) Host() *Member {
 // goes away.
 func (p *Party) Join(userId, deviceId, displayName string, avatarUrl *string, rejoinToken string) (*Member, error) {
 	now := clock.NowMs()
+	displayName = clip(displayName, 80)
+	avatarUrl = SafeAvatarURL(avatarUrl)
 	// Rejoining device check
 	for _, m := range p.Members {
 		if m.DeviceId == deviceId {
@@ -684,6 +759,12 @@ func (p *Party) Authenticate(token string) (*Member, error) {
 	return nil, NewPartyError(401, "bad_token", "This device is not a member of that party.")
 }
 
+// IsMember reports whether m is still in the party, for a socket that outlives
+// the membership it was opened with.
+func (p *Party) IsMember(m *Member) bool {
+	return p.Members[m.MemberId] == m
+}
+
 func (p *Party) Remove(memberId string) *Member {
 	m, ok := p.Members[memberId]
 	if !ok {
@@ -694,14 +775,26 @@ func (p *Party) Remove(memberId string) *Member {
 		p.ended = true
 	}
 	if m.IsHost && len(p.Members) > 0 {
-		for _, next := range p.Members {
-			next.IsHost = true
-			break
-		}
+		nextHost(p.Members).IsHost = true
 	}
 	p.Touch()
 	p.refreshEmptiness()
 	return m
+}
+
+// nextHost is whoever has been here longest, preferring someone who is online:
+// handing the party to a device that has dropped off leaves nobody in charge.
+func nextHost(members map[string]*Member) *Member {
+	var best *Member
+	for _, m := range members {
+		if best == nil ||
+			(m.Connected && !best.Connected) ||
+			(m.Connected == best.Connected && (m.JoinedAtMs < best.JoinedAtMs ||
+				(m.JoinedAtMs == best.JoinedAtMs && m.MemberId < best.MemberId))) {
+			best = m
+		}
+	}
+	return best
 }
 
 func (p *Party) SpendControlBudget(member *Member) bool {
@@ -855,20 +948,35 @@ func (s *PartyStore) Create() (*Party, error) {
 // CreateWithLimit atomically rejects creation once the service-wide room limit
 // is reached. A non-positive limit means unlimited (used by unit tests).
 func (s *PartyStore) CreateWithLimit(maxParties int) (*Party, error) {
-	return s.CreateWithLimits(maxParties, config.MaxMembers)
+	return s.CreateWithLimits(maxParties, config.MaxMembers, "")
 }
 
-func (s *PartyStore) CreateWithLimits(maxParties, maxMembers int) (*Party, error) {
+// CreateWithLimits also caps how many live parties one creator (an address) may
+// have, so nobody can take every room. An empty creator is not counted.
+func (s *PartyStore) CreateWithLimits(maxParties, maxMembers int, creator string) (*Party, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if maxParties > 0 && len(s.parties) >= maxParties {
 		return nil, NewPartyError(503, "server_full", "The party server is busy. Please try again in a few minutes.")
 	}
 
+	if creator != "" && config.MaxPartiesPerAddress > 0 {
+		own := 0
+		for _, p := range s.parties {
+			if p.Creator == creator {
+				own++
+			}
+		}
+		if own >= config.MaxPartiesPerAddress {
+			return nil, NewPartyError(429, "too_many_parties", "There are already several parties from this network. Please end one first.")
+		}
+	}
+
 	for i := 0; i < 12; i++ {
 		code := codes.NewCode()
 		if _, exists := s.parties[code]; !exists {
-		p := NewPartyWithMaxMembers(code, maxMembers)
+			p := NewPartyWithMaxMembers(code, maxMembers)
+			p.Creator = creator
 			s.parties[code] = p
 			return p, nil
 		}
@@ -910,25 +1018,27 @@ func (s *PartyStore) All() []*Party {
 	return res
 }
 
+// Sweep removes members and parties that have been gone too long. Party locks are
+// taken one at a time and never under the store lock, so one busy party cannot
+// hold up looking up all the others.
 func (s *PartyStore) Sweep(now int64) []*Party {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-
 	var changed []*Party
-	for code, party := range s.parties {
+	for _, party := range s.All() {
 		party.Lock()
 		gone := party.ExpiredMembers(now)
 		for _, m := range gone {
 			party.Remove(m.MemberId)
 		}
 		expired := party.IsExpired(now)
+		if expired {
+			// Nobody who looked it up a moment ago may still bring it back.
+			party.ended = true
+		}
 		party.Unlock()
 
 		if expired {
-			delete(s.parties, code)
-			continue
-		}
-		if len(gone) > 0 {
+			s.Drop(party.Code)
+		} else if len(gone) > 0 {
 			changed = append(changed, party)
 		}
 	}

@@ -7,6 +7,7 @@ import android.net.ConnectivityManager
 import android.net.Network
 import com.music.hellomusic.HelloMusicApplication
 import com.music.hellomusic.BuildConfig
+import com.music.hellomusic.R
 import com.music.hellomusic.auth.EncryptedPrefs
 import com.music.hellomusic.data.DebugLog as Log
 import com.music.hellomusic.data.settings.AppSettings
@@ -1508,8 +1509,9 @@ object ListenTogether {
         val name = nickname.trim().takeIf { it.isNotBlank() }
             ?: profile?.name?.takeIf { it.isNotBlank() }
             ?: account.name.takeIf { it.isNotBlank() }
-            ?: account.email.substringBefore('@').takeIf { it.isNotBlank() }
-            ?: return null
+            // Never the account's address, or the part of it before the @:
+            // everyone in the party reads this.
+            ?: appContext.getString(R.string.party_guest_name)
         // Fail closed when secure pseudonym storage is unavailable. Never fall
         // back to a raw account/device identifier or a plaintext key.
         val secret = pseudonymSecret() ?: return null

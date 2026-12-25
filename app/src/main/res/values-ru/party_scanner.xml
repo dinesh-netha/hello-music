@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="party_scan_hint">Отсканируйте QR-код организатора, чтобы присоединиться к вечеринке.</string>
+    <string name="party_scan_gallery">Сканировать QR из галереи</string>
+    <string name="party_scan_manual">Ввести код вручную</string>
+    <string name="party_join_code">Присоединиться по коду</string>
+    <string name="party_join_confirm">Присоединиться к вечеринке</string>
+    <string name="party_scan_torch_on">Включить фонарик</string>
+    <string name="party_scan_torch_off">Выключить фонарик</string>
+    <string name="party_scan_success">Приглашение отсканировано</string>
+    <string name="party_scan_invalid">Это не QR-код вечеринки Hello Music. Попробуйте приглашение организатора ещё раз.</string>
+    <string name="party_scan_no_qr">Читаемый QR-код не найден. Попробуйте более чёткое изображение.</string>
+    <string name="party_scan_denied">Разрешите доступ к камере, чтобы отсканировать код, или выберите фото.</string>
+    <string name="party_scan_unavailable">Камера недоступна. Закройте другие приложения с камерой и попробуйте ещё раз.</string>
+    <string name="party_scan_settings">Открыть настройки приложения</string>
+    <string name="party_scan_lookup">Поиск вечеринки…</string>
+    <string name="party_scan_expired">Срок приглашения истёк, или вечеринка закончилась. Попросите у организатора новый код.</string>
+    <string name="party_scan_network">Не удаётся подключиться к вечеринке. Проверьте интернет-соединение и попробуйте ещё раз.</string>
+    <string name="party_scan_already">Вы уже на этой вечеринке.</string>
+    <string name="party_scan_host_away">Организатор не в сети. Можно подождать и повторить попытку или присоединиться к оставшимся слушателям.</string>
+    <string name="party_scan_server_confirm">Перед подключением убедитесь, что доверяете этому серверу вечеринки.\n\n%1$s\n\nПосмотреть вечеринку %2$s?</string>
+    <string name="party_scan_preview">Посмотреть вечеринку</string>
+    <string name="party_share_invite">Поделиться приглашением</string>
+    <string name="party_enlarge_qr">Увеличить QR-код вечеринки</string>
+    <string name="party_host_title">Вечеринка: %1$s</string>
+    <string name="party_code_label">Код вечеринки · %1$s</string>
+    <string name="party_guest_name">Слушатель</string>
+</resources>

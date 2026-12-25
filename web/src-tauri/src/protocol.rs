@@ -1,5 +1,6 @@
 use serde::{Deserialize, Serialize};
 use std::io::{self, Read, Write};
+use tokio::io::{AsyncBufRead, AsyncBufReadExt, AsyncReadExt};
 
 pub const NATIVE_HOST_NAME: &str = "com.hellomusic.desktop";
 pub const NATIVE_PROTOCOL_VERSION: u32 = 1;
@@ -136,6 +137,11 @@ pub fn read_native_frame<R: Read>(reader: &mut R) -> io::Result<Option<serde_jso
     }
     let len = u32::from_le_bytes(len_buf) as usize;
     if len == 0 || len > MAX_INBOUND_FRAME_BYTES {
+        // Read past it without keeping it, so the next frame starts where it should.
+        let skipped = io::copy(&mut reader.take(len as u64), &mut io::sink())?;
+        if skipped < len as u64 {
+            return Ok(None);
+        }
         return Err(io::Error::new(
             io::ErrorKind::InvalidData,
             format!("Invalid Native Messaging frame size: {len} bytes"),
@@ -166,6 +172,30 @@ pub fn write_native_frame<W: Write>(writer: &mut W, value: &serde_json::Value) -
     writer.write_all(&bytes)?;
     writer.flush()?;
     Ok(())
+}
+
+/// Reads one line of a pipe, `None` at its end. A line longer than `max_bytes`
+/// is an error, noticed before more than that is kept in memory.
+pub async fn read_bounded_line<R: AsyncBufRead + Unpin>(
+    reader: &mut R,
+    max_bytes: usize,
+) -> io::Result<Option<String>> {
+    let mut line = Vec::new();
+    let read = reader
+        .take(max_bytes as u64 + 1)
+        .read_until(b'\n', &mut line)
+        .await?;
+    if read == 0 {
+        return Ok(None);
+    }
+    if line.last() == Some(&b'\n') {
+        line.pop();
+    } else if line.len() > max_bytes {
+        return Err(io::Error::new(io::ErrorKind::InvalidData, "Pipe message too long"));
+    }
+    String::from_utf8(line)
+        .map(Some)
+        .map_err(|_| io::Error::new(io::ErrorKind::InvalidData, "Pipe message isn't UTF-8"))
 }
 
 pub fn now_epoch_ms() -> u64 {
@@ -213,6 +243,31 @@ mod tests {
 
         // Clean EOF returns Ok(None)
         assert!(read_native_frame(&mut cursor).unwrap().is_none());
+    }
+
+    #[test]
+    fn an_oversized_frame_is_skipped_and_the_next_one_read() {
+        let msg = serde_json::json!({ "version": 1, "type": "heartbeat" });
+        let len = MAX_INBOUND_FRAME_BYTES + 1;
+        let mut buf = (len as u32).to_le_bytes().to_vec();
+        buf.resize(4 + len, b' ');
+        write_native_frame(&mut buf, &msg).unwrap();
+        let mut cursor = Cursor::new(buf);
+        assert_eq!(
+            read_native_frame(&mut cursor).unwrap_err().kind(),
+            io::ErrorKind::InvalidData
+        );
+        assert_eq!(read_native_frame(&mut cursor).unwrap(), Some(msg));
+    }
+
+    #[tokio::test]
+    async fn pipe_lines_are_bounded() {
+        let mut reader = tokio::io::BufReader::new(&b"one\ntwo\nlast"[..]);
+        for expected in [Some("one"), Some("two"), Some("last"), None] {
+            assert_eq!(read_bounded_line(&mut reader, 4).await.unwrap().as_deref(), expected);
+        }
+        let mut long = tokio::io::BufReader::new(&b"123456789\n"[..]);
+        assert!(read_bounded_line(&mut long, 4).await.is_err());
     }
 
     #[test]

@@ -18,7 +18,7 @@ export const BRIDGE_CHANNEL = 'hellomusic-bridge';
 export const EVENTS_PORT = 'hellomusic-events';
 
 /** What the installed extension can do; `ping` reports it. */
-export type Capability = 'yt' | 'yt.auth' | 'yt.stats' | 'ytm' | 'addon' | 'lyrics' | 'spotify' | 'discord';
+export type Capability = 'yt' | 'yt.auth' | 'yt.stats' | 'ytm' | 'lyrics' | 'spotify' | 'discord';
 
 export type BrowserFamily = 'chromium' | 'firefox';
 
@@ -204,7 +204,6 @@ export interface BridgeMethods {
   'yt.authState': { params: { refresh?: boolean }; result: YtAuthState };
   'yt.selectChannel': { params: { channelId: string }; result: YtAuthState };
   'yt.setConnected': { params: { connected: boolean }; result: YtAuthState };
-  'addon.fetch': { params: HttpRequest; result: HttpResponse };
   /** A lyric provider the page can't reach itself; refused with `permission` until its host is granted. */
   'lyrics.fetch': { params: HttpRequest; result: HttpResponse };
   /** Which of these lyric origins the user has granted. */

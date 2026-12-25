@@ -22,16 +22,13 @@ val localProps = Properties().apply {
     val file = rootProject.file("local.properties")
     if (file.exists()) file.inputStream().use { load(it) }
 }
-val lastfmApiKey: String = (
-    localProps.getProperty("LASTFM_API_KEY")
-        ?: System.getenv("LASTFM_API_KEY")
-        ?: ""
-    ).trim()
-val lastfmSecret: String = (
-    localProps.getProperty("LASTFM_SECRET")
-        ?: System.getenv("LASTFM_SECRET")
-        ?: ""
-    ).trim()
+
+/** A build setting from local.properties, else the environment. A blank one, as CI writes for a missing secret, counts as unset. */
+fun setting(name: String, default: String = ""): String =
+    (localProps.getProperty(name)?.takeIf { it.isNotBlank() } ?: System.getenv(name)?.takeIf { it.isNotBlank() } ?: default).trim()
+
+val lastfmApiKey: String = setting("LASTFM_API_KEY")
+val lastfmSecret: String = setting("LASTFM_SECRET")
 
 /*
  * Where Listen Together's party server lives. Not a credential — it is a public
@@ -39,17 +36,12 @@ val lastfmSecret: String = (
  * deployment-specific rather than a property of the source, which is what puts
  * it here beside the others instead of in a constant.
  *
- * Empty is a supported state, not a broken build: the field below is only the
- * *default* the address box on the Listen Together screen starts with, and
- * anything typed there wins and persists. So a fresh checkout without this line
- * builds and runs, and simply asks for an address the first time somebody opens
- * the screen. See ListenTogether.DEFAULT_SERVER.
+ * This is only the *default* the address box on the Listen Together screen
+ * starts with; anything typed there wins and persists. Keep the fallback the
+ * same in app/ and tv/, or a phone and a TV start out on different servers and
+ * can't find each other's parties. See ListenTogether.DEFAULT_SERVER.
  */
-val listenTogetherServer: String = (
-    localProps.getProperty("LISTEN_TOGETHER_SERVER")
-        ?: System.getenv("LISTEN_TOGETHER_SERVER")
-        ?: "https://hello-music-server.onrender.com"
-    ).trim().trimEnd('/')
+val listenTogetherServer: String = setting("LISTEN_TOGETHER_SERVER", "https://hello-music-server.onrender.com").trimEnd('/')
 
 /*
  * The service that checks this app's hardware key attestation and issues addon
@@ -57,11 +49,7 @@ val listenTogetherServer: String = (
  * points this at its own server gains nothing: addons only trust tokens signed
  * by the official service's key.
  */
-val addonAuthServer: String = (
-    localProps.getProperty("ADDON_AUTH_SERVER")
-        ?: System.getenv("ADDON_AUTH_SERVER")
-        ?: ""
-    ).trim().trimEnd('/')
+val addonAuthServer: String = setting("ADDON_AUTH_SERVER").trimEnd('/')
 
 /*
  * Hello Music's update channel: the backend that serves /api/releases (the Go
@@ -69,11 +57,7 @@ val addonAuthServer: String = (
  * environment, e.g. https://hello-music.onrender.com. Empty turns the in-app
  * update check off.
  */
-val updateServer: String = (
-    localProps.getProperty("UPDATE_SERVER")
-        ?: System.getenv("UPDATE_SERVER")
-        ?: ""
-    ).trim().trimEnd('/')
+val updateServer: String = setting("UPDATE_SERVER").trimEnd('/')
 
 /** Hours "Remind Me Later" waits before the same update pops up again. */
 val remindLaterHours: Int = (localProps.getProperty("UPDATE_REMIND_HOURS") ?: System.getenv("UPDATE_REMIND_HOURS"))
@@ -431,7 +415,7 @@ dependencies {
     implementation("org.mozilla:rhino-engine:1.8.1")
 
     // ---- Auth/session storage ----
-    implementation("androidx.security:security-crypto:1.1.0-alpha06")
+    implementation("androidx.security:security-crypto:1.1.0")
 
     // ---- JS module execution: QuickJS VM for style source plugins ----
     // Held at InnerTubeX's version; the same VM runs QuickJsExecutor's module sources.

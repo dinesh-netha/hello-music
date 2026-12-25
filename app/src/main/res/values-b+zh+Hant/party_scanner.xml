@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="party_scan_hint">掃描主持人的 QR 碼加入派對。</string>
+    <string name="party_scan_gallery">從相簿掃描 QR 碼</string>
+    <string name="party_scan_manual">手動輸入代碼</string>
+    <string name="party_join_code">使用代碼加入</string>
+    <string name="party_join_confirm">加入派對</string>
+    <string name="party_scan_torch_on">開啟手電筒</string>
+    <string name="party_scan_torch_off">關閉手電筒</string>
+    <string name="party_scan_success">已掃描邀請</string>
+    <string name="party_scan_invalid">這不是 Hello Music 派對的 QR 碼。請再試一次主持人的邀請。</string>
+    <string name="party_scan_no_qr">找不到可讀取的 QR 碼。請換一張更清晰的圖片。</string>
+    <string name="party_scan_denied">請允許使用相機來掃描代碼，或改為選擇一張照片。</string>
+    <string name="party_scan_unavailable">相機無法使用。請關閉其他相機應用程式後再試一次。</string>
+    <string name="party_scan_settings">開啟應用程式設定</string>
+    <string name="party_scan_lookup">正在尋找派對…</string>
+    <string name="party_scan_expired">此邀請已過期，或派對已結束。請向主持人索取新代碼。</string>
+    <string name="party_scan_network">無法連線到派對。請檢查網路連線後再試一次。</string>
+    <string name="party_scan_already">你已在此派對中。</string>
+    <string name="party_scan_host_away">主持人已斷線。你可以稍後重試，或加入其餘聽眾。</string>
+    <string name="party_scan_server_confirm">連線前請確認你信任此派對伺服器。\n\n%1$s\n\n要預覽派對 %2$s 嗎？</string>
+    <string name="party_scan_preview">預覽派對</string>
+    <string name="party_share_invite">分享邀請</string>
+    <string name="party_enlarge_qr">放大派對 QR 碼</string>
+    <string name="party_host_title">%1$s 的派對</string>
+    <string name="party_code_label">派對代碼 · %1$s</string>
+    <string name="party_guest_name">聽眾</string>
+</resources>

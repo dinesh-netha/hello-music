@@ -1,3 +1,5 @@
+import { convertFileSrc, invoke } from '@tauri-apps/api/core';
+import { listen } from '@tauri-apps/api/event';
 import {
   BRIDGE_CHANNEL,
   BRIDGE_PROTOCOL,
@@ -15,69 +17,42 @@ import {
   type YtmPlaybackCommand,
 } from '@hellomusic/shared/bridge';
 
-interface TauriCoreGlobal {
-  invoke<T = unknown>(cmd: string, args?: Record<string, unknown>): Promise<T>;
-}
-
-interface TauriEventGlobal {
-  listen<T = unknown>(
-    event: string,
-    handler: (event: { event: string; payload: T }) => void,
-  ): Promise<() => void>;
-}
-
-interface TauriGlobal {
-  core?: TauriCoreGlobal;
-  event?: TauriEventGlobal;
-}
-
 export interface ExtendedDesktopSnapshot extends DesktopConnectionSnapshot {
   nativeHostManifestPath?: string | null;
   unpackedExtensionDir?: string | null;
 }
 
-function getTauri(): TauriGlobal | null {
-  if (typeof window === 'undefined') return null;
-  const w = window as unknown as { __TAURI__?: TauriGlobal; __TAURI_INTERNALS__?: { invoke?: TauriCoreGlobal['invoke'] } };
-  if (w.__TAURI__?.core) return w.__TAURI__;
-  if (w.__TAURI_INTERNALS__?.invoke) {
-    return {
-      core: { invoke: w.__TAURI_INTERNALS__.invoke.bind(w.__TAURI_INTERNALS__) },
-      event: w.__TAURI__?.event,
-    };
-  }
-  return null;
-}
-
 /** True when running inside the native Tauri 2 Windows Desktop application. */
 export function isTauriDesktop(): boolean {
-  return getTauri() !== null;
+  return typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
 }
 
 export async function tauriInvoke<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {
-  const tauri = getTauri();
-  if (!tauri?.core) throw new Error('Not running inside Hello Music Desktop');
-  return tauri.core.invoke<T>(cmd, args);
+  if (!isTauriDesktop()) throw new Error('Not running inside Hello Music Desktop');
+  return invoke<T>(cmd, args);
 }
 
 export function tauriListen<T>(eventName: string, callback: (payload: T) => void): () => void {
-  const tauri = getTauri();
-  if (!tauri?.event?.listen) return () => {};
+  if (!isTauriDesktop()) return () => {};
   let disposed = false;
   let unlistenFn: (() => void) | null = null;
-  void tauri.event
-    .listen<T>(eventName, (evt) => {
-      if (!disposed) callback(evt.payload);
-    })
+  void listen<T>(eventName, (evt) => {
+    if (!disposed) callback(evt.payload);
+  })
     .then((fn) => {
       if (disposed) fn();
       else unlistenFn = fn;
     })
-    .catch(() => undefined);
+    .catch((error: unknown) => console.warn(`Hello Music: listening for ${eventName} failed`, error));
   return () => {
     disposed = true;
     unlistenFn?.();
   };
+}
+
+/** The app's own `hmproxy` address, which differs by system (http://hmproxy.localhost/ on Windows). */
+export function desktopProxyBase(): string {
+  return convertFileSrc('', 'hmproxy');
 }
 
 export async function fetchDesktopStatus(): Promise<ExtendedDesktopSnapshot> {

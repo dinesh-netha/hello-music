@@ -119,10 +119,10 @@ class WebDavTest {
             ),
         )
         assertEquals(
-            "https://other.example.com/a.mp3",
+            "https://cloud.example.com/a%20b.mp3",
             WebDavClient.resolveHref(
                 "https://cloud.example.com/music",
-                "https://other.example.com/a.mp3",
+                "https://other.example.com/a%20b.mp3",
             ),
         )
     }
@@ -161,11 +161,13 @@ class WebDavTest {
     @Test
     fun authorizesOnlyConfiguredHost() {
         WebDavAuth.update("https://cloud.example.com/music", "user", "pass")
-        assertTrue(WebDavAuth.shouldAuthorize("cloud.example.com"))
-        assertFalse(WebDavAuth.shouldAuthorize("other.example.com"))
+        assertTrue(WebDavAuth.shouldAuthorize("https://cloud.example.com/music/a.mp3"))
+        assertFalse(WebDavAuth.shouldAuthorize("https://other.example.com/a.mp3"))
+        assertFalse(WebDavAuth.shouldAuthorize("http://cloud.example.com/music/a.mp3"))
+        assertFalse(WebDavAuth.shouldAuthorize("https://cloud.example.com:8443/music/a.mp3"))
         assertNotNull(WebDavAuth.authHeader)
         WebDavAuth.update("", "", "")
-        assertFalse(WebDavAuth.shouldAuthorize("cloud.example.com"))
+        assertFalse(WebDavAuth.shouldAuthorize("https://cloud.example.com/music/a.mp3"))
     }
 
     @Test
