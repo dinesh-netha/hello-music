@@ -1,6 +1,7 @@
 package com.music.hellomusic.playback
 
 import android.os.SystemClock
+import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import com.music.hellomusic.data.DebugLog as Log
 import com.music.hellomusic.data.listentogether.ListenTogether
@@ -754,11 +755,16 @@ class PartySync(
 
         // Compare only ids and tiers before building full PartyTracks. This
         // runs on every pause and seek, on a queue that can be hundreds long.
-        val rawLocalItems = (0 until exo.mediaItemCount)
-            .map { exo.getMediaItemAt(it) }
-            .filterNot { it.mediaId.startsWith("content://") || it.mediaId.startsWith("file://") }
+        val timeline = (0 until exo.mediaItemCount).map { exo.getMediaItemAt(it) }
+        fun MediaItem.isDeviceFile() = mediaId.startsWith("content://") || mediaId.startsWith("file://")
+        val played = timeline.take(exo.currentMediaItemIndex).filterNot { it.isDeviceFile() }
+        // Only the last of what was played goes along. A party runs for hours,
+        // and the whole history outgrows what one message may hold.
+        val history = played.takeLast(MAX_PARTY_HISTORY)
+        val rawLocalItems = history + timeline.drop(exo.currentMediaItemIndex).filterNot { it.isDeviceFile() }
 
-        val rawTrackIndex = rawLocalItems.indexOfFirst { it.mediaId == track.videoId }
+        // By position, not by id: the same song can also be in the history.
+        val rawTrackIndex = history.size.takeIf { rawLocalItems.getOrNull(it)?.mediaId == track.videoId } ?: -1
         val localItems = if (rawTrackIndex >= 0) {
             val pastAndCurrent = rawLocalItems.subList(0, rawTrackIndex + 1)
             val upcoming = rawLocalItems.subList(rawTrackIndex + 1, rawLocalItems.size)
@@ -769,7 +775,7 @@ class PartySync(
         }
 
         val localIds = localItems.map { it.mediaId }
-        val trackIndex = localIds.indexOf(track.videoId)
+        val trackIndex = rawTrackIndex
         val clampedIds = if (trackIndex >= 0) {
             val upcomingEnd = (trackIndex + 1 + MAX_PARTY_UPCOMING_QUEUE).coerceAtMost(localIds.size)
             localIds.subList(0, upcomingEnd)
@@ -1095,6 +1101,9 @@ class PartySync(
         /** Maximum upcoming tracks in a party queue excluding the currently playing one. */
         const val MAX_PARTY_UPCOMING_QUEUE = 25
 
+        /** Songs already played that travel with the queue, for "previous". The server keeps as many. */
+        const val MAX_PARTY_HISTORY = 20
+
         /** The server's own ceiling; publishing more would only be truncated. */
         const val MAX_PUBLISHED_QUEUE = 1 + MAX_PARTY_UPCOMING_QUEUE
     }
@@ -1136,7 +1145,8 @@ internal fun PartyTrack.toSong(): Song = Song(
     videoId = videoId,
     title = title,
     artist = artist,
-    thumbnailUrl = thumbnailUrl,
+    // Written by another member, or by whichever server the invite named.
+    thumbnailUrl = thumbnailUrl?.takeIf { it.startsWith("https://") },
     // Not cosmetic: this is what a cross-source match is made on, so a device
     // whose sources differ from the sender's needs it to find the same
     // recording. See [Song.matchQuery].

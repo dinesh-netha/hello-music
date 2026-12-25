@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="party_scan_hint">ホストのQRコードを読み取ってパーティーに参加します。</string>
+    <string name="party_scan_gallery">ギャラリーからQRを読み取る</string>
+    <string name="party_scan_manual">コードを手動で入力</string>
+    <string name="party_join_code">コードで参加</string>
+    <string name="party_join_confirm">パーティーに参加</string>
+    <string name="party_scan_torch_on">ライトをオンにする</string>
+    <string name="party_scan_torch_off">ライトをオフにする</string>
+    <string name="party_scan_success">招待を読み取りました</string>
+    <string name="party_scan_invalid">Hello Music パーティーのQRコードではありません。ホストの招待をもう一度お試しください。</string>
+    <string name="party_scan_no_qr">読み取れるQRコードが見つかりません。もっと鮮明な画像をお試しください。</string>
+    <string name="party_scan_denied">コードを読み取るにはカメラへのアクセスを許可するか、写真を選んでください。</string>
+    <string name="party_scan_unavailable">カメラを使用できません。ほかのカメラアプリを閉じて、もう一度お試しください。</string>
+    <string name="party_scan_settings">アプリの設定を開く</string>
+    <string name="party_scan_lookup">パーティーを探しています…</string>
+    <string name="party_scan_expired">この招待は期限切れか、パーティーが終了しています。ホストに新しいコードをもらってください。</string>
+    <string name="party_scan_network">パーティーに接続できません。インターネット接続を確認して、もう一度お試しください。</string>
+    <string name="party_scan_already">すでにこのパーティーに参加しています。</string>
+    <string name="party_scan_host_away">ホストが切断されています。しばらく待ってからやり直すか、残っているリスナーに合流できます。</string>
+    <string name="party_scan_server_confirm">接続する前に、このパーティーサーバーが信頼できるか確認してください。\n\n%1$s\n\nパーティー %2$s をプレビューしますか？</string>
+    <string name="party_scan_preview">パーティーをプレビュー</string>
+    <string name="party_share_invite">招待を共有</string>
+    <string name="party_enlarge_qr">パーティーのQRコードを拡大</string>
+    <string name="party_host_title">%1$sさんのパーティー</string>
+    <string name="party_code_label">パーティーコード · %1$s</string>
+    <string name="party_guest_name">リスナー</string>
+</resources>

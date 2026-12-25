@@ -24,4 +24,5 @@
     <string name="party_enlarge_qr">Enlarge party QR code</string>
     <string name="party_host_title">%1$s’s party</string>
     <string name="party_code_label">Party code · %1$s</string>
+    <string name="party_guest_name">Listener</string>
 </resources>

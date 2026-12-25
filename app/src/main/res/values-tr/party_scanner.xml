@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="party_scan_hint">Partiye katılmak için ev sahibinin QR kodunu tara.</string>
+    <string name="party_scan_gallery">Galeriden QR tara</string>
+    <string name="party_scan_manual">Kodu elle gir</string>
+    <string name="party_join_code">Kodla katıl</string>
+    <string name="party_join_confirm">Partiye katıl</string>
+    <string name="party_scan_torch_on">Feneri aç</string>
+    <string name="party_scan_torch_off">Feneri kapat</string>
+    <string name="party_scan_success">Davet tarandı</string>
+    <string name="party_scan_invalid">Bu bir Hello Music partisi QR kodu değil. Ev sahibinin davetini tekrar dene.</string>
+    <string name="party_scan_no_qr">Okunabilir bir QR kodu bulunamadı. Daha net bir görsel dene.</string>
+    <string name="party_scan_denied">Kod taramak için kamera erişimine izin ver ya da bunun yerine bir fotoğraf seç.</string>
+    <string name="party_scan_unavailable">Kamera kullanılamıyor. Diğer kamera uygulamalarını kapatıp tekrar dene.</string>
+    <string name="party_scan_settings">Uygulama ayarlarını aç</string>
+    <string name="party_scan_lookup">Parti aranıyor…</string>
+    <string name="party_scan_expired">Bu davetin süresi dolmuş ya da parti bitmiş. Ev sahibinden yeni bir kod iste.</string>
+    <string name="party_scan_network">Partiye ulaşılamıyor. İnternet bağlantını kontrol edip tekrar dene.</string>
+    <string name="party_scan_already">Zaten bu partidesin.</string>
+    <string name="party_scan_host_away">Ev sahibinin bağlantısı kesik. Bekleyip tekrar deneyebilir ya da kalan dinleyicilere katılabilirsin.</string>
+    <string name="party_scan_server_confirm">Bağlanmadan önce bu parti sunucusuna güvendiğinden emin ol.\n\n%1$s\n\n%2$s partisi önizlensin mi?</string>
+    <string name="party_scan_preview">Partiyi önizle</string>
+    <string name="party_share_invite">Daveti paylaş</string>
+    <string name="party_enlarge_qr">Parti QR kodunu büyüt</string>
+    <string name="party_host_title">Ev sahibi: %1$s</string>
+    <string name="party_code_label">Parti kodu · %1$s</string>
+    <string name="party_guest_name">Dinleyici</string>
+</resources>
