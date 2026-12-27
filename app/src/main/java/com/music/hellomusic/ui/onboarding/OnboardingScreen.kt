@@ -256,11 +256,11 @@ private fun ColumnScope.NamePage(
         exit = fadeOut() + shrinkVertically(),
     ) {
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-            Spacer(Modifier.height(56.dp))
+            Spacer(Modifier.height(37.dp))
             Image(
                 painter = painterResource(Res.drawable.ic_logo),
                 contentDescription = null,
-                modifier = Modifier.size(width = 40.dp, height = 45.dp),
+                modifier = Modifier.size(64.dp),
             )
         }
     }

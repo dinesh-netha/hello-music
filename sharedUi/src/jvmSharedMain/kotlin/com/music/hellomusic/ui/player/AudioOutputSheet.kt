@@ -24,7 +24,6 @@ import androidx.compose.material.icons.rounded.CastConnected
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.DirectionsCar
 import androidx.compose.material.icons.rounded.Earbuds
-import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Headphones
 import androidx.compose.material.icons.rounded.PhoneAndroid
 import androidx.compose.material.icons.rounded.Speaker
@@ -85,7 +84,6 @@ internal fun AudioOutputSheet(
     hazeState: HazeState,
     accountName: String?,
     onDismiss: () -> Unit,
-    onOpenPipeline: () -> Unit,
     onOpenCast: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -129,77 +127,6 @@ internal fun AudioOutputSheet(
 
         Spacer(Modifier.height(10.dp))
         VolumeRow(routeKey = outputs)
-
-        Spacer(Modifier.height(6.dp))
-        AudioPipelineRow(onClick = onOpenPipeline)
-    }
-}
-
-/**
- * Drills into [com.music.hellomusic.ui.components.AudioPipelineDialog] — the
- * subtitle is the negotiated output itself, read live off
- * [AudioOutputStatus], so the row states what's actually leaving the phone
- * before anyone taps in for the rest of the chain.
- */
-@Composable
-private fun AudioPipelineRow(onClick: () -> Unit) {
-    val haptics = rememberHaptics()
-    val outputFormat by PlayerPlatform.host.outputFormat.collectAsStateWithLifecycle()
-    val subtitle = outputFormat.summary
-
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(ROW_SHAPE)
-            .background(Color.White.copy(alpha = 0.05f))
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-            ) {
-                haptics.play(Haptic.Select)
-                onClick()
-            }
-            .padding(horizontal = 14.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(
-            modifier = Modifier
-                .size(40.dp)
-                .clip(CircleShape)
-                .background(Color.White.copy(alpha = 0.08f)),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                imageVector = Icons.Rounded.GraphicEq,
-                contentDescription = null,
-                tint = Color.White.copy(alpha = 0.7f),
-                modifier = Modifier.size(20.dp),
-            )
-        }
-        Spacer(Modifier.width(13.dp))
-        Column(Modifier.weight(1f)) {
-            Text(
-                text = stringResource(Res.string.audio_pipeline),
-                style = MaterialTheme.typography.bodyLarge,
-                color = Color.White.copy(alpha = 0.85f),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Spacer(Modifier.height(2.dp))
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.labelMedium,
-                color = Color.White.copy(alpha = 0.55f),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-        Icon(
-            imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-            contentDescription = null,
-            tint = Color.White.copy(alpha = 0.35f),
-            modifier = Modifier.size(20.dp),
-        )
     }
 }
 

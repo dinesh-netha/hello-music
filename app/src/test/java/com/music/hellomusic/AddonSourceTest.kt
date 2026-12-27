@@ -1222,6 +1222,17 @@ class AddonSourceTest {
         assertEquals(true, stream.format.isLossless)
     }
 
+    /** M4A holds ALAC as often as the addon calls it lossless, and AAC when it states an AAC bitrate. */
+    @Test
+    fun `an mp4 the addon calls lossless is alac`() = runBlocking {
+        route("/manifest.json", manifest())
+        route("/stream/t1", json("""{"url":"https://cdn/a.m4a","mimeType":"audio/mp4","quality":"LOSSLESS"}"""))
+        assertEquals("alac", AddonSource(config()).stream("t1", StreamRequest.HiResLossless)!!.format.codec)
+
+        route("/stream/t2", json("""{"url":"https://cdn/b.m4a","mimeType":"audio/mp4","quality":"LOSSLESS","bitrate":256}"""))
+        assertEquals(false, AddonSource(config()).stream("t2", StreamRequest.HiResLossless)!!.format.isLossless)
+    }
+
     /**
      * The same addon's JioSaavn backend answers with `format: "mp4"` — a
      * container, in the same field the Tidal answer used for a transport. It

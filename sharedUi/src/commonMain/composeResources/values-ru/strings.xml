@@ -5,7 +5,6 @@
     <string name="analysis_refining">анализ завершён, уточняется…</string>
     <string name="audio_output">Audio output</string>
     <string name="audio_output_playing">Playing here</string>
-    <string name="audio_pipeline">Audio Pipeline</string>
     <string name="automix_analysis_status">Автомикс · эта песня: %1$s · следующая: %2$s</string>
     <string name="automix_not_supported_video">Automix не поддерживается для видео-треков</string>
     <string name="automix_stopped_in_party">Automix: остановлен в режиме «Слушать вместе»</string>
@@ -30,7 +29,9 @@
     <string name="drag_to_reorder">Перетащите, чтобы изменить порядок</string>
     <string name="failed">Ошибка</string>
     <string name="audio_info">Об аудио</string>
+    <string name="upgrading_audio_quality">Улучшение качества</string>
     <string name="hi_res_lossless">Hi-Res Lossless</string>
+    <string name="high_efficiency">Высокая эффективность</string>
     <string name="high_quality">Высокое качество</string>
     <string name="high_quality_upgrading">Высокое качество, улучшение</string>
     <string name="increase_lyrics_offset">Increase lyrics offset</string>
@@ -83,6 +84,12 @@
     <string name="lyrics_offset">Lyrics offset</string>
     <string name="lyrics_offset_description">Positive values show lyrics later</string>
     <string name="lyrics_offset_reset">Reset</string>
+    <string name="lyrics_auto_timing">Автоматическая синхронизация</string>
+    <string name="lyrics_timing_off">Сдвиг ниже применяется ко всем песням</string>
+    <string name="lyrics_timing_listening">Прослушивание песни…</string>
+    <string name="lyrics_timing_matched">Подогнано под эту песню</string>
+    <string name="lyrics_timing_unsure">Точного совпадения нет. При необходимости настройте ниже.</string>
+    <string name="lyrics_timing_by_hand">Задано вами для этой песни</string>
     <string name="lyrics_provider_current">Текущий источник</string>
     <string name="lyrics_provider_fetching">Загрузка текста…</string>
     <string name="lyrics_provider_found">Текст найден · Нажмите, чтобы использовать</string>

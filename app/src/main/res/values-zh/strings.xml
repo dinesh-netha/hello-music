@@ -200,7 +200,6 @@
     <string name="appearance">外观</string>
     <string name="storage">存储空间</string>
     <string name="your_data">备份与恢复</string>
-    <string name="miscellaneous">其他</string>
     <string name="lossless_hq_audio">无损 / 高品质音频</string>
     <string name="on_wifi">使用 Wi-Fi 时</string>
     <string name="on_mobile_data">使用移动数据时</string>
@@ -234,7 +233,6 @@
     <string name="clear_song_cache_subtitle">释放已下载音频占用的空间</string>
     <string name="clear_image_cache">清除图片缓存</string>
     <string name="clear_image_cache_subtitle">释放专辑封面占用的空间</string>
-    <string name="play_next_on_swipe">滑动时下一首播放</string>
     <string name="dont_repeat_songs">本次会话中不重复播放歌曲</string>
     <string name="stop_music_on_close">从最近任务中关闭时停止音乐</string>
     <string name="stop_music_on_close_subtitle">从最近任务中划走应用时停止播放</string>
@@ -257,7 +255,6 @@
     <string name="low">低</string>
     <string name="medium">中</string>
     <string name="high">高</string>
-    <string name="standard">标准</string>
     <string name="lossless">无损</string>
     <string name="system">跟随系统</string>
     <string name="light">浅色</string>
@@ -468,9 +465,6 @@
     <string name="sources_order_footer">如果某个来源没有该曲目或无法访问，Hello Music 会尝试下一个来源。排在 YouTube 之前的来源如果返回更好的版本，可以替换其录音。</string>
     <string name="sources_order_header">来源，按此顺序尝试</string>
     <string name="sources_quality_capped">此连接的设置低于高品质，因此串流会被转码以符合该限制，下载不受影响。</string>
-    <string name="jiosaavn_mismatch_warning">可能匹配到歌曲的错误版本。启用风险自负。</string>
-    <string name="enable_jiosaavn">启用 JioSaavn？</string>
-    <string name="enable_anyway">仍然启用</string>
     <string name="sources_subtitle">音频的来源及使用顺序</string>
     <string name="source_matching">来源匹配</string>
     <string name="upgrade_length_slack">曲目时长容差</string>
@@ -665,8 +659,6 @@
     <string name="song_cache_limit_subtitle">将已下载的音频保留在磁盘上，以便即时跳转和重播</string>
     <string name="replay_genres_enabled_subtitle">向 Last.fm 请求艺人的流派信息，仅会发送艺人名称。</string>
     <string name="replay_genres_disabled_subtitle">关闭此项时，Replay 的流派图表将保持隐藏</string>
-    <string name="swipe_plays_next">滑动歌曲后将其设为下一首播放</string>
-    <string name="swipe_adds_to_queue">关闭后，滑动会将歌曲添加到播放队列末尾</string>
     <string name="import_backup_warning">这将用文件中的内容替换此设备上的设置和收听记录。如果想保留当前数据，请先将其导出。</string>
     <string name="youtube_music_account">YouTube Music 账号</string>
     <string name="tap_to_sign_in_google">点按以使用 Google 登录</string>
@@ -688,6 +680,8 @@
 
     <!-- Listen together -->
     <string name="listen_together">一起听</string>
+    <string name="party_member_left">%1$s 已离开派对</string>
+    <string name="party_ended_alone">没有其他人连接，你已离开派对</string>
     <string name="listen_together_subtitle">分享一个代码，同步播放同一首音乐</string>
     <string name="listen_together_in_party">派对中 · %1$s</string>
     <string name="listen_together_sign_in_footer">一起听需要账号，这样派对里的每个人都能看到还有谁在。</string>
@@ -790,7 +784,6 @@
 
     <string name="vietnamese">越南语</string>
 
-    <string name="miscellaneous_footer">启用后，从最近任务界面关闭应用也会停止音乐播放。</string>
 
 
     <plurals name="track_count_plural">
@@ -1100,8 +1093,6 @@
     <string name="hide_home_moods">Hide Find Your Mood</string>
     <string name="square_video_thumbnails">Square video thumbnails</string>
     <string name="square_video_thumbnails_subtitle">Show music videos as squares everywhere, including the player</string>
-    <string name="prefer_music_only">Prefer music-only version</string>
-    <string name="prefer_music_only_subtitle">Music videos play as their audio version, and the next track in the queue is converted ahead of time so Automix and crossfade work</string>
     <string name="smart_version_alignment">智能音频对齐</string>
     <string name="smart_version_alignment_subtitle">分析音频波形，精确匹配对应的播放时刻</string>
 
@@ -1314,19 +1305,21 @@
     <string name="spotify_disconnect">断开连接</string>
     <string name="spotify_empty_playlists">此账号没有播放列表</string>
     <string name="spotify_empty_tracks">此播放列表没有歌曲</string>
-    <string name="spotify_import_button">导入</string>
-    <string name="spotify_import_description">粘贴公开播放列表链接。歌曲将在 YouTube Music 上匹配。</string>
-    <string name="spotify_import_description_local">粘贴公开播放列表链接。歌曲将在 YouTube Music 上匹配并保存到本设备。</string>
+    <string name="spotify_import_button">导入播放列表</string>
+    <string name="spotify_import_tagline">将您喜爱的播放列表带到 Hello Music。</string>
+    <string name="spotify_import_body">粘贴任意公开的 Spotify 播放列表链接，以可用的最高音质畅听您喜爱的歌曲，可用时还包括无损音质。</string>
+    <string name="spotify_import_recommended">推荐</string>
+    <string name="spotify_import_recommended_body">先导入您自己的播放列表，让 Hello Music 更有家的感觉。</string>
     <string name="spotify_import_done">已导入“%1$s”</string>
     <string name="spotify_import_empty_playlist">此播放列表中没有歌曲</string>
     <string name="spotify_import_failed">无法导入播放列表：%1$s</string>
     <string name="spotify_import_fetching">正在读取 Spotify 播放列表…</string>
-    <string name="spotify_import_hint">open.spotify.com/playlist/…</string>
+    <string name="spotify_import_hint">粘贴 Spotify 播放列表链接</string>
     <string name="spotify_import_invalid">这不是 Spotify 播放列表链接。</string>
     <string name="spotify_import_local_fallback">无法在 YouTube Music 上创建，因此“%1$s”已保存到本设备。</string>
     <string name="spotify_import_matching">正在匹配歌曲 %1$d / %2$d</string>
     <string name="spotify_import_none">这些歌曲都未在 YouTube Music 上找到。</string>
-    <string name="spotify_import_title">导入 Spotify 播放列表</string>
+    <string name="spotify_import_title">从 Spotify 导入</string>
     <string name="spotify_import_unmatched">%1$d 首歌曲未在 YouTube Music 上找到</string>
     <string name="spotify_library_subtitle">你的 Spotify 播放列表</string>
     <string name="spotify_sign_in">使用 Spotify 登录</string>
@@ -1666,6 +1659,8 @@
     <string name="replay_sign_in_prompt">登录以查看你的收听统计</string>
     <string name="top_on_spotify">Spotify 热门</string>
     <string name="library_pin_limit">最多只能固定 %1$d 个项目</string>
+    <string name="artist_pinned_notice">已将你喜爱的艺人添加到资料库</string>
+    <string name="artist_unpinned_notice">已从资料库移除艺人</string>
     <string name="edit_categories">编辑类别</string>
     <string name="downloaded_music">已下载的音乐</string>
     <string name="library_songs_subtitle">在你的资料库中</string>
@@ -1685,16 +1680,18 @@
     <string name="menu_favorite">收藏</string>
     <string name="menu_undo_favorite">取消收藏</string>
     <string name="menu_save_moment">保存片段</string>
-    <string name="data_saver">省流量</string>
+    <string name="high_efficiency">高效率</string>
+    <string name="quality_low_data">AAC，流量消耗低</string>
     <string name="high_quality">高品质</string>
     <string name="hi_res_lossless">Hi-Res 无损</string>
     <string name="wifi_streaming">Wi-Fi 流媒体</string>
     <string name="mobile_data_streaming">移动数据流媒体</string>
-    <string name="quality_up_to_kbps">%1$s，最高 %2$d kbps</string>
     <string name="quality_up_to_lossless">%1$s，最高 %2$d 位/%3$d kHz</string>
     <string name="quality_data_header">一首 3 分钟歌曲的预计流量</string>
     <string name="quality_data_note">无损流媒体会消耗明显更多的流量。实际大小因歌曲而异。</string>
     <string name="quality_fallback_note">每个选项都是上限。如果歌曲没有该音质，将播放其下最好的音质，播放器会显示你实际听到的音质。</string>
+    <string name="quality_sources_note">来源有 AAC 和 ALAC 时会播放这些格式。没有时会改播最接近的格式，例如 Opus 或 FLAC，绝不会转码来冒充更高音质。</string>
+    <string name="quality_standard_note">你之前选的是“标准”，所以歌曲的流量消耗仍和以前差不多。轻触“高品质”即可用更多流量换取更好的音质。</string>
     <string name="quality_hardware_note">播放 48 kHz 以上的音频可能需要外置 DAC 等兼容硬件。大多数蓝牙连接会再次压缩音频。</string>
     <string name="about_lossless_audio">关于无损音频</string>
     <string name="about_lossless_what_title">什么是无损</string>
@@ -1706,25 +1703,13 @@
     <string name="about_lossless_hardware_title">耳机与 DAC</string>
     <string name="about_lossless_hardware">许多手机的扬声器和耳机输出最高只到 48 kHz，更高的采样率可能需要外置 USB DAC。即使歌曲本身无损，蓝牙通常也会再次压缩音频。</string>
     <string name="about_lossless_bit_perfect">比特完美输出会将无损歌曲原样送到受支持的 DAC。均衡器、响度归一化、空间音频、交叉淡化和 Automix 都会改变信号，因此启用时会被绕过。</string>
-    <string name="audio_info">音频信息</string>
-    <string name="audio_quality_settings">音质设置</string>
-    <string name="audio_info_source_quality">音源音质</string>
-    <string name="audio_info_container">容器</string>
-    <string name="audio_info_output_rate">输出采样率</string>
-    <string name="audio_info_bit_perfect">比特完美</string>
-    <string name="audio_info_resampling">重采样</string>
-    <string name="audio_info_processing">音频处理</string>
-    <string name="audio_info_bluetooth_codec">蓝牙编解码器</string>
-    <string name="audio_info_active">已启用</string>
-    <string name="audio_info_inactive">未启用</string>
-    <string name="audio_info_unverified">已请求，未验证</string>
-    <string name="audio_info_none">无</string>
-    <string name="audio_info_none_in_app">Hello Music 内无</string>
     <string name="audio_info_unknown">未知</string>
-    <string name="audio_info_note_dac">DAC 不支持此格式，因此歌曲会转换为它支持的最佳格式。</string>
-    <string name="audio_info_note_lossy">这首歌在音源处已被压缩，因此没有可供比特完美输出的原始数据。</string>
-    <string name="audio_info_note_processed">%1$s：会改变信号，因此播放不是比特完美。</string>
-    <string name="audio_info_note_bluetooth">蓝牙会再次压缩音频，因此播放不是比特完美。</string>
-    <string name="audio_info_note_depth">这首歌是 %1$d 位，但正以 16 位播放。使用 DAC 或有线耳机时，设置中的“%2$s”可保留完整位深。</string>
-    <string name="audio_info_note_off">要将无损歌曲原样送到 DAC，请在设置中打开“%1$s”。</string>
+    <string name="local_lossless_bridge">优先使用本地 FLAC</string>
+    <string name="local_lossless_bridge_detail">选择无损或高解析度无损音质时，优先播放手机上与 YouTube Music 歌曲匹配的 FLAC 文件。若未找到匹配文件，则照常在线播放。</string>
+    <string name="mood_mix_from_history">根据你的收听记录为你打造。</string>
+    <string name="mood_mix_from_library">根据你喜欢的歌曲和播放列表为你打造。</string>
+    <string name="mood_mix_from_mood">适合此刻心情的歌曲。听得越多，越合你的口味。</string>
+    <string name="recommended_for_you">为你推荐</string>
+    <string name="play_all">全部播放</string>
+    <string name="mood_mix_empty">还没有适合这种心情的歌曲。多听或多赞几首歌，或检查网络连接后重试。</string>
 </resources>

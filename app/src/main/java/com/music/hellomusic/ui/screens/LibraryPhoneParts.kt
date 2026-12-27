@@ -233,10 +233,12 @@ const val CACHE_FOLDER_BROWSE_ID = "local:cache"
 
 /**
  * Pins [item] to the top of the Library, or unpins it, and says so when there
- * is no room left. What every menu's Pin row does.
+ * is no room left. What every menu's Pin row does. False when it was refused.
  */
-fun togglePin(context: Context, item: PinnedItem) {
-    if (!LibraryPins.toggle(item)) {
+fun togglePin(context: Context, item: PinnedItem): Boolean {
+    val changed = LibraryPins.toggle(item)
+    if (!changed) {
         Toast.makeText(context, context.getString(R.string.library_pin_limit, MAX_PINS), Toast.LENGTH_SHORT).show()
     }
+    return changed
 }

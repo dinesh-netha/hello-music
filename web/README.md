@@ -10,7 +10,7 @@ The web player and its companion browser extension. The plan, and the decisions 
 | `docs/` | `apple-music-dom.md` (the design measurements), `kira-notes.md` (how the reference YouTube web client plays), `youtube-playback.md`, `youtube-signin.md`, `queue-and-player.md`, `lyrics.md`, `spotify-and-discord.md` |
 | `fixtures/` | Real captured responses for parser tests (see its README) |
 | `src-tauri/` | The Windows app (Tauri 2) and its native messaging host |
-| `scripts/` | `capture-fixtures.mjs`, `gen-desktop-icons.mjs`, `prepare-desktop.mjs` |
+| `scripts/` | `capture-fixtures.mjs`, `gen-desktop-icons.mjs`, `logo-png.mjs`, `prepare-desktop.mjs` |
 
 ## Setup
 
@@ -52,7 +52,7 @@ This builds both targets for release (they do not trust the dev server) and writ
 
 `VITE_EXTENSION_CHROME_URL`, `VITE_EXTENSION_FIREFOX_URL` and `VITE_EXTENSION_MANIFEST_URL` override those links, for example to point at store listings.
 
-The toolbar icons (`extension/public/icon/`) are rendered from `app/public/favicon.svg` by `corepack pnpm --dir web/extension icons`.
+The toolbar icons (`extension/public/icon/`) are made from the logo, `branding/logo.png`, by `corepack pnpm --dir web/extension icons`, and the desktop app's by `node web/scripts/gen-desktop-icons.mjs`.
 
 Then open `http://localhost:5173/extension`. It shows "Installed", with the version and the transport: **Direct** on Chromium (`externally_connectable`), **Page relay** on Firefox (content script).
 

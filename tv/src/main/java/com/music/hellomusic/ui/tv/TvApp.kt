@@ -12,12 +12,11 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.background
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -31,7 +30,6 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.focus.FocusDirection
@@ -709,23 +707,12 @@ private fun rememberAvatarUrl(viewModel: MainViewModel): String? {
     }
 }
 
-/** The Hello Music mark, for the few places that show the app itself. */
+/** The Hello Music logo, for the few places that show the app itself. */
 @Composable
 fun TvAppMark(modifier: Modifier = Modifier, size: androidx.compose.ui.unit.Dp = 96.dp) {
-    Box(
-        modifier = modifier
-            .size(size)
-            .clip(androidx.compose.foundation.shape.RoundedCornerShape(size * 0.225f))
-            .background(
-                Brush.linearGradient(listOf(Color(0xFFFF5468), Color(0xFFE3173A))),
-            ),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(
-            painter = painterResource(R.drawable.ic_logo),
-            contentDescription = "Hello Music",
-            tint = Color.White,
-            modifier = Modifier.size(size * 0.52f),
-        )
-    }
+    Image(
+        painter = painterResource(R.drawable.ic_tv_logo),
+        contentDescription = "Hello Music",
+        modifier = modifier.size(size),
+    )
 }

@@ -159,8 +159,8 @@ internal fun bitExactVerdict(
 }
 
 /**
- * Full audio playback pipeline inspection surface, opened from the "Audio Pipeline"
- * row at the bottom of [com.music.hellomusic.ui.player.AudioOutputSheet].
+ * Full audio playback pipeline inspection surface. Nothing opens it at present: the
+ * "Audio Pipeline" row that did was removed from the audio output sheet.
  *
  * Displays live, authoritative details for each stage in the audio pipeline:
  * Track Info -> Decoder -> Resampler -> DSP -> Output Device.

@@ -258,7 +258,6 @@
     <string name="appearance">모양</string>
     <string name="storage">저장공간</string>
     <string name="your_data">백업 및 복원</string>
-    <string name="miscellaneous">기타</string>
     <string name="lossless_hq_audio">무손실 / HQ 음원</string>
     <string name="on_wifi">Wi-Fi에서</string>
     <string name="on_mobile_data">모바일 데이터에서</string>
@@ -288,8 +287,6 @@
     <string name="hide_home_moods">Hide Find Your Mood</string>
     <string name="square_video_thumbnails">Square video thumbnails</string>
     <string name="square_video_thumbnails_subtitle">Show music videos as squares everywhere, including the player</string>
-    <string name="prefer_music_only">Prefer music-only version</string>
-    <string name="prefer_music_only_subtitle">Music videos play as their audio version, and the next track in the queue is converted ahead of time so Automix and crossfade work</string>
     <string name="smart_version_alignment">스마트 오디오 정렬</string>
     <string name="smart_version_alignment_subtitle">오디오 파형을 분석해 정확히 일치하는 재생 시점을 맞춥니다</string>
     <string name="equalizer">이퀄라이저</string>
@@ -384,7 +381,6 @@
     <string name="clear_song_cache_subtitle">다운로드한 오디오가 차지한 공간을 확보합니다</string>
     <string name="clear_image_cache">이미지 캐시 지우기</string>
     <string name="clear_image_cache_subtitle">앨범 아트워크가 차지한 공간을 확보합니다</string>
-    <string name="play_next_on_swipe">밀어서 다음에 재생</string>
     <string name="dont_repeat_songs">현재 세션에서는 다시 재생하지 않기</string>
     <string name="stop_music_on_close">최근 앱에서 닫으면 음악 중지</string>
     <string name="stop_music_on_close_subtitle">최근 앱 화면에서 민 경우 재생을 중지합니다</string>
@@ -409,7 +405,6 @@
     <string name="low">낮음</string>
     <string name="medium">보통</string>
     <string name="high">높음</string>
-    <string name="standard">표준</string>
     <string name="lossless">무손실</string>
     <string name="system">시스템</string>
     <string name="light">밝게</string>
@@ -691,9 +686,6 @@
     <string name="sources_order_footer">해당 소스에 음악이 없거나 연결할 수 없으면, Hello Music에서 다음 소스 연결을 시도합니다. YouTube보다 상위에 있는 소스에서 더 나은 버전을 제공하는 경우 기존 음원을 교체할 수 있습니다.</string>
     <string name="sources_order_header">소스, 이 순서로 연결 시도</string>
     <string name="sources_quality_capped">이 연결 환경에서는 고품질 이하로 설정되었기 때문에, 스트림을 제한에 맞추어 트랜스코딩합니다. 다운로드에는 영향을 주지 않습니다.</string>
-    <string name="jiosaavn_mismatch_warning">틀린 버전의 음악을 찾을 수도 있습니다. 위험을 감수할 수 있는 경우에만 켜세요.</string>
-    <string name="enable_jiosaavn">JioSaavn을 켜시겠습니까?</string>
-    <string name="enable_anyway">그래도 켜기</string>
     <string name="sources_subtitle">음원을 불러올 곳과 사용할 순서</string>
     <string name="source_matching">소스 매칭</string>
     <string name="upgrade_length_slack">음악 길이 허용오차</string>
@@ -904,8 +896,6 @@
     <string name="song_cache_limit_subtitle">빠르게 탐색하고 다시 듣기 위해 다운로드한 오디오를 저장소에 유지합니다</string>
     <string name="replay_genres_enabled_subtitle">Last.fm에 아티스트의 장르를 묻습니다. 아티스트의 이름만 전송합니다.</string>
     <string name="replay_genres_disabled_subtitle">이 설정을 끄면 리플레이 장르 차트가 숨겨집니다</string>
-    <string name="swipe_plays_next">곡을 밀어서 다음에 재생합니다</string>
-    <string name="swipe_adds_to_queue">끈 경우 곡을 밀면 대기열의 맨 끝에 추가합니다</string>
     <string name="import_backup_warning">이 기기의 설정과 감상 기록을 파일의 내용으로 교체하게 됩니다. 유지하고 싶다면 먼저 현재 데이터를 내보내세요.</string>
     <string name="youtube_music_account">YouTube Music 계정</string>
     <string name="tap_to_sign_in_google">눌러서 Google로 로그인</string>
@@ -946,6 +936,8 @@
 
     <!-- Listen together -->
     <string name="listen_together">함께 듣기</string>
+    <string name="party_member_left">%1$s님이 파티에서 나갔습니다</string>
+    <string name="party_ended_alone">연결된 사람이 없어 파티에서 나왔습니다</string>
     <string name="listen_together_subtitle">코드를 공유하고 같은 시간에, 같은 음악을 재생합니다</string>
     <string name="listen_together_in_party">파티 중 · %1$s</string>
     <string name="listen_together_sign_in_footer">함께 듣기를 이용하려면, 누가 들어왔는지 확인할 수 있도록 계정이 필요합니다.</string>
@@ -1048,7 +1040,6 @@
 
     <string name="vietnamese">베트남어</string>
 
-    <string name="miscellaneous_footer">켠 경우 최근 앱 화면에서 앱을 닫으면 음악 재생도 멈춥니다.</string>
 
     <string name="export_compatible_downloads">호환되는 다운로드 내보내기</string>
     <string name="sync_downloaded_playlists">재생목록 최신 상태로 유지</string>
@@ -1202,16 +1193,18 @@
     <string name="clear_song_cache_warning">캐시된 음악이 모두 지워지고 캐시된 음악 폴더가 비워집니다. 다음에 재생하면 다시 채워집니다.</string>
     <string name="import_spotify">Spotify 가져오기</string>
     <string name="import_spotify_subtitle">플레이리스트 링크에서 가져오기</string>
-    <string name="spotify_import_title">Spotify 플레이리스트 가져오기</string>
-    <string name="spotify_import_description">공개 플레이리스트 링크를 붙여넣으세요. 곡은 YouTube Music에 매칭합니다.</string>
-    <string name="spotify_import_description_local">공개 플레이리스트 링크를 붙여넣으세요. 곡은 YouTube Music 또는 이 기기에 저장된 곡에 매칭합니다.</string>
-    <string name="spotify_import_hint">open.spotify.com/playlist/…</string>
+    <string name="spotify_import_title">Spotify에서 가져오기</string>
+    <string name="spotify_import_tagline">좋아하는 재생목록을 Hello Music으로 가져오세요.</string>
+    <string name="spotify_import_body">공개 Spotify 재생목록 링크를 붙여넣고 좋아하는 노래를 이용 가능한 최고 음질로 즐기세요. 가능한 경우 무손실도 포함됩니다.</string>
+    <string name="spotify_import_recommended">추천</string>
+    <string name="spotify_import_recommended_body">먼저 내 재생목록을 가져와 Hello Music을 내 집처럼 만들어 보세요.</string>
+    <string name="spotify_import_hint">Spotify 재생목록 링크 붙여넣기</string>
     <string name="spotify_import_invalid">Spotify 플레이리스트 링크가 아닙니다.</string>
     <string name="spotify_import_fetching">Spotify 플레이리스트 읽는 중…</string>
     <string name="spotify_import_matching">곡 %1$d / %2$d 매칭 중</string>
     <string name="spotify_import_none">이 곡들은 YouTube Music에서 찾을 수 없습니다.</string>
     <string name="spotify_import_failed">플레이리스트 가져오기 실패: %1$s</string>
-    <string name="spotify_import_button">가져오기</string>
+    <string name="spotify_import_button">재생목록 가져오기</string>
     <string name="spotify_import_local_fallback">\'%1$s\' 항목을 YouTube Music에 생성할 수 없어, 대신 이 기기에 저장했습니다.</string>
     <string name="spotify_import_done">\'%1$s\' 항목을 가져왔습니다</string>
     <string name="spotify_import_unmatched">%1$d곡은 YouTube Music에서 찾을 수 없었습니다</string>
@@ -1542,6 +1535,8 @@
     <string name="replay_sign_in_prompt">감상 통계를 보려면 로그인하세요</string>
     <string name="top_on_spotify">Spotify 인기</string>
     <string name="library_pin_limit">최대 %1$d개까지 고정할 수 있습니다</string>
+    <string name="artist_pinned_notice">좋아하는 아티스트를 라이브러리에 추가했습니다</string>
+    <string name="artist_unpinned_notice">아티스트를 라이브러리에서 삭제했습니다</string>
     <string name="edit_categories">카테고리 편집</string>
     <string name="downloaded_music">다운로드한 음악</string>
     <string name="library_songs_subtitle">내 보관함</string>
@@ -1561,16 +1556,18 @@
     <string name="menu_favorite">즐겨찾기</string>
     <string name="menu_undo_favorite">즐겨찾기 취소</string>
     <string name="menu_save_moment">순간 저장</string>
-    <string name="data_saver">데이터 절약</string>
+    <string name="high_efficiency">고효율</string>
+    <string name="quality_low_data">데이터 사용량이 적은 AAC</string>
     <string name="high_quality">고음질</string>
     <string name="hi_res_lossless">고해상도 무손실</string>
     <string name="wifi_streaming">Wi-Fi 스트리밍</string>
     <string name="mobile_data_streaming">모바일 데이터 스트리밍</string>
-    <string name="quality_up_to_kbps">%1$s 최대 %2$d kbps</string>
     <string name="quality_up_to_lossless">%1$s 최대 %2$d비트/%3$d kHz</string>
     <string name="quality_data_header">3분 길이 노래의 예상 데이터</string>
     <string name="quality_data_note">무손실 스트리밍은 데이터를 훨씬 많이 사용합니다. 실제 크기는 노래마다 다릅니다.</string>
     <string name="quality_fallback_note">각 옵션은 최대치입니다. 해당 음질이 없는 노래는 그 아래에서 가장 좋은 음질로 재생되며, 플레이어에는 실제로 듣고 있는 음질이 표시됩니다.</string>
+    <string name="quality_sources_note">소스에 AAC와 ALAC가 있으면 해당 형식으로 재생됩니다. 없으면 Opus나 FLAC처럼 가장 가까운 형식이 재생되며, 더 좋아 보이도록 변환하지 않습니다.</string>
+    <string name="quality_standard_note">이전에 표준을 사용했기 때문에 데이터 사용량은 예전과 거의 같습니다. 데이터를 더 쓰고 더 좋은 소리로 들으려면 고음질을 탭하세요.</string>
     <string name="quality_hardware_note">48 kHz를 넘는 재생에는 외장 DAC 같은 호환 기기가 필요할 수 있습니다. 대부분의 블루투스 연결은 오디오를 다시 압축합니다.</string>
     <string name="about_lossless_audio">무손실 오디오 정보</string>
     <string name="about_lossless_what_title">무손실이란</string>
@@ -1582,25 +1579,13 @@
     <string name="about_lossless_hardware_title">헤드폰과 DAC</string>
     <string name="about_lossless_hardware">많은 휴대폰 스피커와 헤드폰 출력은 48 kHz까지이므로 그 이상은 외장 USB DAC가 필요할 수 있습니다. 노래가 무손실이어도 블루투스는 보통 오디오를 다시 압축합니다.</string>
     <string name="about_lossless_bit_perfect">비트 퍼펙트 출력은 무손실 노래를 지원되는 DAC로 그대로 보냅니다. 이퀄라이저, 음량 평준화, 공간 음향, 크로스페이드, Automix는 신호를 바꾸므로 활성화된 동안 우회됩니다.</string>
-    <string name="audio_info">오디오 정보</string>
-    <string name="audio_quality_settings">오디오 음질 설정</string>
-    <string name="audio_info_source_quality">소스 음질</string>
-    <string name="audio_info_container">컨테이너</string>
-    <string name="audio_info_output_rate">출력 샘플 레이트</string>
-    <string name="audio_info_bit_perfect">비트 퍼펙트</string>
-    <string name="audio_info_resampling">리샘플링</string>
-    <string name="audio_info_processing">오디오 처리</string>
-    <string name="audio_info_bluetooth_codec">블루투스 코덱</string>
-    <string name="audio_info_active">활성</string>
-    <string name="audio_info_inactive">비활성</string>
-    <string name="audio_info_unverified">요청됨, 확인되지 않음</string>
-    <string name="audio_info_none">없음</string>
-    <string name="audio_info_none_in_app">Hello Music에서는 없음</string>
     <string name="audio_info_unknown">알 수 없음</string>
-    <string name="audio_info_note_dac">DAC가 이 형식을 지원하지 않아 지원하는 가장 좋은 형식으로 변환됩니다.</string>
-    <string name="audio_info_note_lossy">이 노래는 소스에서 이미 압축되어 있어 비트 퍼펙트로 보낼 원본이 없습니다.</string>
-    <string name="audio_info_note_processed">%1$s: 신호를 바꾸므로 비트 퍼펙트 재생이 아닙니다.</string>
-    <string name="audio_info_note_bluetooth">블루투스가 오디오를 다시 압축하므로 비트 퍼펙트 재생이 아닙니다.</string>
-    <string name="audio_info_note_depth">이 노래는 %1$d비트이지만 16비트로 재생되고 있습니다. DAC나 유선 헤드폰에서는 설정의 \"%2$s\"로 전체 비트 심도를 유지할 수 있습니다.</string>
-    <string name="audio_info_note_off">무손실 노래를 DAC로 그대로 보내려면 설정에서 \"%1$s\"을(를) 켜세요.</string>
+    <string name="local_lossless_bridge">기기의 FLAC 우선 재생</string>
+    <string name="local_lossless_bridge_detail">무손실 또는 고해상도 무손실을 선택하면 YouTube Music 곡과 일치하는 휴대전화의 FLAC 파일을 재생합니다. 일치하는 파일이 없으면 평소처럼 스트리밍합니다.</string>
+    <string name="mood_mix_from_history">감상 기록을 바탕으로 골랐어요.</string>
+    <string name="mood_mix_from_library">좋아요와 플레이리스트를 바탕으로 골랐어요.</string>
+    <string name="mood_mix_from_mood">이 기분에 어울리는 노래예요. 들을수록 내 취향에 가까워져요.</string>
+    <string name="recommended_for_you">회원님을 위한 추천</string>
+    <string name="play_all">모두 재생</string>
+    <string name="mood_mix_empty">아직 이 기분에 맞는 노래가 없어요. 노래를 더 듣거나 좋아요를 누르거나, 연결을 확인하고 다시 시도하세요.</string>
 </resources>

@@ -4,6 +4,12 @@ package com.music.hellomusic.data
 enum class QualityKind { UNKNOWN, COMPRESSED, HIGH_QUALITY, LOSSLESS, HI_RES_LOSSLESS, DOLBY_ATMOS }
 
 /**
+ * The names a listener sees for what is playing. Compressed audio is
+ * [HIGH_QUALITY] from [NerdStats.HI_QUALITY_KBPS] up and [HIGH_EFFICIENCY] below.
+ */
+enum class QualityLevel { HIGH_EFFICIENCY, HIGH_QUALITY, LOSSLESS, HI_RES_LOSSLESS, DOLBY_ATMOS }
+
+/**
  * What to call the stream that is playing.
  *
  * [text] is the wording for [QualityKind.COMPRESSED] — "AAC 256 kbps" — which
@@ -39,6 +45,24 @@ data class QualityBadge(val kind: QualityKind, val text: String? = null) {
                 kbps != null -> QualityBadge(QualityKind.COMPRESSED, "$kbps kbps")
                 else -> UNKNOWN
             }
+        }
+
+        /**
+         * The quality level the measured stream belongs to, without codec or
+         * figures. Null while its bitrate isn't measured, a guess included.
+         */
+        fun levelOf(stats: NerdStats.Snapshot?): QualityLevel? = when (of(stats).kind) {
+            QualityKind.DOLBY_ATMOS -> QualityLevel.DOLBY_ATMOS
+            QualityKind.HI_RES_LOSSLESS -> QualityLevel.HI_RES_LOSSLESS
+            QualityKind.LOSSLESS -> QualityLevel.LOSSLESS
+            QualityKind.HIGH_QUALITY -> QualityLevel.HIGH_QUALITY
+            QualityKind.UNKNOWN -> null
+            QualityKind.COMPRESSED -> stats
+                ?.bitrateKbps
+                ?.takeIf { it > 0 && stats.bitrateProvenance != TelemetryProvenance.DERIVED }
+                ?.let {
+                    if (it >= NerdStats.HI_QUALITY_KBPS) QualityLevel.HIGH_QUALITY else QualityLevel.HIGH_EFFICIENCY
+                }
         }
     }
 }

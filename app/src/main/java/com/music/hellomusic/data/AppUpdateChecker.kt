@@ -72,6 +72,8 @@ object AppUpdateChecker {
         val title: String = "",
         val description: String? = null,
         val features: List<String> = emptyList(),
+        /** The picture over "what's new", when the release has one. */
+        val imageUrl: String? = null,
         /** This build is older than a mandatory release: it must update to carry on. */
         val mandatory: Boolean = false,
         val versionCode: Int? = null,
@@ -269,6 +271,7 @@ object AppUpdateChecker {
             title = str("title").orEmpty(),
             description = description,
             features = features,
+            imageUrl = str("imageUrl")?.takeIf { it.startsWith("https://") },
             mandatory = mandatory,
             versionCode = versionCode,
         )

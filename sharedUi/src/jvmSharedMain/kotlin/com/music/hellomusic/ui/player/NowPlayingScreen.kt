@@ -108,8 +108,10 @@ import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.layout.positionOnScreen
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.lerp
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -118,6 +120,7 @@ import androidx.compose.ui.zIndex
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.Color
@@ -145,6 +148,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.isSpecified
@@ -533,12 +537,37 @@ private var lastControlSpread: Dp = 0.dp
  */
 private var lastHeroSettled = false
 
+/** The share of the way up from the mini player the artwork's shadow comes in over. */
+private const val DOCK_SHADOW_RUN = 0.04f
+
+/** The player's top corners while it is anywhere below fully open. */
+private val DOCKED_CORNER = 20.dp
+
 /**
- * How much of the sheet's travel the rest of the player has gone by before
- * the artwork arrives at the mini player: it is fully faded with this share of
- * the way still to go.
+ * The player's shape on its way up or down: rounded along the top only. One
+ * plain rounded rectangle that runs on below the screen, rather than one with
+ * two square corners, which the renderer can't clip to without a mask.
  */
-private const val DOCK_FADE_LEAD = 0.15f
+private object DockedPlayerShape : Shape {
+    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline {
+        val radius = with(density) { DOCKED_CORNER.toPx() }
+        return Outline.Rounded(
+            RoundRect(0f, 0f, size.width, size.height + radius, CornerRadius(radius)),
+        )
+    }
+}
+
+/**
+ * How far off the straight line from the mini player's cover the artwork is,
+ * before the blend towards [open] takes its share: down and inwards by half of
+ * what it still has to grow. The cover swings out from the bar's end and up,
+ * as Apple Music's does, instead of sliding along a ruler.
+ */
+private fun dockDrift(open: Rect, mini: Rect, t: Float): Offset {
+    val growth = minOf(open.width - mini.width, open.height - mini.height).coerceAtLeast(0f)
+    val drift = growth / 2f * (1f - t)
+    return Offset(if (mini.center.x > open.center.x) -drift else drift, drift)
+}
 
 /** The least the faded player is drawn at while docking — see the player's fade. */
 private const val DOCK_FADE_FLOOR = 1f / 255f
@@ -563,8 +592,8 @@ private class DockFrame {
     var miniInBox: Rect? = null
     /** The sheet's offset this frame, in the whole pixels it is placed at. */
     var offset = 0f
-    /** How much of that the artwork rides — see `dockRide`. */
-    var ride = 0f
+    /** The artwork's swing off the straight line this frame — see [dockDrift]. */
+    var drift = Offset.Zero
     /** The sleeve as laid out, in the same box. */
     var sleeve: Rect = Rect.Zero
     /**
@@ -1010,7 +1039,6 @@ fun NowPlayingScreen(
     val playerHaze = remember { HazeState() }
     // Only sibling backdrop/list sources: queue actions never capture themselves.
     val queueHaze = remember { HazeState() }
-    var showAudioPipeline by remember { mutableStateOf(false) }
     var showCast by remember { mutableStateOf(false) }
     var showAudioOutput by remember { mutableStateOf(false) }
     var showVideoQuality by remember { mutableStateOf(false) }
@@ -1064,6 +1092,11 @@ fun NowPlayingScreen(
         ?.nowPlayingRendition(fullCanvasWindow)
     val coverEntry = remember(song.videoId, song.queueEntryId, queue, queueIndex) {
         coverOccurrence(song, queue, queueIndex)
+    }
+    // The video settles in over the artwork rather than cutting to it.
+    val videoEntrance = remember(song.videoId, videoMode) { Animatable(if (videoMode) 0f else 1f) }
+    LaunchedEffect(videoEntrance) {
+        videoEntrance.animateTo(1f, spring(dampingRatio = 0.9f, stiffness = Spring.StiffnessLow))
     }
     // Whether the picture has a frame on screen; the still frame shows until then.
     var videoRendered by remember(song.videoId) { mutableStateOf(false) }
@@ -1344,7 +1377,7 @@ fun NowPlayingScreen(
     val currentLyricsOffsetOpen by rememberUpdatedState(lyricsOffsetOpen)
     val overlayOpen = remember {
         derivedStateOf {
-            currentMenuOpen() || showAudioPipeline || showCast || AudioInfoRequest.open || showAudioOutput || showVideoQuality ||
+            currentMenuOpen() || showCast || AudioInfoRequest.open || showAudioOutput || showVideoQuality ||
                 showSongInfo || showLyricsProviders || showListenTogetherMembers || lyricsShare != null || currentLyricsOffsetOpen
         }
     }
@@ -1443,8 +1476,6 @@ fun NowPlayingScreen(
     PlayerBackHandler(enabled = showLyricsProviders) { showLyricsProviders = false }
 
     PlayerBackHandler(enabled = showListenTogetherMembers) { showListenTogetherMembers = false }
-
-    PlayerBackHandler(enabled = showAudioPipeline) { showAudioPipeline = false }
 
     PlayerBackHandler(enabled = showCast) { showCast = false }
 
@@ -1897,8 +1928,8 @@ fun NowPlayingScreen(
             else -> infoTransition.cancelDrag()
         }
     }
-    val skipSwipeGesture = Modifier.pointerInput(showAudioPipeline, showCast, panelScrolling, controlsLocked, queueOpen) {
-        if (showAudioPipeline || showCast || panelScrolling || queueOpen) return@pointerInput
+    val skipSwipeGesture = Modifier.pointerInput(showCast, panelScrolling, controlsLocked, queueOpen) {
+        if (showCast || panelScrolling || queueOpen) return@pointerInput
         var total = 0f
         var acceptsDrag = false
         detectHorizontalDragGestures(
@@ -1996,7 +2027,6 @@ fun NowPlayingScreen(
                 hazeState = playerHaze,
                 accountName = accountName,
                 onDismiss = { showAudioOutput = false },
-                onOpenPipeline = { showAudioPipeline = true },
                 onOpenCast = { showCast = true },
             )
         }
@@ -2024,13 +2054,6 @@ fun NowPlayingScreen(
                 onAudioQualitySettings()
             },
         )
-        if (showAudioPipeline) {
-            AudioPipelineDialog(
-                hazeState = playerHaze,
-                isPlaying = isPlaying,
-                onDismiss = { showAudioPipeline = false },
-            )
-        }
         if (showCast) {
             PlayerPlatform.host.CastDialog(
                 hazeState = playerHaze,
@@ -2163,9 +2186,9 @@ fun NowPlayingScreen(
     // the trip, as for the collapse into the lyrics or the queue; a paused
     // clip keeps its last frame, so nothing blinks.
     val dockMoving by remember { derivedStateOf { docking() } }
-    // The rest of the player gets out of the way a little ahead of the artwork,
-    // so the cover lands on the bar rather than on a ghost of the player.
-    val dockFade: () -> Float = { ((dockT() - DOCK_FADE_LEAD) / (1f - DOCK_FADE_LEAD)).coerceIn(0f, 1f) }
+    // The rest of the player is exactly as solid as it is open, the page
+    // showing through it the whole way up.
+    val dockFade: () -> Float = dockT
     val clipTransitionAlpha: () -> Float = { (1f - 2f * p()).coerceIn(0f, 1f) * dockFade() }
 
     // The clip's own frame, standing in for it while the sleeve moves — so
@@ -2314,7 +2337,12 @@ fun NowPlayingScreen(
         // way home the cover went on being drawn from a stale recording,
         // bigger and higher than the bar's. One step of 255 is nothing to
         // look at and keeps the subtree drawing.
-        .graphicsLayer { alpha = if (docking()) dockFade().coerceAtLeast(DOCK_FADE_FLOOR) else 1f }
+        .graphicsLayer {
+            val moving = docking()
+            alpha = if (moving) dockFade().coerceAtLeast(DOCK_FADE_FLOOR) else 1f
+            shape = if (moving) DockedPlayerShape else RectangleShape
+            clip = moving
+        }
 
     // The ⋯ menu's frost for the drawers and popups over the player — see
     // [FrostedPlayerFrame], which records the player for it and draws them
@@ -2374,6 +2402,7 @@ fun NowPlayingScreen(
                         ) {
                             PlaybackQualityLabel(
                                 song = song,
+                                loading = isLoading || audioVersionSwitching,
                                 modifier = Modifier
                                     .align(Alignment.Center)
                                     .padding(horizontal = 8.dp),
@@ -2415,10 +2444,8 @@ fun NowPlayingScreen(
             //
             // Unlike the portrait sleeve, this one keeps its layout and is carried:
             // it is square and so is the cover, so a move and a scale take it the
-            // whole way, with nothing about the picture's crop to re-lay out. It
-            // rides as much of the sheet's travel as it can without passing the
-            // cover — the same share, for the same reason, as the portrait
-            // sleeve's `dockRide`.
+            // whole way, with nothing about the picture's crop to re-lay out. On
+            // the same path as the portrait sleeve — see [dockDrift].
             fun landscapeDockPose(): LandscapeDockPose? {
                 if (dock == null) return null
                 val t = dockT()
@@ -2427,14 +2454,12 @@ fun NowPlayingScreen(
                 val host = dockFrame.host?.takeIf { it.isAttached } ?: return null
                 val sleeve = dockFrame.landscapeArt?.takeIf { it.isAttached } ?: return null
                 val offset = (dock.offset() ?: return null).toInt().toFloat()
-                val travel = dock.sheetTravel.takeIf { it > 0f } ?: return null
                 if (sleeve.size.width <= 0) return null
                 val open = Rect(
                     offset = anchor + host.localPositionOf(sleeve, Offset.Zero),
                     size = Size(sleeve.size.width.toFloat(), sleeve.size.height.toFloat()),
                 )
-                val ride = ((mini.top - open.top) / travel).coerceIn(0f, 1f)
-                val rect = lerp(mini, open.translate(0f, offset * ride), t)
+                val rect = lerp(mini, open.translate(dockDrift(open, mini, t)), t)
                 // In the player's own pixels, where it sits this frame.
                 return LandscapeDockPose(
                     left = rect.left - anchor.x,
@@ -2564,6 +2589,7 @@ fun NowPlayingScreen(
                                             .graphicsLayer {
                                                 shape = landscapeArtShape()
                                                 clip = true
+                                                alpha = videoEntrance.value.coerceIn(0f, 1f)
                                             }
                                             .background(Color.Black),
                                     ) {
@@ -2663,6 +2689,7 @@ fun NowPlayingScreen(
                                 ) {
                                     PlaybackQualityLabel(
                                         song = song,
+                                        loading = isLoading || audioVersionSwitching,
                                         modifier = Modifier
                                             .align(Alignment.Center)
                                             .padding(horizontal = 8.dp),
@@ -3088,7 +3115,7 @@ fun NowPlayingScreen(
                 // A subview replaces that hero with the blurred artwork backdrop, so it gets
                 // only a modest floor rather than an opaque status-bar surface.
                 val playerSubviewOpen = lyricsOpen || queueOpen || lyricsOffsetOpen ||
-                    showAudioPipeline || showCast || AudioInfoRequest.open || showAudioOutput || showVideoQuality || showSongInfo || showLyricsProviders ||
+                    showCast || AudioInfoRequest.open || showAudioOutput || showVideoQuality || showSongInfo || showLyricsProviders ||
                     lyricsShare != null
                 val topGradientAlpha = if (playerSubviewOpen) {
                     maxOf(artworkStatusScrimAlpha, SUBVIEW_STATUS_SCRIM_MIN_ALPHA)
@@ -3334,8 +3361,8 @@ fun NowPlayingScreen(
                             // half second lying across a list the finger was already
                             // scrolling.
                             .onGloballyPositioned { dismissBandSpace = it }
-                            .pointerInput(showAudioPipeline, showCast, panelScrolling) {
-                                if (showAudioPipeline || showCast || panelScrolling) return@pointerInput
+                            .pointerInput(showCast, panelScrolling) {
+                                if (showCast || panelScrolling) return@pointerInput
                                 awaitEachGesture {
                                     // Unconsumed on purpose, as the blanket version was:
                                     // the collapsed sleeve's own clickable — the way back
@@ -3706,35 +3733,16 @@ fun NowPlayingScreen(
                                 -(anchor.y + dockFrame.offset - bannerTopPx),
                             )
                         }
-                        // How much of the sheet's own travel the artwork rides on its
-                        // way between the player and the cover.
-                        //
-                        // Riding all of it — blending from the cover to where the sleeve
-                        // sits on the moving sheet — sent the cover past its mark: that
-                        // end of the blend is off the bottom of the screen as the sheet
-                        // goes, and for the last stretch it dragged the artwork a good
-                        // twenty pixels below the bar before it climbed back. Riding
-                        // none of it leaves the artwork standing still under a finger
-                        // dragging the player down. This much is the most it can ride and
-                        // still never pass the cover — it lands tangentially, its speed
-                        // run down to nothing exactly on the cover — and on the way it
-                        // still follows the finger most of the way.
-                        //
-                        // Worked out off the sleeve, once a frame, and shared with the
-                        // tile inside it so the two travel together.
-                        fun dockRide(sleeve: Rect, mini: Rect): Float {
-                            val travel = dock?.sheetTravel ?: return 0f
-                            if (travel <= 0f) return 0f
-                            // The cover's distance below where the sleeve sits with the
-                            // sheet fully open, as a share of the sheet's travel.
-                            return ((mini.top + dockFrame.offset - sleeve.top) / travel).coerceIn(0f, 1f)
-                        }
                         // A rect of the sleeve's, carried as far towards the cover as
-                        // the sheet has gone.
+                        // the sheet has gone. Both ends stand still on screen, the
+                        // sheet's own movement taken back out, so the artwork can't
+                        // pass the cover on its way home. The drift is worked out off
+                        // the sleeve, once a frame, and shared with the tile inside it
+                        // so the two travel together.
                         fun towardsDock(rect: Rect, mini: Rect?): Rect {
                             if (mini == null) return rect
-                            val unridden = dockFrame.offset * (1f - dockFrame.ride)
-                            return lerp(mini, rect.translate(0f, -unridden), dockT())
+                            val drift = dockFrame.drift
+                            return lerp(mini, rect.translate(drift.x, drift.y - dockFrame.offset), dockT())
                         }
                         // The banner's dissolve, firmed up into the cover's hard edge as
                         // it docks.
@@ -3765,7 +3773,7 @@ fun NowPlayingScreen(
                                     // within this, and for the player's own draw.
                                     val mini = miniInBox()
                                     val open = sleeveRect()
-                                    if (mini != null) dockFrame.ride = dockRide(open, mini)
+                                    if (mini != null) dockFrame.drift = dockDrift(open, mini, dockT())
                                     val rect = towardsDock(open, mini)
                                     dockFrame.miniInBox = mini
                                     dockFrame.sleeve = rect
@@ -3842,11 +3850,12 @@ fun NowPlayingScreen(
                                     // the first. Only cast it once there's actually art,
                                     // and only as a card: the banner has no edge to cast
                                     // one from, so it comes in over the second half of a
-                                    // collapse, once the dissolve has all but gone. Let
-                                    // go of on the way to the mini player, whose cover
-                                    // sits flat in its bar.
+                                    // collapse, once the dissolve has all but gone. Kept
+                                    // over the page on the way to the mini player, and
+                                    // let go of only at the bar, whose cover sits flat.
                                     shadowElevation = if (coverLoaded()) {
-                                        10.dp.toPx() * (1f - 2f * shown).coerceAtLeast(0f) * dockT()
+                                        10.dp.toPx() * (1f - 2f * shown).coerceAtLeast(0f) *
+                                            (dockT() / DOCK_SHADOW_RUN).coerceIn(0f, 1f)
                                     } else {
                                         0f
                                     }
@@ -4192,7 +4201,10 @@ fun NowPlayingScreen(
                                             layout(width, height) { placeable.placeRelative(0, 0) }
                                         }
                                         .graphicsLayer {
-                                            alpha = (1f - p() * 2f).coerceIn(0f, 1f)
+                                            val entrance = videoEntrance.value.coerceIn(0f, 1f)
+                                            alpha = (1f - p() * 2f).coerceIn(0f, 1f) * entrance
+                                            scaleX = 0.94f + 0.06f * entrance
+                                            scaleY = scaleX
                                             translationX = swipeSettle.value * (1f - p())
                                         },
                                 ) {
@@ -4781,6 +4793,7 @@ fun NowPlayingScreen(
                     ) {
                         PlaybackQualityLabel(
                             song = song,
+                            loading = isLoading || audioVersionSwitching,
                             modifier = Modifier
                                 .align(Alignment.Center)
                                 .padding(horizontal = 8.dp),

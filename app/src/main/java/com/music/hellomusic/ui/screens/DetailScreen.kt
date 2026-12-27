@@ -1,11 +1,20 @@
 package com.music.hellomusic.ui.screens
 
+import com.music.hellomusic.ui.components.SongSwipe
+import com.music.hellomusic.ui.components.SwipeToQueueBox
 import com.music.hellomusic.ui.components.trackArtSize
 import android.os.Build
 import com.music.hellomusic.R
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.AnimationSpec
+import androidx.compose.animation.core.snap
+import androidx.compose.foundation.Image
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.graphics.toArgb
+import com.music.hellomusic.ui.theme.TINT_FADE_MS
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -30,7 +39,6 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -70,6 +78,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -81,13 +91,16 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.BlurredEdgeTreatment
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.BlurEffect
+import androidx.compose.ui.graphics.TileMode
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.graphics.CompositingStrategy
@@ -109,11 +122,12 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.border
+import androidx.compose.foundation.rememberOverscrollEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import coil3.compose.LocalPlatformContext
@@ -122,7 +136,9 @@ import coil3.request.ImageRequest
 import coil3.request.transformations
 import androidx.compose.runtime.mutableIntStateOf
 import kotlinx.coroutines.delay
+import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.Album
@@ -139,7 +155,7 @@ import com.music.hellomusic.data.canvas.appleCatalogue
 import com.music.hellomusic.data.canvas.ArtistSignature
 import com.music.hellomusic.data.canvas.ArtistSignatureRepository
 import com.music.hellomusic.data.canvas.SignatureInkTransformation
-import com.music.hellomusic.data.canvas.keyColors
+import com.music.hellomusic.data.canvas.clipColors
 import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
 import dev.chrisbanes.haze.materials.HazeMaterials
 import com.music.hellomusic.data.canvas.CanvasArtwork
@@ -156,6 +172,11 @@ import com.music.hellomusic.data.settings.SongSort
 import com.music.hellomusic.data.model.Song
 import com.music.hellomusic.data.model.SubscriptionState
 import com.music.hellomusic.data.model.UiState
+import com.music.hellomusic.data.canvas.ArtistPoster
+import com.music.hellomusic.data.canvas.ArtistPosters
+import androidx.compose.runtime.snapshotFlow
+import kotlinx.coroutines.flow.first
+import com.music.hellomusic.data.model.artistPhoto
 import com.music.hellomusic.data.model.artworkAt
 import com.music.hellomusic.data.model.durationMillis
 import com.music.hellomusic.data.model.playingRowMatcher
@@ -175,7 +196,9 @@ import com.music.hellomusic.ui.components.libraryGrid
 import com.music.hellomusic.ui.components.lightweightLiquidGlass
 import com.music.hellomusic.ui.components.thumbnailBorder
 import com.music.hellomusic.ui.components.detailSkeleton
+import com.music.hellomusic.ui.components.TopBarContentHeight
 import com.music.hellomusic.ui.components.topBarContentPadding
+import com.music.hellomusic.ui.components.topBarHeight
 import com.music.hellomusic.ui.components.trackColumnWidth
 import com.music.hellomusic.ui.haptics.Haptic
 import com.music.hellomusic.ui.haptics.rememberHaptics
@@ -184,7 +207,9 @@ import com.music.hellomusic.ui.graphics.FADE_CURVE_STOPS
 import com.music.hellomusic.ui.graphics.smootherStep
 import com.music.hellomusic.ui.player.CanvasArtworkPlayer
 import com.music.hellomusic.ui.theme.ArtworkPalette
+import com.music.hellomusic.ui.utils.rememberStretchOverscroll
 import com.music.hellomusic.ui.theme.rememberArtworkPalette
+import com.music.hellomusic.ui.theme.stableStatusBarInsets
 import kotlin.math.roundToInt
 import java.util.Locale
 
@@ -192,7 +217,7 @@ private const val MAX_ARTIST_SONGS = 20
 private const val SONGS_PER_COLUMN = 4
 private const val ARTIST_ROW_MAX_ITEMS = 5
 
-/** The artist photo, very slightly taller than it is wide. */
+/** The room an artist's header takes, very slightly taller than it is wide. The photo itself is square. */
 private const val ARTIST_PHOTO_RATIO = 0.95f
 
 /** The framed sleeve on a release page, as a fraction of the page width. */
@@ -295,8 +320,9 @@ private fun String.looksLikeCredit() = CREDIT_SEPARATOR.containsMatchIn(this)
  *
  * A release is one layer: the list, sleeve and all, on a flat colour. An
  * artist page adds [PageBackground] under it — the photograph, dissolving into
- * the tint — since that picture runs edge to edge up under the bar. Nothing in
- * either is re-blurred while the page scrolls.
+ * the tint — since that picture runs edge to edge up under the bar. It hangs
+ * back as the page scrolls over it and dissolves on the way, see
+ * [ArtistArtworkMotion].
  */
 @Composable
 fun DetailScreen(
@@ -305,7 +331,7 @@ fun DetailScreen(
     isPlaying: Boolean,
     onSongClick: (List<Song>, Int) -> Unit,
     onSongLongPress: (Song) -> Unit,
-    onSongSwipe: (Song) -> Unit,
+    onSongSwipe: (Song, SongSwipe) -> Unit,
     onShuffle: (List<Song>) -> Unit,
     /** The Play button: the songs from the top, in order. */
     onPlay: (List<Song>) -> Unit,
@@ -392,10 +418,10 @@ fun DetailScreen(
     // item; it is read off the album once, as soon as the card is known.
     val topReleaseId = if (isArtist) page.sections.topRelease()?.browseId else null
     LaunchedEffect(topReleaseId) { topReleaseId?.let { onLoadReleaseLibrary?.invoke(it) } }
-    // Apple Music's hero photo and title logo for this artist, found by name and
-    // confirmed by a shared title in both catalogues — so it waits for the
-    // page's songs. Null until (and unless) it arrives; the YouTube header
-    // stands in meanwhile.
+    // Apple Music's title logo and moving picture for this artist, found by
+    // name and confirmed by a shared title in both catalogues — so it waits for
+    // the page's songs. Their photograph is looked up apart from these, being
+    // wanted sooner: see [ArtistPosters].
     var appleArt by remember(page.browseId) {
         mutableStateOf(if (isArtist) AppleArtistArtRepository.cached(page.browseId) else null)
     }
@@ -436,10 +462,50 @@ fun DetailScreen(
             if (signature != null) return@LaunchedEffect
         }
     }
+    // Animated cover art on the header, the same feature the player has.
+    // Albums and artists only: a playlist's artwork is a collage, which nobody
+    // publishes a canvas for.
+    val canvasEnabled by AppSettings.animatedCanvas.collectAsStateWithLifecycle()
+    // An artist's photograph, its melted foot and the page's colours go up in
+    // the same frame: see [ArtistOpening].
+    //
+    // The photograph is Apple Music's where it has one that is surely them, and
+    // their profile picture where not. Which of the two is settled before
+    // either goes up, so that a page never changes its picture while it is read.
+    var poster by remember(page.browseId) { mutableStateOf(if (isArtist) ArtistPosters.cached(page.browseId) else null) }
+    val latestPage by rememberUpdatedState(page)
+    LaunchedEffect(page.browseId, page.title, nameSettled) {
+        // Opened from a link, the page has no name to ask by until it has loaded.
+        if (page.title.isBlank()) return@LaunchedEffect
+        if (!isArtist || !nameSettled || !ArtistPosters.isStale(page.browseId)) return@LaunchedEffect
+        val found = ArtistPosters.find(page.browseId, page.title) {
+            snapshotFlow { latestPage }.first { it.songs !is UiState.Loading }.appleCatalogue()
+        }
+        if (poster == null) poster = found ?: ArtistPoster(null)
+    }
+    val artistPhoto = if (isArtist) poster?.let { it.url ?: page.thumbnailUrl.artistPhoto() } else null
+    val photoComing = isArtist && (poster == null || artistPhoto != null)
+    val opener = rememberArtistOpener(page.browseId, artistPhoto)
+    val opened = opener.opening
     val palette = rememberArtworkPalette(
-        imageUrl = appleArt?.heroUrl ?: page.thumbnailUrl,
-        keyColors = appleArt?.keyColors(),
+        imageUrl = if (isArtist) opened?.url ?: artistPhoto else page.thumbnailUrl,
+        // Apple's colours are those of its clip, so only for a page playing it.
+        keyColors = appleArt?.clipColors(canvasEnabled),
+        hold = photoComing && opened == null,
     )
+    // What came for the page before its photograph waits for it, so that the
+    // page opens all at once; but not for long, on a slow connection.
+    val landed = page.songs !is UiState.Loading
+    var waitedForPhoto by remember(page.browseId) { mutableStateOf(false) }
+    LaunchedEffect(page.browseId, landed) {
+        if (landed) {
+            delay(PHOTO_WAIT_MS)
+            waitedForPhoto = true
+            delay(POSTER_WAIT_MS)
+            if (poster == null) poster = ArtistPoster(null)
+        }
+    }
+    val awaitingPhoto = photoComing && opened == null && landed && !waitedForPhoto
 
     // Narrowing the running order in place — the release equivalent of the
     // filter box on the Local Music tab, and the one thing a long track list
@@ -487,10 +553,6 @@ fun DetailScreen(
     // qualifies and the badge would be decoration rather than information.
     val downloadedTint = palette.accent.takeUnless { page.browseId.startsWith("local:") }
 
-    // Animated cover art on the header, the same feature the player has.
-    // Albums only: a playlist's artwork is a collage and an artist page's is a
-    // photograph, and neither is something a label publishes a canvas for.
-    val canvasEnabled by AppSettings.animatedCanvas.collectAsStateWithLifecycle()
     val fullBleedArtwork by AppSettings.fullBleedDetailArtwork.collectAsStateWithLifecycle()
     val prioritizeSpotifyCanvas by AppSettings.effectivePrioritizeSpotifyCanvas.collectAsStateWithLifecycle()
     val disableSpotifyCanvas by AppSettings.disableSpotifyCanvas.collectAsStateWithLifecycle()
@@ -512,7 +574,7 @@ fun DetailScreen(
         if (disableSpotifyCanvas && canvas?.source == CanvasSource.SPOTIFY) canvas = null
         canvas = CanvasRepository.canvasForAlbum(page.title, credit) ?: canvas
     }
-    // An artist's clip comes with the same Apple lookup as its photograph.
+    // An artist's clip comes with the same Apple lookup as their title logo.
     val artistVideo = appleArt?.videoUrl
     LaunchedEffect(artistVideo, canvasEnabled) {
         if (isArtist) canvas = artistVideo?.takeIf { canvasEnabled }?.let { CanvasArtwork(url = it) }
@@ -543,6 +605,19 @@ fun DetailScreen(
         modifier = modifier.fillMaxSize(),
     ) { targetShelf ->
         if (targetShelf == null) {
+            // Held back, the page is still the one that is loading.
+            val page = if (awaitingPhoto) {
+                page.copy(
+                    songs = UiState.Loading,
+                    sections = emptyList(),
+                    description = null,
+                    subscriberCountText = null,
+                    monthlyListenerCount = null,
+                )
+            } else {
+                page
+            }
+            val songs = if (awaitingPhoto) emptyList() else songs
             // An artist's photograph dissolves into [ArtworkPalette.wash]; a
             // release's sleeve sits framed on one flat colour with nothing to
             // dissolve, so it takes the same [ArtworkPalette.background] the
@@ -568,14 +643,19 @@ fun DetailScreen(
                 // both need to agree on its height without being able to ask each
                 // other — see [artHeight]. A release has no such layer: its sleeve
                 // is an ordinary item at the top of the list.
+                val artworkMotion = rememberArtistArtworkMotion(listState)
+                // An artist's photograph stretches as their page is pulled down.
+                val stretch = rememberStretchOverscroll()
                 if (isArtist) {
                     PageBackground(
-                        page = page,
+                        photoUrl = artistPhoto,
+                        opener = opener,
                         palette = palette,
                         canvas = visibleCanvas,
-                        artHeight = artHeight,
-                        listState = listState,
-                        heroUrl = appleArt?.heroUrl,
+                        artWidth = maxWidth,
+                        photoHeight = artHeight * ARTIST_PHOTO_RATIO,
+                        motion = artworkMotion,
+                        pullPx = { stretch.pullPx },
                         modifier = Modifier.matchParentSize(),
                     )
                 }
@@ -588,10 +668,19 @@ fun DetailScreen(
                     // The artist photo runs edge-to-edge up under the glass bar;
                     // a release header clears the bar itself, see [ReleaseHeader].
                     contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding()),
+                    overscrollEffect = if (isArtist) stretch else rememberOverscrollEffect(),
                 ) {
             item(key = "header") {
                 if (isArtist) {
-                    ArtistHeader(page = page, palette = palette, artHeight = artHeight, appleArt = appleArt, signature = signature)
+                    ArtistHeader(
+                        page = page,
+                        palette = palette,
+                        artHeight = artHeight,
+                        appleArt = appleArt,
+                        signature = signature,
+                        onTitleCenter = { artworkMotion.titleCenterPx = it },
+                        onHeight = { artworkMotion.headerPx = it.toFloat() },
+                    )
                 } else {
                     ReleaseHeader(
                         page = page,
@@ -634,7 +723,11 @@ fun DetailScreen(
                         subscription = page.subscription?.takeIf { onToggleSubscription != null },
                         onToggleSubscription = onToggleSubscription,
                         bottomSpace = 22.dp,
-                        playColor = appleArt?.keyColor?.let { Color(it) },
+                        // Apple's fill goes with its logo or its clip; beside
+                        // the artist's own photograph alone it matches nothing.
+                        playColor = appleArt
+                            ?.takeIf { it.logoUrl != null || visibleCanvas != null }
+                            ?.keyColor?.let { Color(it) },
                     )
                 }
             }
@@ -792,7 +885,7 @@ fun DetailScreen(
                                 onSongClick(queue, position)
                             },
                             onLongPress = { onSongLongPress(song) },
-                            onSwipeToQueue = { onSongSwipe(song) },
+                            onSwipe = { onSongSwipe(song, it) },
                             rowBackground = Color.Transparent,
                             // The track's place on the release, not its place in
                             // what the filter — or a sort — left standing.
@@ -834,6 +927,7 @@ fun DetailScreen(
                         onClick = { onSongClick(suggested, index) },
                         onLongPress = { onSongLongPress(song) },
                         onAdd = { onAddSuggested(song) },
+                        onSwipe = { onSongSwipe(song, it) },
                         downloadedTint = downloadedTint,
                         isCurrent = isSuggestedCurrent(song),
                         isPlaying = isSuggestedCurrent(song) && isPlaying,
@@ -1339,10 +1433,14 @@ internal fun List<Song>.matching(query: String): List<IndexedValue<Song>> {
  * An artist: their name across the foot of the photo [PageBackground] is
  * drawing behind this.
  *
- * The photograph itself is not here — it is pinned behind the list while this
+ * The photograph itself is not here — it is drawn behind the list while this
  * scrolls over it. What this item holds in its place is a spacer of exactly
  * the picture's height, which is what keeps the two in step: the list
  * reserves the room, the background fills it.
+ *
+ * [onTitleCenter] hears where the middle of the name, logo or signature sits
+ * within this header. How far that has to go to reach the top bar is what the
+ * photograph's dissolve is measured against.
  */
 @Composable
 private fun ArtistHeader(
@@ -1351,8 +1449,21 @@ private fun ArtistHeader(
     artHeight: Dp,
     appleArt: AppleArtistArt?,
     signature: ArtistSignature?,
+    onTitleCenter: (Float) -> Unit,
+    onHeight: (Int) -> Unit,
 ) {
-    Box(Modifier.fillMaxWidth()) {
+    // Not state: placing the header again is what reports the name again.
+    val header = remember { arrayOfNulls<LayoutCoordinates>(1) }
+    fun reportCenter(title: LayoutCoordinates) {
+        val parent = header[0]?.takeIf { it.isAttached } ?: return
+        onTitleCenter(parent.localPositionOf(title, Offset(0f, title.size.height / 2f)).y)
+    }
+    Box(
+        Modifier.fillMaxWidth().onPlaced {
+            header[0] = it
+            onHeight(it.size.height)
+        },
+    ) {
         Spacer(Modifier.fillMaxWidth().height(artHeight + HEADER_DROP - ARTIST_HEADER_LIFT))
         val logoUrl = appleArt?.logoUrl
         // Secondary provider: drawn only when Apple has no title logo.
@@ -1445,7 +1556,8 @@ private fun ArtistHeader(
                         val width = (height * aspect).roundToInt()
                         val placeable = measurable.measure(Constraints.fixed(width, height))
                         layout(width, height) { placeable.place(0, 0) }
-                    },
+                    }
+                    .then(if (logoShown) Modifier.onPlaced(::reportCenter) else Modifier),
             )
             if (isSignature && logoShown) {
                 SignedByCaption(
@@ -1468,7 +1580,8 @@ private fun ArtistHeader(
                 // Bottom is half the top inset — the stats pills (or, absent
                 // those, the action row) sit closer under the name than the
                 // name sits under the artwork.
-                .padding(start = HEADER_GUTTER, end = HEADER_GUTTER, top = 14.dp, bottom = 7.dp),
+                .padding(start = HEADER_GUTTER, end = HEADER_GUTTER, top = 14.dp, bottom = 7.dp)
+                .onPlaced(::reportCenter),
         )
     }
 }
@@ -1480,129 +1593,193 @@ private fun ArtistHeader(
  *
  * A layer of its own so the list can be scrolled over it rather than carry it.
  * It follows the scroll instead of being scrolled: the list owns the gesture
- * and reserves the room, and the picture is offset to follow whatever the list
- * did with item zero. Read in a placement block, so a scroll moves it without
- * recomposing anything.
+ * and reserves the room, and [motion] turns what the list did with item zero
+ * into where the picture is, how soft and how faint. All of it is read while
+ * placing or drawing, so a scroll moves it without recomposing anything.
  *
- * The join used to be hidden by a live blur laid across it, re-run on every
- * frame of every scroll. A blurred copy of the sleeve does the same job here
- * drawn once: nothing about it changes as the page moves, so it is rasterised
- * on the first frame and only composited after that.
+ * The picture goes out of focus by crossfading between copies of itself
+ * blurred ahead of time ([DissolveLevels]), and fades by the page's own colour
+ * being laid over it. That colour is all there is behind it, so covering it
+ * looks the same as making it transparent without needing a second buffer, and
+ * by the time the picture stops being drawn there is nothing left of it to
+ * miss. A clip has no copies to be made ahead and is blurred as it plays,
+ * where the device can. "Reduce dynamic blur" leaves only the fade.
+ *
+ * Towards its foot the picture melts: it goes out of focus and, below its own
+ * edge, runs on as its reflection, behind the name, the buttons and the top of
+ * what follows, while the page's colour comes in evenly over it
+ * ([DissolveLevels.drawFoot], [artistScrim]). All of that is blurred ahead of
+ * time too. A clip has no such foot, nor has a page with blur turned off:
+ * there the picture is gone by its own edge.
+ *
+ * Nothing is laid between the name and the picture to read it by, so that every
+ * artist's picture dissolves alike. The page's own colour has come halfway in
+ * by the name, light or dark as the theme is, and the name is read on that.
  */
 @Composable
 private fun PageBackground(
-    page: DetailPage,
+    photoUrl: String?,
+    opener: ArtistOpener,
     palette: ArtworkPalette,
     canvas: CanvasArtwork?,
-    artHeight: Dp,
-    listState: LazyListState,
-    heroUrl: String? = null,
+    artWidth: Dp,
+    photoHeight: Dp,
+    motion: ArtistArtworkMotion,
+    /** How far the page is pulled down past its top. */
+    pullPx: () -> Float,
     modifier: Modifier = Modifier,
 ) {
     val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
-    // Not under a canvas: a still blurred over the foot of a moving clip would
-    // freeze the bottom of the video into the wrong picture.
-    val softenFoot = canvas == null && !reduceDynamicBlur &&
-        Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
-    val art = heroUrl ?: page.thumbnailUrl.artworkAt(HEADER_ART_PX)
+
+    val density = LocalDensity.current
+    val barCenter = topBarHeight() - TopBarContentHeight / 2
+    SideEffect {
+        with(density) {
+            motion.barCenterPx = barCenter.toPx()
+            motion.minTravelPx = MIN_DISSOLVE_TRAVEL.toPx()
+        }
+    }
+    val blurClip = canvas != null && !reduceDynamicBlur && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+    val context = LocalPlatformContext.current
+    val photoSize = with(density) { IntSize(artWidth.roundToPx(), photoHeight.roundToPx()) }
+    val backdrop by rememberUpdatedState(palette.elevated)
+    val safeTop = stableStatusBarInsets().getTop(density)
+    val blurStill = !reduceDynamicBlur && !blurClip
+    LaunchedEffect(opener, photoUrl, photoSize, blurStill) {
+        if (photoUrl != null) {
+            opener.open(context, photoUrl, photoSize, density.density, backdrop.toArgb(), blurStill, safeTop)
+        }
+    }
+    val opening = opener.opening
+    val levels = opening?.levels.takeIf { blurStill }
+    val firstLevel = if (canvas != null) CLIP_FIRST_LEVEL else 0
+    // Not under a clip: a still blurred over the foot of a moving picture would
+    // freeze the bottom of it into the wrong one.
+    val foot = levels.takeIf { canvas == null }
+    // The picture, its melted foot and the page's colours come in over the same
+    // moment, on the same curve. A picture that was there from the start is up
+    // from the first frame, as its colours are.
+    val reduceAnimation by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
+    val arrival: AnimationSpec<Float> = if (reduceAnimation) snap() else tween(TINT_FADE_MS)
+    val arrived = animateFloatAsState(if (opening?.photo != null) 1f else 0f, arrival, label = "artistPhoto")
+    val melted = animateFloatAsState(if (foot != null) 1f else 0f, arrival, label = "artistPhotoFoot")
+    // The sharp picture has nothing to show once a blurred copy covers it.
+    val sharpHidden by remember(levels, firstLevel, motion) {
+        derivedStateOf { levels != null && levels.covers(motion.blurDp, firstLevel) }
+    }
 
     Box(modifier.clipToBounds()) {
         Box(
             Modifier
                 .fillMaxWidth()
-                .height(artHeight)
-                .offset { IntOffset(0, listState.headerTop(artHeight.toPx()).roundToInt()) },
-        ) {
-            AsyncImage(
-                model = art,
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier
-                    .matchParentSize()
-                    .background(palette.elevated),
-            )
-
-            // Above the still art but below the scrim, so the scrim that
-            // settles the header into the page still sits over it. Always
-            // running: unlike the player's sleeve there is no transport here
-            // to follow, and the page is only up while it's being read.
-            canvas?.let { clip ->
-                CanvasArtworkPlayer(
-                    canvas = clip,
-                    isPlaying = true,
-                    modifier = Modifier.matchParentSize(),
-                )
-            }
-
-            // The same sleeve, blurred and faded in over the lower half, so the
-            // picture loses its detail before it loses its colour — a merge
-            // rather than a fade to a flat tint. The same request as the sharp
-            // copy, so it is a memory-cache hit and lands on the same frame.
-            if (softenFoot) {
-                AsyncImage(
-                    model = art,
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier
-                        .matchParentSize()
-                        // Offscreen so the mask cuts the blurred result rather
-                        // than each draw beneath it.
-                        .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-                        .drawWithContent {
-                            drawContent()
-                            drawRect(SOFT_FOOT_MASK, blendMode = BlendMode.DstIn)
+                .height(photoHeight * ARTIST_FOOT_END)
+                // Left out of the frame once it has dissolved, but kept, so
+                // scrolling back has it at once.
+                .layout { measurable, constraints ->
+                    val placeable = measurable.measure(constraints)
+                    layout(placeable.width, placeable.height) {
+                        // A layer rather than an offset: at a fraction of the
+                        // page's speed, whole pixels would step.
+                        if (!motion.gone) {
+                            placeable.placeWithLayer(0, 0) {
+                                translationY = motion.offsetPx
+                                // Pulled down, it grows from its top edge instead.
+                                val grown = artistStretch(pullPx(), photoHeight.toPx())
+                                scaleX = grown
+                                scaleY = grown
+                                transformOrigin = TransformOrigin(0.5f, 0f)
+                            }
                         }
-                        // Rectangle keeps the edges clamped to the picture's own
-                        // colour rather than fading to transparent at the foot.
-                        .blur(SOFT_FOOT_BLUR, BlurredEdgeTreatment.Rectangle),
-                )
+                    }
+                },
+        ) {
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .height(photoHeight)
+                    .then(
+                        if (blurClip) {
+                            Modifier.graphicsLayer {
+                                val radius = motion.blurDp.dp.toPx()
+                                renderEffect = if (radius > 0.5f) BlurEffect(radius, radius, TileMode.Clamp) else null
+                                clip = true
+                            }
+                        } else {
+                            Modifier.drawWithContent { if (!sharpHidden) drawContent() }
+                        },
+                    ),
+            ) {
+                Box(Modifier.matchParentSize().background(palette.elevated))
+                opening?.photo?.let { photo ->
+                    Image(
+                        bitmap = photo,
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.matchParentSize().graphicsLayer { alpha = arrived.value },
+                    )
+                }
+
+                // Above the still art but below the scrim, so the scrim that
+                // settles the header into the page still sits over it. Always
+                // running: unlike the player's sleeve there is no transport here
+                // to follow, and the page is only up while it's being read.
+                canvas?.let { clip ->
+                    CanvasArtworkPlayer(
+                        canvas = clip,
+                        isPlaying = true,
+                        // Not decoded while it is scrolled out of sight.
+                        pausedForTransition = motion.gone,
+                        modifier = Modifier.matchParentSize(),
+                    )
+                }
             }
 
-            // Ends on the page colour at full strength, so there is no edge
-            // left where the artwork stops. Eased rather than run straight: a
-            // gradient that changes slope at a stop shows a line at that stop,
-            // however close the colours either side of it are.
+            // The melted foot, the blurred copies over both, then the page's colour
+            // coming in over all of it. That ends at full strength, so there is no
+            // edge left where the picture stops.
             Box(
                 Modifier
                     .matchParentSize()
-                    .background(
-                        Brush.verticalGradient(
-                            0.45f to Color.Transparent,
-                            0.65f to palette.wash.copy(alpha = 0.30f),
-                            0.82f to palette.wash.copy(alpha = 0.72f),
-                            0.94f to palette.wash.copy(alpha = 0.95f),
-                            1.00f to palette.wash,
-                        ),
-                    ),
+                    .drawWithCache {
+                        val shown = melted.value
+                        val scrim = Brush.verticalGradient(
+                            colorStops = Array(SCRIM_STOPS + 1) { i ->
+                                val at = i / SCRIM_STOPS.toFloat()
+                                at to palette.wash.copy(alpha = artistScrim(at * ARTIST_FOOT_END, shown))
+                            },
+                        )
+                        onDrawBehind {
+                            val blur = motion.blurDp
+                            if (levels != null) {
+                                if (foot != null && !levels.covers(blur)) levels.drawFoot(this, shown)
+                                levels.draw(this, blur, firstLevel)
+                            }
+                            drawRect(scrim)
+                            // The picture moves by fractions of a pixel, and a last row
+                            // only partly covered shows as a hairline across the page.
+                            // This reaches just past it.
+                            drawRect(palette.wash, topLeft = Offset(0f, size.height - 1f), size = Size(size.width, 2f))
+                            // And the whole picture goes the same way as the page scrolls.
+                            val covered = 1f - motion.opacity
+                            if (covered > 0f) drawRect(palette.wash, alpha = covered)
+                        }
+                    },
             )
         }
     }
 }
 
-/**
- * Where the top of the artwork currently is.
- *
- * The list is the one being scrolled; the background only has to agree with it.
- * While the header is item zero and on screen, how far it has been scrolled off
- * the top is exactly the offset the picture behind it needs. Once it isn't,
- * there is nothing to agree with, and the picture parks two artwork-heights up
- * — far enough that no part of it comes back down.
- */
-private fun LazyListState.headerTop(artHeightPx: Float): Float =
-    if (firstVisibleItemIndex == 0) -firstVisibleItemScrollOffset.toFloat() else -artHeightPx * 2f
+/** The longest a page that has loaded is held back for its photograph. */
+private const val PHOTO_WAIT_MS = 1_500L
 
-/** Where the blurred copy starts to show and where it has fully taken over. */
-private val SOFT_FOOT_MASK = Brush.verticalGradient(
-    0.55f to Color.Transparent,
-    0.85f to Color.Black,
-)
+/** How much longer Apple Music has to answer before the profile picture goes up instead. */
+private const val POSTER_WAIT_MS = 2_500L
 
-/**
- * Wide enough that no shapes survive where the blurred copy is at full
- * strength — a blur that leaves them reads as a blurred photograph, and a
- * blurred photograph next to a flat colour is still two surfaces.
- */
-private val SOFT_FOOT_BLUR = 48.dp
+/** Enough stops that the page's colour comes in over a photograph's foot without a facet. */
+private const val SCRIM_STOPS = 32
+
+/** The least scroll the photograph's dissolve is spread over, however short the window. */
+private val MIN_DISSOLVE_TRAVEL = 96.dp
 
 /**
  * Shuffle • Play • Star — the artist page's action row, as Apple Music lays
@@ -2129,68 +2306,71 @@ private fun SuggestedSongRow(
     onClick: () -> Unit,
     onLongPress: () -> Unit,
     onAdd: () -> Unit,
+    onSwipe: (SongSwipe) -> Unit,
     downloadedTint: Color? = null,
     isCurrent: Boolean = false,
     isPlaying: Boolean = false,
 ) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .longPressMenuClickable(
-                onClick = onClick,
-                onLongClick = onLongPress,
-                liftPadding = PaddingValues(horizontal = PAGE_GUTTER),
-            )
-            .padding(horizontal = PAGE_GUTTER, vertical = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(Modifier.trackArtSize(52.dp, song.isVideo)) {
-            AsyncImage(
-                model = song.artworkAt(ROW_ART_PX),
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier
-                    .matchParentSize()
-                    .clip(RoundedCornerShape(8.dp))
-                    .thumbnailBorder(RoundedCornerShape(8.dp))
-                    .background(palette.elevated),
-            )
-            if (isCurrent && isPlaying) SearchPlayingBars(Modifier.align(Alignment.Center))
-        }
-        Spacer(Modifier.width(14.dp))
-        Column(Modifier.weight(1f)) {
-            ExplicitSongTitle(
-                song = song,
-                style = MaterialTheme.typography.titleMedium,
-                color = if (isCurrent) palette.accent else palette.onBackground,
-            )
-            Spacer(Modifier.height(2.dp))
-            Text(
-                text = song.artist,
-                style = MaterialTheme.typography.bodyMedium,
-                color = palette.onBackgroundVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-        if (downloadedTint != null) {
-            DownloadedBadge(song.videoId, downloadedTint)
-        }
-        Spacer(Modifier.width(8.dp))
-        Box(
+    SwipeToQueueBox(onSwipe = onSwipe, modifier = Modifier.fillMaxWidth()) {
+        Row(
             modifier = Modifier
-                .size(36.dp)
-                .clip(CircleShape)
-                .background(palette.accent.copy(alpha = 0.16f))
-                .clickable(onClick = onAdd),
-            contentAlignment = Alignment.Center,
+                .fillMaxWidth()
+                .longPressMenuClickable(
+                    onClick = onClick,
+                    onLongClick = onLongPress,
+                    liftPadding = PaddingValues(horizontal = PAGE_GUTTER),
+                )
+                .padding(horizontal = PAGE_GUTTER, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(
-                Icons.Rounded.Add,
-                contentDescription = stringResource(R.string.add_to_playlist),
-                tint = palette.accent,
-                modifier = Modifier.size(20.dp),
-            )
+            Box(Modifier.trackArtSize(52.dp, song.isVideo)) {
+                AsyncImage(
+                    model = song.artworkAt(ROW_ART_PX),
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .matchParentSize()
+                        .clip(RoundedCornerShape(8.dp))
+                        .thumbnailBorder(RoundedCornerShape(8.dp))
+                        .background(palette.elevated),
+                )
+                if (isCurrent && isPlaying) SearchPlayingBars(Modifier.align(Alignment.Center))
+            }
+            Spacer(Modifier.width(14.dp))
+            Column(Modifier.weight(1f)) {
+                ExplicitSongTitle(
+                    song = song,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = if (isCurrent) palette.accent else palette.onBackground,
+                )
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = song.artist,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = palette.onBackgroundVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            if (downloadedTint != null) {
+                DownloadedBadge(song.videoId, downloadedTint)
+            }
+            Spacer(Modifier.width(8.dp))
+            Box(
+                modifier = Modifier
+                    .size(36.dp)
+                    .clip(CircleShape)
+                    .background(palette.accent.copy(alpha = 0.16f))
+                    .clickable(onClick = onAdd),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    Icons.Rounded.Add,
+                    contentDescription = stringResource(R.string.add_to_playlist),
+                    tint = palette.accent,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
         }
     }
 }

@@ -84,7 +84,6 @@ fun TvListenNowScreen(viewModel: MainViewModel, modifier: Modifier = Modifier) {
     val listener = rememberTvListener(viewModel)
     LaunchedEffect(Unit) {
         viewModel.onHomeShown()
-        viewModel.refreshTopPicksIfStale()
     }
 
     when (val state = homeState) {

@@ -25,10 +25,13 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -45,6 +48,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import org.jetbrains.compose.resources.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -70,7 +74,10 @@ private val DrawerMaxWidth = 640.dp
 private const val StepMs = 100
 private const val DismissDragFraction = 0.25f
 
-/** A player drawer for shifting all synced lyrics against the playback clock. */
+/**
+ * A player drawer for shifting synced lyrics against the playback clock: this
+ * song's alone while automatic timing is on, every song's while it is off.
+ */
 @Composable
 internal fun LyricsOffsetSheet(
     hazeState: HazeState,
@@ -78,6 +85,8 @@ internal fun LyricsOffsetSheet(
     modifier: Modifier = Modifier,
 ) {
     val offsetMs by PlayerSettings.lyricsOffsetMs.collectAsStateWithLifecycle()
+    val automatic by PlayerSettings.lyricsAutoTiming.collectAsStateWithLifecycle()
+    val timing by PlayerSettings.lyricsTimingStatus.collectAsStateWithLifecycle()
     val haptics = rememberHaptics()
     var drag by remember { mutableFloatStateOf(0f) }
     var height by remember { mutableIntStateOf(0) }
@@ -86,6 +95,8 @@ internal fun LyricsOffsetSheet(
         animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
         label = "lyricsOffsetDrawerOffset",
     )
+    // A song set to exactly nothing by hand can still go back to automatic.
+    val canReset = offsetMs != 0 || timing == LyricsTimingStatus.BY_HAND
     val scrimAlpha = if (height > 0) {
         (1f - drawerOffset / height).coerceIn(0f, 1f)
     } else {
@@ -178,6 +189,53 @@ internal fun LyricsOffsetSheet(
                         .padding(start = 4.dp, top = 3.dp, bottom = 14.dp),
                 )
 
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 10.dp)
+                        .clip(ControlShape)
+                        .background(Color.White.copy(alpha = 0.05f))
+                        .toggleable(value = automatic, role = Role.Switch) {
+                            haptics.play(if (it) Haptic.ToggleOn else Haptic.ToggleOff)
+                            PlayerSettings.setLyricsAutoTiming(it)
+                        }
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            text = stringResource(Res.string.lyrics_auto_timing),
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = Color.White,
+                        )
+                        Text(
+                            text = stringResource(
+                                when (timing) {
+                                    LyricsTimingStatus.OFF -> Res.string.lyrics_timing_off
+                                    LyricsTimingStatus.LISTENING -> Res.string.lyrics_timing_listening
+                                    LyricsTimingStatus.MATCHED -> Res.string.lyrics_timing_matched
+                                    LyricsTimingStatus.UNSURE -> Res.string.lyrics_timing_unsure
+                                    LyricsTimingStatus.BY_HAND -> Res.string.lyrics_timing_by_hand
+                                },
+                            ),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = Color.White.copy(alpha = 0.55f),
+                        )
+                    }
+                    Switch(
+                        checked = automatic,
+                        onCheckedChange = null,
+                        colors = SwitchDefaults.colors(
+                            checkedThumbColor = Color.Black,
+                            checkedTrackColor = Color.White,
+                            uncheckedThumbColor = Color.White.copy(alpha = 0.7f),
+                            uncheckedTrackColor = Color.White.copy(alpha = 0.12f),
+                            uncheckedBorderColor = Color.Transparent,
+                        ),
+                    )
+                }
+
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -228,13 +286,13 @@ internal fun LyricsOffsetSheet(
                 Text(
                     text = stringResource(Res.string.lyrics_offset_reset),
                     style = MaterialTheme.typography.labelLarge,
-                    color = Color.White.copy(alpha = if (offsetMs == 0) 0.35f else 0.8f),
+                    color = Color.White.copy(alpha = if (canReset) 0.8f else 0.35f),
                     modifier = Modifier
                         .padding(top = 12.dp)
                         .clip(CircleShape)
-                        .clickable(enabled = offsetMs != 0) {
+                        .clickable(enabled = canReset) {
                             haptics.play(Haptic.Tap)
-                            PlayerSettings.setLyricsOffsetMs(0)
+                            PlayerSettings.resetLyricsOffset()
                         }
                         .padding(horizontal = 18.dp, vertical = 9.dp),
                 )

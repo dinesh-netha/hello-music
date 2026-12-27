@@ -372,7 +372,9 @@ How each app takes the news:
   and an app that was offline picks the release up as soon as it's back.
 - **Remind Me Later** hides that version for `UPDATE_REMIND_HOURS` (Android,
   `local.properties`) or `VITE_UPDATE_REMIND_HOURS` (web), 24 by default.
-  **✕** hides that version for good; a newer one still pops up.
+  On the web, **✕** hides that version for good; a newer one still pops up.
+- **Picture.** A release's optional picture URL (https, 16:9) is shown over
+  "What's new" in the Android popup.
 - **Mandatory.** Tick it only for incompatible or security-critical releases.
   An app below the highest published mandatory version gets a card it can't
   close, offering the newest release. Apps already at or past it aren't forced.

@@ -108,8 +108,6 @@ fun SourcesScreen(
     onEditSource: (SourceConfig) -> Unit,
     /** Asks the activity to open an addon's quality list — raised for the same reason as [onEditSource]. */
     onChooseSourceQuality: (SourceConfig) -> Unit,
-    /** Opens the full-window warning before JioSaavn is opted into. */
-    onConfirmJioSaavn: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val configs by SourceRegistry.configs.collectAsStateWithLifecycle()
@@ -227,18 +225,12 @@ fun SourcesScreen(
                         // change, so a tap on them would open an empty editor.
                         onClick = if (config.kind.needsServer) ({ onEditSource(config) }) else null,
                         onChooseQuality = { onChooseSourceQuality(config) },
-                        // YouTube gets no switch at all — see
-                        // [SourceRegistry.setEnabled] for why one would be a lie.
-                        onToggle = if (config.kind == SourceKind.YOUTUBE) {
-                            null
+                        // The built-in sources get no switch at all — see
+                        // [SourceRegistry.setEnabled].
+                        onToggle = if (config.kind.isUserAdded) {
+                            ({ enabled -> SourceRegistry.setEnabled(config.id, enabled) })
                         } else {
-                            ({ enabled ->
-                                if (config.kind == SourceKind.JIOSAAVN && enabled && !config.enabled) {
-                                    onConfirmJioSaavn()
-                                } else {
-                                    SourceRegistry.setEnabled(config.id, enabled)
-                                }
-                            })
+                            null
                         },
                         handle = handle,
                     )
@@ -802,7 +794,6 @@ private fun SourceRow(
 @Composable
 private fun SourceConfig.statusLine(health: SourceHealth?): String = when {
     !isComplete -> stringResource(R.string.source_setup_required)
-    kind == SourceKind.JIOSAAVN -> stringResource(R.string.jiosaavn_mismatch_warning)
     // Downloads are a line of their own under this one — see [SourceRow].
     health is SourceHealth.Ok -> listOfNotNull(
         health.detail,

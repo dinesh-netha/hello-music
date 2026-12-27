@@ -5,7 +5,6 @@
     <string name="analysis_refining">analiz edildi, iyileştiriliyor…</string>
     <string name="audio_output">Audio output</string>
     <string name="audio_output_playing">Playing here</string>
-    <string name="audio_pipeline">Audio Pipeline</string>
     <string name="automix_analysis_status">Automix · bu şarkı: %1$s · sonraki: %2$s</string>
     <string name="automix_not_supported_video">Automix video şarkılarında desteklenmiyor</string>
     <string name="automix_stopped_in_party">Automix: Birlikte dinle sırasında durduruldu</string>
@@ -30,7 +29,9 @@
     <string name="drag_to_reorder">Yeniden sıralamak için sürükleyin</string>
     <string name="failed">Başarısız</string>
     <string name="audio_info">Ses Bilgisi</string>
+    <string name="upgrading_audio_quality">Kalite yükseltiliyor</string>
     <string name="hi_res_lossless">Hi-Res Kayıpsız</string>
+    <string name="high_efficiency">Yüksek Verimlilik</string>
     <string name="high_quality">Yüksek kalite</string>
     <string name="high_quality_upgrading">Yüksek kalite, yükseltiliyor</string>
     <string name="increase_lyrics_offset">Increase lyrics offset</string>
@@ -83,6 +84,12 @@
     <string name="lyrics_offset">Lyrics offset</string>
     <string name="lyrics_offset_description">Positive values show lyrics later</string>
     <string name="lyrics_offset_reset">Reset</string>
+    <string name="lyrics_auto_timing">Otomatik zamanlama</string>
+    <string name="lyrics_timing_off">Aşağıdaki kaydırma tüm şarkılara uygulanır</string>
+    <string name="lyrics_timing_listening">Şarkı dinleniyor…</string>
+    <string name="lyrics_timing_matched">Bu şarkıyla eşleştirildi</string>
+    <string name="lyrics_timing_unsure">Net bir eşleşme yok. Gerekirse aşağıdan ayarlayın.</string>
+    <string name="lyrics_timing_by_hand">Bu şarkı için siz ayarladınız</string>
     <string name="lyrics_provider_current">Geçerli sağlayıcı</string>
     <string name="lyrics_provider_fetching">Sözler getiriliyor…</string>
     <string name="lyrics_provider_found">Sözler bulundu · Kullanmak için dokun</string>

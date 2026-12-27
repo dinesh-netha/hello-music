@@ -1,5 +1,6 @@
 package com.music.hellomusic
 
+import com.music.hellomusic.data.model.PlayedAs
 import com.music.hellomusic.data.model.Song
 import com.music.hellomusic.data.model.playingRowMatcher
 import org.junit.Assert.assertEquals
@@ -47,6 +48,16 @@ class PlayingRowMatcherTest {
         val rows = listOf(first, second)
         assertEquals(1, rows.filter(playingRowMatcher(rows, second)).size)
         assertEquals("s2", rows.single(playingRowMatcher(rows, second)).setVideoId)
+    }
+
+    /** Every video starts as its song, under another id and often another credit; the row tapped still lights. */
+    @Test
+    fun `a video's row lights while its song plays`() {
+        PlayedAs.note(audioId = "official", videoId = "clip")
+        val rows = listOf(song("else", "Else"), song("clip", "Song (Official Video)", "Label"))
+        assertEquals(listOf("clip"), lit(rows, song("official")))
+        // Unless the song itself is in the list too.
+        assertEquals(listOf("official"), lit(rows + song("official"), song("official")))
     }
 
     @Test

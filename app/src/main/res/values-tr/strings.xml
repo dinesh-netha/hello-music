@@ -218,7 +218,6 @@
     <string name="appearance">Görünüm</string>
     <string name="storage">Depolama</string>
     <string name="your_data">Yedekleme ve Geri Yükleme</string>
-    <string name="miscellaneous">Diğer</string>
     <string name="lossless_hq_audio">Kayıpsız / Yüksek Kaliteli Ses</string>
     <string name="on_wifi">Wi-Fi\'de</string>
     <string name="on_mobile_data">Mobil veride</string>
@@ -264,7 +263,6 @@
     <string name="clear_song_cache_subtitle">İndirilen sesin kullandığı alanı boşaltır</string>
     <string name="clear_image_cache">Resim önbelleğini temizle</string>
     <string name="clear_image_cache_subtitle">Albüm kapaklarının kullandığı alanı boşaltır</string>
-    <string name="play_next_on_swipe">Kaydırmada sonra çal</string>
     <string name="dont_repeat_songs">Mevcut oturumda şarkıları tekrar etme</string>
     <string name="stop_music_on_close">Son kullanılanlardan kapatınca müziği durdur</string>
     <string name="stop_music_on_close_subtitle">Uygulama son kullanılanlardan kaydırılarak kapatıldığında çalmayı durdurur</string>
@@ -287,7 +285,6 @@
     <string name="low">Düşük</string>
     <string name="medium">Orta</string>
     <string name="high">Yüksek</string>
-    <string name="standard">Standart</string>
     <string name="lossless">Kayıpsız</string>
     <string name="system">Sistem</string>
     <string name="light">Açık</string>
@@ -511,9 +508,6 @@
     <string name="sources_order_footer">Bir kaynakta parça yoksa veya ulaşılamıyorsa Hello Music bir sonrakini dener. YouTube üzerindeki kaynaklar daha iyi bir sürüm döndürdüklerinde onun kaydının yerini alabilir.</string>
     <string name="sources_order_header">Kaynaklar, bu sırayla denenir</string>
     <string name="sources_quality_capped">Bu bağlantı Yüksek kalitenin altına ayarlandığından, akışlar bu sınıra uyacak şekilde yeniden kodlanır. İndirmeler etkilenmez.</string>
-    <string name="jiosaavn_mismatch_warning">Bir şarkının yanlış sürümünü eşleştirebilir. Riski sana ait olmak üzere etkinleştir.</string>
-    <string name="enable_jiosaavn">JioSaavn etkinleştirilsin mi?</string>
-    <string name="enable_anyway">Yine de etkinleştir</string>
     <string name="sources_subtitle">Sesin nereden geldiği ve kullanılan sıra</string>
     <string name="source_matching">Kaynak eşleştirme</string>
     <string name="upgrade_length_slack">Parça süresi toleransı</string>
@@ -714,8 +708,6 @@
     <string name="song_cache_limit_subtitle">Anında atlama ve tekrar dinleme için indirilen sesi diskte tutar</string>
     <string name="replay_genres_enabled_subtitle">Last.fm\'den bir sanatçının türlerini ister. Yalnızca sanatçı adı gönderilir.</string>
     <string name="replay_genres_disabled_subtitle">Bu kapalıyken Replay tür grafiği gizli kalır</string>
-    <string name="swipe_plays_next">Bir şarkıyı kaydırmak onu sonraki olarak çalar</string>
-    <string name="swipe_adds_to_queue">Kapalıyken kaydırmak şarkıyı sıranın sonuna ekler</string>
     <string name="import_backup_warning">Bu, dosyanın içeriğiyle bu cihazın ayarlarını ve dinleme geçmişini değiştirir. Korumak istiyorsan önce mevcut verileri dışa aktar.</string>
     <string name="youtube_music_account">YouTube Music hesabı</string>
     <string name="tap_to_sign_in_google">Google ile giriş yapmak için dokun</string>
@@ -755,6 +747,8 @@
 
     <!-- Listen together -->
     <string name="listen_together">Birlikte dinle</string>
+    <string name="party_member_left">%1$s partiden ayrıldı</string>
+    <string name="party_ended_alone">Başka kimse bağlı olmadığı için partiden ayrıldın</string>
     <string name="listen_together_subtitle">Bir kod paylaş, aynı müziği aynı anda dinleyin</string>
     <string name="listen_together_in_party">Partide · %1$s</string>
     <string name="listen_together_sign_in_footer">Birlikte dinlemek için hesap gerekir; böylece partideki herkes kimlerin olduğunu görür.</string>
@@ -857,7 +851,6 @@
 
     <string name="vietnamese">Vietnamca</string>
 
-    <string name="miscellaneous_footer">Etkinleştirildiğinde, uygulamayı son kullanılanlar ekranından kapatmak müzik çalmayı da durdurur.</string>
 
 
     <string name="add_addon">Eklenti ekle</string>
@@ -1076,8 +1069,6 @@
     <string name="hide_home_moods">Hide Find Your Mood</string>
     <string name="square_video_thumbnails">Square video thumbnails</string>
     <string name="square_video_thumbnails_subtitle">Show music videos as squares everywhere, including the player</string>
-    <string name="prefer_music_only">Prefer music-only version</string>
-    <string name="prefer_music_only_subtitle">Music videos play as their audio version, and the next track in the queue is converted ahead of time so Automix and crossfade work</string>
     <string name="smart_version_alignment">Akıllı ses hizalama</string>
     <string name="smart_version_alignment_subtitle">Tam karşılık gelen çalma anını bulmak için ses dalga biçimlerini analiz eder</string>
 
@@ -1294,19 +1285,21 @@
     <string name="spotify_disconnect">Bağlantıyı kes</string>
     <string name="spotify_empty_playlists">Bu hesapta çalma listesi yok</string>
     <string name="spotify_empty_tracks">Bu çalma listesinde şarkı yok</string>
-    <string name="spotify_import_button">İçe aktar</string>
-    <string name="spotify_import_description">Herkese açık bir çalma listesi bağlantısı yapıştırın. Şarkılar YouTube Music’de eşleştirilir.</string>
-    <string name="spotify_import_description_local">Herkese açık bir çalma listesi bağlantısı yapıştırın. Şarkılar YouTube Music’de eşleştirilir ve bu cihaza kaydedilir.</string>
+    <string name="spotify_import_button">Çalma listesini içe aktar</string>
+    <string name="spotify_import_tagline">Favori çalma listelerini Hello Music\'e getir.</string>
+    <string name="spotify_import_body">Herkese açık herhangi bir Spotify çalma listesi bağlantısını yapıştır ve favori şarkılarının keyfini mevcut en yüksek ses kalitesinde, varsa Kayıpsız olarak çıkar.</string>
+    <string name="spotify_import_recommended">Önerilen</string>
+    <string name="spotify_import_recommended_body">Hello Music\'te kendini evinde hissetmek için önce kendi çalma listelerini içe aktar.</string>
     <string name="spotify_import_done">‘%1$s’ içe aktarıldı</string>
     <string name="spotify_import_empty_playlist">Bu çalma listesinde şarkı yok</string>
     <string name="spotify_import_failed">Çalma listesi içe aktarılamadı: %1$s</string>
     <string name="spotify_import_fetching">Spotify çalma listesi okunuyor…</string>
-    <string name="spotify_import_hint">open.spotify.com/playlist/…</string>
+    <string name="spotify_import_hint">Spotify çalma listesi bağlantısını yapıştır</string>
     <string name="spotify_import_invalid">Bu bir Spotify çalma listesi bağlantısı değil.</string>
     <string name="spotify_import_local_fallback">YouTube Music’de oluşturulamadı, bu yüzden ‘%1$s’ bu cihaza kaydedildi.</string>
     <string name="spotify_import_matching">Şarkılar eşleştiriliyor %1$d / %2$d</string>
     <string name="spotify_import_none">Bu şarkılardan hiçbiri YouTube Music’de bulunamadı.</string>
-    <string name="spotify_import_title">Spotify çalma listesini içe aktar</string>
+    <string name="spotify_import_title">Spotify\'dan içe aktar</string>
     <string name="spotify_import_unmatched">%1$d şarkı YouTube Music’de bulunamadı</string>
     <string name="spotify_library_subtitle">Spotify çalma listeleriniz</string>
     <string name="spotify_sign_in">Spotify ile oturum aç</string>
@@ -1652,6 +1645,8 @@
     <string name="replay_sign_in_prompt">Dinleme istatistiklerinizi görmek için oturum açın</string>
     <string name="top_on_spotify">Spotify’da En İyiler</string>
     <string name="library_pin_limit">En fazla %1$d öğe sabitlenebilir</string>
+    <string name="artist_pinned_notice">Favori sanatçın Kitaplığa eklendi</string>
+    <string name="artist_unpinned_notice">Sanatçı Kitaplıktan kaldırıldı</string>
     <string name="edit_categories">Kategorileri Düzenle</string>
     <string name="downloaded_music">İndirilen Müzik</string>
     <string name="library_songs_subtitle">Kitaplığınızda</string>
@@ -1671,16 +1666,18 @@
     <string name="menu_favorite">Favori</string>
     <string name="menu_undo_favorite">Favorilerden çıkar</string>
     <string name="menu_save_moment">Anı kaydet</string>
-    <string name="data_saver">Veri Tasarrufu</string>
+    <string name="high_efficiency">Yüksek Verimlilik</string>
+    <string name="quality_low_data">Düşük veri kullanımlı AAC</string>
     <string name="high_quality">Yüksek Kalite</string>
     <string name="hi_res_lossless">Hi-Res Kayıpsız</string>
     <string name="wifi_streaming">Wi-Fi ile Yayın</string>
     <string name="mobile_data_streaming">Mobil Veriyle Yayın</string>
-    <string name="quality_up_to_kbps">%1$s, en fazla %2$d kbps</string>
     <string name="quality_up_to_lossless">%1$s, en fazla %2$d bit/%3$d kHz</string>
     <string name="quality_data_header">3 dakikalık şarkı için tahmini veri</string>
     <string name="quality_data_note">Kayıpsız yayın çok daha fazla veri kullanır. Gerçek boyut şarkıdan şarkıya değişir.</string>
     <string name="quality_fallback_note">Her seçenek bir üst sınırdır. Şarkı o kalitede yoksa altındaki en iyi kalite çalınır ve oynatıcı gerçekte ne duyduğunu gösterir.</string>
+    <string name="quality_sources_note">AAC ve ALAC, kaynaklarınızda varsa çalınır. Yoksa Opus veya FLAC gibi en yakın biçim çalınır ve hiçbir şey daha iyi görünsün diye dönüştürülmez.</string>
+    <string name="quality_standard_note">Daha önce Standart kullanıyordunuz, bu yüzden şarkılarınız hâlâ yaklaşık aynı veriyi kullanıyor. Daha iyi ses için daha çok veri kullanmak isterseniz Yüksek Kalite\'ye dokunun.</string>
     <string name="quality_hardware_note">48 kHz üzerinde çalmak için harici DAC gibi uyumlu donanım gerekebilir. Çoğu Bluetooth bağlantısı sesi yeniden sıkıştırır.</string>
     <string name="about_lossless_audio">Kayıpsız Ses Hakkında</string>
     <string name="about_lossless_what_title">Kayıpsız ne demek</string>
@@ -1692,25 +1689,13 @@
     <string name="about_lossless_hardware_title">Kulaklıklar ve DAC\'ler</string>
     <string name="about_lossless_hardware">Birçok telefonun hoparlörü ve kulaklık çıkışı 48 kHz\'de durur; üstü için harici USB DAC gerekebilir. Şarkı kayıpsız olsa bile Bluetooth genellikle sesi yeniden sıkıştırır.</string>
     <string name="about_lossless_bit_perfect">Bit-perfect çıkış, kayıpsız bir şarkıyı desteklenen DAC\'a değiştirmeden gönderir. Ekolayzer, ses yüksekliği dengeleme, uzamsal ses, çapraz geçiş ve Automix sinyali değiştirdiği için bu çıkış etkinken atlanır.</string>
-    <string name="audio_info">Ses Bilgisi</string>
-    <string name="audio_quality_settings">Ses Kalitesi Ayarları</string>
-    <string name="audio_info_source_quality">Kaynak kalitesi</string>
-    <string name="audio_info_container">Kapsayıcı</string>
-    <string name="audio_info_output_rate">Çıkış örnekleme hızı</string>
-    <string name="audio_info_bit_perfect">Bit-perfect</string>
-    <string name="audio_info_resampling">Yeniden örnekleme</string>
-    <string name="audio_info_processing">Ses işleme</string>
-    <string name="audio_info_bluetooth_codec">Bluetooth codec\'i</string>
-    <string name="audio_info_active">Etkin</string>
-    <string name="audio_info_inactive">Etkin değil</string>
-    <string name="audio_info_unverified">İstendi, doğrulanmadı</string>
-    <string name="audio_info_none">Yok</string>
-    <string name="audio_info_none_in_app">Hello Music\'te yok</string>
     <string name="audio_info_unknown">Bilinmiyor</string>
-    <string name="audio_info_note_dac">DAC bu biçimi desteklemediği için şarkı desteklediği en iyi biçime dönüştürülüyor.</string>
-    <string name="audio_info_note_lossy">Bu şarkı kaynakta sıkıştırılmış, bu yüzden gönderilecek bit-perfect bir özgün yok.</string>
-    <string name="audio_info_note_processed">%1$s: Sinyali değiştirdiği için çalma bit-perfect değil.</string>
-    <string name="audio_info_note_bluetooth">Bluetooth sesi yeniden sıkıştırdığı için çalma bit-perfect değil.</string>
-    <string name="audio_info_note_depth">Bu şarkı %1$d bit, ancak 16 bit çalınıyor. DAC veya kablolu kulaklıkta Ayarlar\'daki “%2$s” tam derinliği koruyabilir.</string>
-    <string name="audio_info_note_off">Kayıpsız şarkıları DAC\'a değiştirmeden göndermek için Ayarlar\'da “%1$s” seçeneğini aç.</string>
+    <string name="local_lossless_bridge">Yerel FLAC dosyalarını tercih et</string>
+    <string name="local_lossless_bridge_detail">Kayıpsız veya yüksek çözünürlüklü kayıpsız kalite seçildiğinde YouTube Music şarkılarıyla eşleşen FLAC dosyalarını bu telefondan çal. Eşleşme yoksa normal şekilde internetten çal.</string>
+    <string name="mood_mix_from_history">Dinleme geçmişine göre senin için hazırlandı.</string>
+    <string name="mood_mix_from_library">Beğenilerine ve çalma listelerine göre senin için hazırlandı.</string>
+    <string name="mood_mix_from_mood">Bu ruh haline uygun şarkılar. Dinledikçe sana daha uygun olacak.</string>
+    <string name="recommended_for_you">Sana Önerilenler</string>
+    <string name="play_all">Tümünü Çal</string>
+    <string name="mood_mix_empty">Bu ruh haline uyan bir şey henüz yok. Birkaç şarkı daha dinle veya beğen ya da bağlantını kontrol edip tekrar dene.</string>
 </resources>

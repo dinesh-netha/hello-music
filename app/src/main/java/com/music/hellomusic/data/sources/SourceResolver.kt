@@ -771,11 +771,17 @@ object SourceResolver {
         // so the log line at the end can say where the file came from, which is
         // the only record of it there will be once it is on disk.
         var best: Pair<MusicSource, SourceStream>? = null
+        // The best bit-exact copy so far. Rank settles equals, since only a
+        // strictly better rendition replaces one already held; what it no longer
+        // does is keep a 16/44.1 file over the 24/96 of the addon below it.
+        var exact: Pair<MusicSource, SourceStream>? = null
+        var compareBy: Long? = null
         try {
             for ((source, run) in bitExactRuns) {
+                val by = listOfNotNull(until, compareBy).minOrNull()
                 val stream = when {
-                    run.isCompleted || until == null -> run.await()
-                    else -> withTimeoutOrNull(remainingMs(until)) { run.await() }.also {
+                    run.isCompleted || by == null -> run.await()
+                    else -> withTimeoutOrNull(remainingMs(by)) { run.await() }.also {
                         if (it == null && !run.isCompleted) {
                             TrackLog.w(TAG, "${source.displayName} ran out of download lookup time")
                         }
@@ -786,15 +792,11 @@ object SourceResolver {
                 // first-class download path instead of throwing it away and
                 // falling back to YouTube solely because it has no bitrate tag.
                 if (stream.format.isLossless == true || stream.format.isDolbyAtmos) {
-                    TrackLog.d(
-                        TAG,
-                        "download: '${target.title}' from ${source.displayName} at ${stream.format.summary}",
-                    )
-                    // Nothing is waiting on it any more, and leaving it running
-                    // would hold this whole call open on a source whose answer has
-                    // just been beaten by the requested premium rendition.
-                    elsewhereBest.cancel()
-                    return@coroutineScope stream
+                    if (isBetter(stream.format, exact?.second?.format)) exact = source to stream
+                    // Nothing outranks an immersive mix, so there is no more to compare.
+                    if (stream.format.isDolbyAtmos) break
+                    if (compareBy == null) compareBy = System.nanoTime() + DOWNLOAD_COMPARE_MS * 1_000_000
+                    continue
                 }
                 TrackLog.d(
                     TAG,
@@ -806,6 +808,14 @@ object SourceResolver {
             // [coroutineScope] does not return while a child runs, so one that
             // ran out of time would otherwise hold the download past its budget.
             bitExactRuns.forEach { (_, run) -> run.cancel() }
+        }
+
+        exact?.let { (source, stream) ->
+            TrackLog.d(TAG, "download: '${target.title}' from ${source.displayName} at ${stream.format.summary}")
+            // Nothing is waiting on it any more, and leaving it running would
+            // hold this whole call open on an answer that has been beaten.
+            elsewhereBest.cancel()
+            return@coroutineScope stream
         }
 
         // Nothing bit-exact anywhere — or nothing was being looked for.
@@ -882,7 +892,11 @@ object SourceResolver {
         // so this is the belt to that braces — it also covers the late answer
         // that arrives from a pass started before the Atmos stream landed.
         if (playing?.isDolbyAtmos == true && !candidate.isDolbyAtmos) return false
-        if (candidate.isLossless == true || candidate.isDolbyAtmos) return true
+        if (candidate.isDolbyAtmos) return true
+        // Lossless over lossy always; over lossless only for a real step up in
+        // depth or rate, or the seam would buy the samples already playing.
+        if (candidate.isLossless == true) return playing?.isLossless != true || isBetter(candidate, playing)
+        if (playing?.isLossless == true) return false
         val gain = (candidate.kbps ?: return false) - (playing?.kbps ?: return false)
         return gain >= UPGRADE_MIN_GAIN_KBPS
     }
@@ -1046,6 +1060,11 @@ object SourceResolver {
             }
             .toMutableList()
         var best: Pair<MusicSource, SourceStream>? = null
+        // Keep the first usable fallback. A fast AAC result shouldn't cancel a
+        // matching FLAC that's just behind it. Never restart this deadline when
+        // more answers arrive, or a series of slow sources could stall playback.
+        var betterBy: Long? = null
+        val losslessSearches = running.zip(sources).filter { it.second.kind.canServeLossless }.map { it.first }.toSet()
         try {
             while (running.isNotEmpty()) {
                 val awaiting = suspend {
@@ -1053,10 +1072,11 @@ object SourceResolver {
                         running.forEach { candidate -> candidate.onAwait { candidate } }
                     }
                 }
-                val first = if (until == null) {
+                val deadline = listOfNotNull(until, betterBy).minOrNull()
+                val first = if (deadline == null) {
                     awaiting()
                 } else {
-                    withTimeoutOrNull(remainingMs(until)) { awaiting() } ?: break
+                    withTimeoutOrNull(remainingMs(deadline)) { awaiting() } ?: break
                 }
                 // Anything that crossed the line while that one was being waited
                 // on is already sitting there. Folding those in costs no time at
@@ -1078,13 +1098,33 @@ object SourceResolver {
                 // playing, and its caller explicitly requested every source's
                 // patient result. Let every source finish so a fast lower tier
                 // cannot cancel a later, better rendition.
-                if (best != null && !waitForAll) break
+                val held = best
+                if (held != null && !waitForAll) {
+                    if (running.none { it in losslessSearches }) break
+                    val format = held.second.format
+                    val grace = when {
+                        !request.wantsLossless || format.isDolbyAtmos -> break
+                        format.isLossless != true -> LOSSLESS_GRACE_MS
+                        hiResMayFollow(request, format) -> HI_RES_GRACE_MS
+                        else -> break
+                    }
+                    if (betterBy == null) betterBy = System.nanoTime() + grace * 1_000_000
+                }
             }
         } finally {
             running.forEach { it.cancel() }
         }
         best
     }
+
+    /**
+     * Whether a hi-res copy is what was asked for and [held] is stated not to
+     * be one, so that another addon's answer is still worth a moment's wait.
+     * A format that names no rate is taken as it is: it may well be hi-res.
+     */
+    private fun hiResMayFollow(request: StreamRequest, held: StreamFormat): Boolean =
+        request is StreamRequest.HiResLossless && held.isLossless == true &&
+            held.sampleRateHz != null && !held.exceedsLosslessTier
 
     /**
      * Searches [source] for the recording in [target] and streams it if one of
@@ -1332,7 +1372,9 @@ object SourceResolver {
         val ordered = preferred(matches, target, wantsLossless, sameLengthSec)
         var settleFor: SourceStream? = null
         var best: SourceStream? = null
+        var hiResRowsOnly = false
         for (match in ordered.take(STREAM_ATTEMPTS)) {
+            if (hiResRowsOnly && !match.sourceHiRes) break
             if (best != null) {
                 // Past the first answer, only rows that could beat it: another
                 // lossless one. An immersive answer is beaten by nothing.
@@ -1369,8 +1411,13 @@ object SourceResolver {
                         "duration=${match.durationText ?: "?"} explicit=${match.isExplicit ?: "?"} " +
                         "→ ${served.summary}",
                 )
-                if (!compareRows) return stream
                 if (best == null || isBetter(stream.format, best.format)) best = stream
+                if (compareRows) continue
+                // A row tagged hi-res can still open as plain lossless. Only
+                // another row carrying the same tag is worth one more call
+                // while somebody waits for the first note.
+                hiResRowsOnly = hiResMayFollow(request, best.format)
+                if (!hiResRowsOnly) return best
                 continue
             }
             TrackLog.d(
@@ -1457,7 +1504,8 @@ object SourceResolver {
             val depth = (candidate.bitDepth ?: 0).compareTo(current.bitDepth ?: 0)
             if (depth != 0) return depth > 0
             val rate = (candidate.sampleRateHz ?: 0).compareTo(current.sampleRateHz ?: 0)
-            if (rate != 0) return rate > 0
+            // Equal depth and rate are a tie, regardless of compression ratio.
+            return rate > 0
         }
         return (candidate.kbps ?: 0) > (current.kbps ?: 0)
     }
@@ -1519,6 +1567,20 @@ object SourceResolver {
      * patience walking a whole result list.
      */
     private const val STREAM_ATTEMPTS = 3
+
+    /**
+     * How long a first note waits, with a standard-lossless copy already in
+     * hand, for an addon still searching to answer with a hi-res one. Short:
+     * most songs have no hi-res master, and every one of them pays it.
+     */
+    private const val HI_RES_GRACE_MS = 1_200L
+
+    // YouTube resolution continues in parallel. Slow sources can still use
+    // the existing background upgrade path after playback has started.
+    private const val LOSSLESS_GRACE_MS = 300L
+
+    /** As [HI_RES_GRACE_MS] for a file being kept, which nobody is waiting to hear. */
+    private const val DOWNLOAD_COMPARE_MS = 6_000L
 
     /**
      * How far a stand-in's runtime may sit from the recording asked for, for

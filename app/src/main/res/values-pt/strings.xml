@@ -207,7 +207,6 @@
     <string name="appearance">Aparência</string>
     <string name="storage">Armazenamento</string>
     <string name="your_data">Backup e restauração</string>
-    <string name="miscellaneous">Diversos</string>
     <string name="lossless_hq_audio">Áudio sem perdas / HQ</string>
     <string name="on_wifi">No Wi-Fi</string>
     <string name="on_mobile_data">Nos dados móveis</string>
@@ -241,7 +240,6 @@
     <string name="clear_song_cache_subtitle">Libera espaço usado pelo áudio baixado</string>
     <string name="clear_image_cache">Limpar cache de imagens</string>
     <string name="clear_image_cache_subtitle">Libera espaço usado pelas capas de álbum</string>
-    <string name="play_next_on_swipe">Tocar a seguir ao deslizar</string>
     <string name="dont_repeat_songs">Não repetir músicas na sessão atual</string>
     <string name="stop_music_on_close">Parar música ao fechar pelos recentes</string>
     <string name="stop_music_on_close_subtitle">Interrompe a reprodução ao remover o app dos recentes</string>
@@ -264,7 +262,6 @@
     <string name="low">Baixa</string>
     <string name="medium">Média</string>
     <string name="high">Alta</string>
-    <string name="standard">Padrão</string>
     <string name="lossless">Sem perdas</string>
     <string name="system">Sistema</string>
     <string name="light">Claro</string>
@@ -448,9 +445,6 @@
     <string name="sources_order_footer">Se uma fonte não tiver a faixa, o Hello Music tenta a próxima. Fontes acima do YouTube podem substituí-lo quando encontram uma versão melhor.</string>
     <string name="sources_order_header">Fontes, tentadas nesta ordem</string>
     <string name="sources_quality_capped">Esta conexão está definida abaixo de Alta qualidade, então os fluxos são transcodificados. Downloads não são afetados.</string>
-    <string name="jiosaavn_mismatch_warning">Pode encontrar a versão errada de uma música. Ative por sua conta e risco.</string>
-    <string name="enable_jiosaavn">Ativar JioSaavn?</string>
-    <string name="enable_anyway">Ativar mesmo assim</string>
     <string name="sources_subtitle">De onde vem o áudio e a ordem usada</string>
     <string name="source_matching">Correspondência de fontes</string>
     <string name="upgrade_length_slack">Tolerância de duração</string>
@@ -637,8 +631,6 @@
     <string name="song_cache_limit_subtitle">Mantém áudio em disco para navegação instantânea e replays</string>
     <string name="replay_genres_enabled_subtitle">Pede os gêneros de um artista ao Last.fm. Apenas o nome do artista é enviado.</string>
     <string name="replay_genres_disabled_subtitle">O gráfico de gêneros do Replay ficará oculto</string>
-    <string name="swipe_plays_next">Deslizar uma música toca em seguida</string>
-    <string name="swipe_adds_to_queue">Quando desativado, deslizar adiciona ao fim da fila</string>
     <string name="import_backup_warning">Isso substituirá os dados deste dispositivo. Exporte seus dados atuais se quiser mantê-los.</string>
     <string name="youtube_music_account">Conta do YouTube Music</string>
     <string name="tap_to_sign_in_google">Toque para fazer login com o Google</string>
@@ -713,6 +705,8 @@
 
     <!-- Listen together -->
     <string name="listen_together">Ouvir junto</string>
+    <string name="party_member_left">%1$s saiu da festa</string>
+    <string name="party_ended_alone">Você saiu da festa porque não havia mais ninguém conectado</string>
     <string name="listen_together_subtitle">Compartilhe um código e ouçam a mesma música, em sincronia</string>
     <string name="listen_together_in_party">Em uma festa · %1$s</string>
     <string name="listen_together_sign_in_footer">Ouvir junto precisa de uma conta, para que todos na festa vejam quem mais está ouvindo.</string>
@@ -815,7 +809,6 @@
 
     <string name="vietnamese">Vietnamita</string>
 
-    <string name="miscellaneous_footer">Quando ativado, fechar o app pela tela de apps recentes também interrompe a reprodução de música.</string>
 
 
     <plurals name="track_count_plural">
@@ -1126,8 +1119,6 @@
     <string name="hide_home_moods">Hide Find Your Mood</string>
     <string name="square_video_thumbnails">Square video thumbnails</string>
     <string name="square_video_thumbnails_subtitle">Show music videos as squares everywhere, including the player</string>
-    <string name="prefer_music_only">Prefer music-only version</string>
-    <string name="prefer_music_only_subtitle">Music videos play as their audio version, and the next track in the queue is converted ahead of time so Automix and crossfade work</string>
     <string name="smart_version_alignment">Alinhamento de áudio inteligente</string>
     <string name="smart_version_alignment_subtitle">Analisa as formas de onda para encontrar o momento exato de reprodução correspondente</string>
 
@@ -1342,19 +1333,21 @@
     <string name="spotify_disconnect">Desconectar</string>
     <string name="spotify_empty_playlists">Nenhuma playlist nesta conta</string>
     <string name="spotify_empty_tracks">Esta playlist não tem músicas</string>
-    <string name="spotify_import_button">Importar</string>
-    <string name="spotify_import_description">Cole um link público de playlist. As músicas são encontradas no YouTube Music.</string>
-    <string name="spotify_import_description_local">Cole um link público de playlist. As músicas são encontradas no YouTube Music e salvas neste dispositivo.</string>
+    <string name="spotify_import_button">Importar playlist</string>
+    <string name="spotify_import_tagline">Traga suas playlists favoritas para o Hello Music.</string>
+    <string name="spotify_import_body">Cole qualquer link público de playlist do Spotify e curta suas músicas favoritas na maior qualidade de áudio disponível, incluindo Lossless quando disponível.</string>
+    <string name="spotify_import_recommended">Recomendado</string>
+    <string name="spotify_import_recommended_body">Comece importando suas próprias playlists para se sentir em casa no Hello Music.</string>
     <string name="spotify_import_done">‘%1$s’ importada</string>
     <string name="spotify_import_empty_playlist">Nenhuma música nesta playlist</string>
     <string name="spotify_import_failed">Não foi possível importar a playlist: %1$s</string>
     <string name="spotify_import_fetching">Lendo a playlist do Spotify…</string>
-    <string name="spotify_import_hint">open.spotify.com/playlist/…</string>
+    <string name="spotify_import_hint">Cole o link da playlist do Spotify</string>
     <string name="spotify_import_invalid">Isso não é um link de playlist do Spotify.</string>
     <string name="spotify_import_local_fallback">Não foi possível criá-la no YouTube Music, então ‘%1$s’ foi salva neste dispositivo.</string>
     <string name="spotify_import_matching">Localizando músicas %1$d de %2$d</string>
     <string name="spotify_import_none">Nenhuma dessas músicas foi encontrada no YouTube Music.</string>
-    <string name="spotify_import_title">Importar playlist do Spotify</string>
+    <string name="spotify_import_title">Importar do Spotify</string>
     <string name="spotify_import_unmatched">%1$d músicas não foram encontradas no YouTube Music</string>
     <string name="spotify_library_subtitle">Suas playlists do Spotify</string>
     <string name="spotify_sign_in">Entrar com Spotify</string>
@@ -1705,6 +1698,8 @@
     <string name="replay_sign_in_prompt">Faça login para ver suas estatísticas</string>
     <string name="top_on_spotify">Top no Spotify</string>
     <string name="library_pin_limit">Só é possível fixar %1$d itens</string>
+    <string name="artist_pinned_notice">Seu artista favorito foi adicionado à biblioteca</string>
+    <string name="artist_unpinned_notice">Artista removido da biblioteca</string>
     <string name="edit_categories">Editar categorias</string>
     <string name="downloaded_music">Músicas baixadas</string>
     <string name="library_songs_subtitle">Na sua biblioteca</string>
@@ -1724,16 +1719,18 @@
     <string name="menu_favorite">Favorita</string>
     <string name="menu_undo_favorite">Desfazer favorita</string>
     <string name="menu_save_moment">Salvar momento</string>
-    <string name="data_saver">Economia de dados</string>
+    <string name="high_efficiency">Alta eficiência</string>
+    <string name="quality_low_data">AAC com baixo uso de dados</string>
     <string name="high_quality">Alta qualidade</string>
     <string name="hi_res_lossless">Hi-Res Lossless</string>
     <string name="wifi_streaming">Streaming por Wi-Fi</string>
     <string name="mobile_data_streaming">Streaming com dados móveis</string>
-    <string name="quality_up_to_kbps">%1$s até %2$d kbps</string>
     <string name="quality_up_to_lossless">%1$s até %2$d bits/%3$d kHz</string>
     <string name="quality_data_header">Dados estimados para uma música de 3 minutos</string>
     <string name="quality_data_note">O streaming sem perdas usa muito mais dados. O tamanho real varia de música para música.</string>
     <string name="quality_fallback_note">Cada opção é um máximo. Se uma música não estiver disponível nessa qualidade, toca a melhor abaixo dela, e o player mostra o que você realmente está ouvindo.</string>
+    <string name="quality_sources_note">AAC e ALAC tocam quando suas fontes têm esses formatos. Quando não têm, toca o formato mais próximo, como Opus ou FLAC, e nada é convertido para parecer melhor.</string>
+    <string name="quality_standard_note">Antes você usava Padrão, então suas músicas continuam usando mais ou menos os mesmos dados. Toque em Alta qualidade para usar mais dados e ter um som melhor.</string>
     <string name="quality_hardware_note">Reproduzir acima de 48 kHz pode exigir hardware compatível, como um DAC externo. A maioria das conexões Bluetooth comprime o áudio novamente.</string>
     <string name="about_lossless_audio">Sobre o áudio sem perdas</string>
     <string name="about_lossless_what_title">O que significa sem perdas</string>
@@ -1745,25 +1742,13 @@
     <string name="about_lossless_hardware_title">Fones e DACs</string>
     <string name="about_lossless_hardware">Muitos alto-falantes e saídas de fone de celulares param em 48 kHz, então acima disso pode ser preciso um DAC USB externo. O Bluetooth geralmente comprime o áudio novamente, mesmo quando a música é sem perdas.</string>
     <string name="about_lossless_bit_perfect">A saída bit-perfect envia uma música sem perdas a um DAC compatível sem alterações. Equalizador, normalização de volume, áudio espacial, crossfade e Automix mudam o sinal, por isso são ignorados enquanto ela está ativa.</string>
-    <string name="audio_info">Info de áudio</string>
-    <string name="audio_quality_settings">Ajustes de qualidade de áudio</string>
-    <string name="audio_info_source_quality">Qualidade da fonte</string>
-    <string name="audio_info_container">Contêiner</string>
-    <string name="audio_info_output_rate">Taxa de saída</string>
-    <string name="audio_info_bit_perfect">Bit-perfect</string>
-    <string name="audio_info_resampling">Reamostragem</string>
-    <string name="audio_info_processing">Processamento de áudio</string>
-    <string name="audio_info_bluetooth_codec">Codec Bluetooth</string>
-    <string name="audio_info_active">Ativo</string>
-    <string name="audio_info_inactive">Não ativo</string>
-    <string name="audio_info_unverified">Solicitado, não verificado</string>
-    <string name="audio_info_none">Nenhum</string>
-    <string name="audio_info_none_in_app">Nenhum no Hello Music</string>
     <string name="audio_info_unknown">Desconhecido</string>
-    <string name="audio_info_note_dac">O DAC não aceita este formato, então a música é convertida para o melhor que ele aceita.</string>
-    <string name="audio_info_note_lossy">Esta música já está comprimida na fonte, então não há um original bit-perfect para enviar.</string>
-    <string name="audio_info_note_processed">%1$s: isso muda o sinal, então a reprodução não é bit-perfect.</string>
-    <string name="audio_info_note_bluetooth">O Bluetooth comprime o áudio novamente, então a reprodução não é bit-perfect.</string>
-    <string name="audio_info_note_depth">Esta música tem %1$d bits, mas está tocando em 16 bits. Com um DAC ou fones com fio, \"%2$s\" nos Ajustes pode manter toda a profundidade.</string>
-    <string name="audio_info_note_off">Para enviar músicas sem perdas a um DAC sem alterações, ative \"%1$s\" nos Ajustes.</string>
+    <string name="local_lossless_bridge">Preferir FLAC local</string>
+    <string name="local_lossless_bridge_detail">Com a qualidade sem perdas ou sem perdas de alta resolução, reproduza arquivos FLAC do celular que correspondam às músicas do YouTube Music. Caso contrário, use o streaming normal.</string>
+    <string name="mood_mix_from_history">Feito para você, com base no seu histórico de audição.</string>
+    <string name="mood_mix_from_library">Feito para você, com base nas suas curtidas e playlists.</string>
+    <string name="mood_mix_from_mood">Músicas para este clima. Elas ficam mais pessoais conforme você ouve.</string>
+    <string name="recommended_for_you">Recomendado para você</string>
+    <string name="play_all">Tocar tudo</string>
+    <string name="mood_mix_empty">Ainda não há nada para este clima. Ouça ou curta mais músicas, ou verifique sua conexão e tente de novo.</string>
 </resources>

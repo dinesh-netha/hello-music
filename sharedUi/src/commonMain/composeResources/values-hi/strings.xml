@@ -5,7 +5,6 @@
     <string name="analysis_refining">विश्लेषित, सुधार हो रहा है…</string>
     <string name="audio_output">Audio output</string>
     <string name="audio_output_playing">Playing here</string>
-    <string name="audio_pipeline">Audio Pipeline</string>
     <string name="automix_analysis_status">ऑटोमिक्स · यह गाना: %1$s · अगला: %2$s</string>
     <string name="automix_not_supported_video">वीडियो गानों पर Automix समर्थित नहीं है</string>
     <string name="automix_stopped_in_party">Automix: साथ में सुनें के दौरान बंद</string>
@@ -30,7 +29,9 @@
     <string name="drag_to_reorder">क्रम बदलने के लिए खींचें</string>
     <string name="failed">विफल</string>
     <string name="audio_info">ऑडियो जानकारी</string>
+    <string name="upgrading_audio_quality">क्वालिटी अपग्रेड हो रही है</string>
     <string name="hi_res_lossless">हाई-रेस लॉसलेस</string>
+    <string name="high_efficiency">उच्च दक्षता</string>
     <string name="high_quality">हाई क्वालिटी</string>
     <string name="high_quality_upgrading">हाई क्वालिटी, अपग्रेड हो रहा है</string>
     <string name="increase_lyrics_offset">Increase lyrics offset</string>
@@ -83,6 +84,12 @@
     <string name="lyrics_offset">Lyrics offset</string>
     <string name="lyrics_offset_description">Positive values show lyrics later</string>
     <string name="lyrics_offset_reset">Reset</string>
+    <string name="lyrics_auto_timing">अपने आप समय मिलाएँ</string>
+    <string name="lyrics_timing_off">नीचे का ऑफ़सेट हर गाने पर लागू है</string>
+    <string name="lyrics_timing_listening">गाना सुना जा रहा है…</string>
+    <string name="lyrics_timing_matched">इस गाने से मिला दिया गया</string>
+    <string name="lyrics_timing_unsure">इस गाने का साफ़ मेल नहीं मिला। ज़रूरत हो तो नीचे बदलें।</string>
+    <string name="lyrics_timing_by_hand">इस गाने के लिए आपने सेट किया</string>
     <string name="lyrics_provider_current">मौजूदा प्रदाता</string>
     <string name="lyrics_provider_fetching">लिरिक्स लाए जा रहे हैं…</string>
     <string name="lyrics_provider_found">लिरिक्स मिल गए · इस्तेमाल करने के लिए टैप करें</string>

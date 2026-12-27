@@ -5,7 +5,6 @@
     <string name="analysis_refining">נותח, משפר…</string>
     <string name="audio_output">Audio output</string>
     <string name="audio_output_playing">Playing here</string>
-    <string name="audio_pipeline">Audio Pipeline</string>
     <string name="automix_analysis_status">Automix · השיר הזה: %1$s · הבא: %2$s</string>
     <string name="automix_not_supported_video">Automix אינו נתמך בקטעי וידאו</string>
     <string name="automix_stopped_in_party">Automix: הופסק בהאזנה ביחד</string>
@@ -30,7 +29,9 @@
     <string name="drag_to_reorder">גרור כדי לשנות סדר</string>
     <string name="failed">נכשל</string>
     <string name="audio_info">מידע על השמע</string>
+    <string name="upgrading_audio_quality">משדרג איכות</string>
     <string name="hi_res_lossless">ללא אובדן נתונים ברזולוציה גבוהה</string>
+    <string name="high_efficiency">יעילות גבוהה</string>
     <string name="high_quality">איכות גבוהה</string>
     <string name="high_quality_upgrading">איכות גבוהה, משדרג</string>
     <string name="increase_lyrics_offset">Increase lyrics offset</string>
@@ -83,6 +84,12 @@
     <string name="lyrics_offset">Lyrics offset</string>
     <string name="lyrics_offset_description">Positive values show lyrics later</string>
     <string name="lyrics_offset_reset">Reset</string>
+    <string name="lyrics_auto_timing">תזמון אוטומטי</string>
+    <string name="lyrics_timing_off">ההיסט שלמטה חל על כל השירים</string>
+    <string name="lyrics_timing_listening">מאזין לשיר…</string>
+    <string name="lyrics_timing_matched">הותאם לשיר הזה</string>
+    <string name="lyrics_timing_unsure">לא נמצאה התאמה ברורה. אפשר לכוון למטה.</string>
+    <string name="lyrics_timing_by_hand">הוגדר על ידך לשיר הזה</string>
     <string name="lyrics_provider_current">הספק הנוכחי</string>
     <string name="lyrics_provider_fetching">מביא מילים…</string>
     <string name="lyrics_provider_found">נמצאו מילים · הקישו לשימוש</string>

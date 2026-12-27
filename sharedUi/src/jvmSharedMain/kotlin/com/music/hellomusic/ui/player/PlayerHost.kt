@@ -95,9 +95,6 @@ interface PlayerHost {
     @Composable
     fun MusicVideo(videoId: String, fit: Boolean, onRenderedChanged: (Boolean) -> Unit, modifier: Modifier) = Unit
 
-    /** Whether [videoId] shows its picture, rather than playing as audio by the listener's choice. */
-    fun showsMusicVideoPicture(videoId: String): Boolean = true
-
     /** The playing music video's width over its height. */
     val musicVideoAspect: StateFlow<Float> get() = DefaultVideoAspect
 
@@ -159,10 +156,6 @@ interface PlayerHost {
 
     /** A short, non-blocking notice — a Toast on the phone. */
     fun showMessage(message: String)
-
-    /** The full signal-chain readout, opened from the output drawer. */
-    @Composable
-    fun AudioPipelineDialog(hazeState: HazeState, isPlaying: Boolean, onDismiss: () -> Unit)
 
     /**
      * What is playing and how it is reaching the output, opened from the quality
@@ -233,7 +226,13 @@ data class OfficialVideoUiState(
     val availability: OfficialVideoAvailability = OfficialVideoAvailability.IDLE,
     val videoModeEnabled: Boolean = false,
     val channel: String? = null,
-)
+    /** The listener asked for the video and it is still being found. */
+    val videoRequested: Boolean = false,
+) {
+    /** The video is on. Every song starts with it off. */
+    val showsVideo: Boolean
+        get() = videoModeEnabled && availability == OfficialVideoAvailability.AVAILABLE && mediaVideoId != null
+}
 
 /** What the video quality box draws — the web player's VideoQuality, by the same rules. */
 data class MusicVideoQualityUi(
@@ -255,14 +254,11 @@ internal fun videoQualityLabel(height: Int): String = when {
     else -> "${height}p"
 }
 
-/** Whether [song]'s picture can be shown here — either native video or verified official music video opt-in. */
+/** Whether [song] shows its video rather than its artwork: only when the listener has turned it on. */
 internal fun showsMusicVideo(song: Song): Boolean {
     if (!PlayerPlatform.host.musicVideoSupported) return false
     val official = PlayerPlatform.host.officialVideoState.value
-    if (official.trackVideoId == song.videoId) {
-        return official.availability == OfficialVideoAvailability.AVAILABLE && official.videoModeEnabled
-    }
-    return song.isVideo && PlayerPlatform.host.showsMusicVideoPicture(song.videoId)
+    return official.trackVideoId == song.videoId && official.showsVideo
 }
 
 /** Reactive variant of [showsMusicVideo] that recomposes when the user toggles Official Video / Album Art. */
@@ -270,10 +266,7 @@ internal fun showsMusicVideo(song: Song): Boolean {
 internal fun rememberShowsMusicVideo(song: Song): Boolean {
     if (!PlayerPlatform.host.musicVideoSupported) return false
     val official = PlayerPlatform.host.officialVideoState.collectAsStateWithLifecycle().value
-    if (official.trackVideoId == song.videoId) {
-        return official.availability == OfficialVideoAvailability.AVAILABLE && official.videoModeEnabled
-    }
-    return song.isVideo && PlayerPlatform.host.showsMusicVideoPicture(song.videoId)
+    return official.trackVideoId == song.videoId && official.showsVideo
 }
 
 /** @see PlayerHost.MusicVideo */
@@ -337,7 +330,11 @@ interface PlayerSettingsSource {
     val lastPlayerScreen: StateFlow<LastPlayerScreen>
     val playerTheme: StateFlow<PlayerTheme>
     val lyricsBlur: StateFlow<Boolean>
+    /** The offset in force for the lyrics on screen, measured or set by hand. */
     val lyricsOffsetMs: StateFlow<Int>
+    /** Whether lyrics are timed to each song by listening to it. */
+    val lyricsAutoTiming: StateFlow<Boolean>
+    val lyricsTimingStatus: StateFlow<LyricsTimingStatus>
     val lyricsSourceOrder: StateFlow<List<LyricsSource>>
     val meteredConnection: StateFlow<Boolean?>
     /** A temporary cap over both ceilings, null when none applies — the watch's, on the phone. */
@@ -381,6 +378,8 @@ interface PlayerSettingsSource {
 
     fun setLastPlayerScreen(value: LastPlayerScreen)
     fun setLyricsOffsetMs(value: Int)
+    fun resetLyricsOffset()
+    fun setLyricsAutoTiming(value: Boolean)
     /** Whether the mix popup is up, so the host lays out [smartMixPreview] for it. */
     fun setMixViewOpen(open: Boolean)
 }
@@ -390,6 +389,17 @@ internal val PlayerSettings: PlayerSettingsSource
     get() = PlayerPlatform.host.settings
 
 private val defaultAutoMixArtwork: StateFlow<AutoMixArtworkPreferences> = MutableStateFlow(AutoMixArtworkPreferences())
+
+/** Where automatic lyrics timing has got to with the song on screen. */
+enum class LyricsTimingStatus {
+    OFF,
+    LISTENING,
+    MATCHED,
+    /** Listened to, or not possible to, and no clear answer. */
+    UNSURE,
+    /** The listener corrected this song themselves. */
+    BY_HAND,
+}
 
 /** The lyric offset sheet's range, in milliseconds either way. */
 const val MIN_LYRICS_OFFSET_MS = -5_000
@@ -605,7 +615,3 @@ internal fun rememberOutputPicker(onOpen: () -> Unit): () -> Unit =
 @Composable
 internal fun rememberRemoteArtworkUrl(song: Song?): String? =
     PlayerPlatform.host.rememberRemoteArtworkUrl(song)
-
-@Composable
-internal fun AudioPipelineDialog(hazeState: HazeState, isPlaying: Boolean, onDismiss: () -> Unit) =
-    PlayerPlatform.host.AudioPipelineDialog(hazeState, isPlaying, onDismiss)

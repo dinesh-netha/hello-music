@@ -420,7 +420,12 @@ class PrecisionAudioSink(
                 sourceBlock = audioBlock,
                 encoding = outEncoding,
                 outputBuffer = outputByteBuffer,
-                dither = outEncoding == PcmEncoding.PCM_16BIT && inEncoding != PcmEncoding.PCM_16BIT,
+                // Whatever the source was. 16-bit audio that an equaliser, the
+                // loudness gain or a blend has changed no longer sits on the
+                // 16-bit grid, and rounding it back undithered adds distortion.
+                // Untouched 16-bit samples do sit on it, and the encoder passes
+                // those through exactly.
+                dither = outEncoding == PcmEncoding.PCM_16BIT,
             )
             outputByteBuffer.flip()
 

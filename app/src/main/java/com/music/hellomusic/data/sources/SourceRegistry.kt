@@ -38,8 +38,8 @@ data class SourceConfig(
     /** What the user called it. Blank falls back to the server's host, or the kind's own label. */
     val label: String = "",
     val baseUrl: String = "",
-    /** JioSaavn is opt-in because catalogue matches can select the wrong recording. */
-    val enabled: Boolean = kind != SourceKind.JIOSAAVN,
+    /** Only the sources a user added can be off — see [SourceRegistry.setEnabled]. */
+    val enabled: Boolean = true,
     /**
      * The addon's `allowDownloads`, as its manifest last said. Stored rather
      * than asked each time so the answer is there without a request — see
@@ -113,12 +113,11 @@ data class SourceConfig(
  * The user's sources, always tried in the fixed order [SourceKind] declares:
  * their own addons first, then JioSaavn, then YouTube Music.
  *
- * [SourceKind.YOUTUBE] is seeded on first run and cannot be deleted, only
- * disabled — it needs no configuration, so a "remove" would delete something
- * the user could not then re-create by typing anything in, it would just be a
- * switch that hides itself. Addons are entirely optional: with none
- * configured, YouTube is the only active source on a fresh install. JioSaavn
- * is present but off until the user accepts its catalogue-matching risk.
+ * [SourceKind.JIOSAAVN] and [SourceKind.YOUTUBE] are seeded on first run, and
+ * can be neither deleted nor disabled. They need no configuration, so a
+ * "remove" would delete something the user could not then re-create by typing
+ * anything in. Addons are entirely optional: with none configured, those two
+ * are the active sources on a fresh install.
  */
 object SourceRegistry {
 
@@ -145,37 +144,19 @@ object SourceRegistry {
         prefs = EncryptedPrefs.open(context, "hellomusic_sources", "hellomusic_sources_plain")
 
         val stored = prefs.getString(KEY_SOURCES, null)?.let(::decodeStored) ?: emptyList()
-        val jioOptInMigrationDone = prefs.getBoolean(KEY_JIOSAAVN_OPT_IN_V1, false)
-        val after = sourcesForInit(stored, forceJioSaavnOff = !jioOptInMigrationDone)
-
-        // Publish state and the migration marker in one preferences edit. If a
-        // process dies after recording the marker but before recording the
-        // disabled source, the next launch would otherwise believe the forced
-        // opt-out had already happened and silently restore the old on state.
-        publish(after, persist = false)
-        if (after != stored || !jioOptInMigrationDone) {
-            prefs.edit()
-                .putString(KEY_SOURCES, json.encodeToString(ListSerializer(SourceConfig.serializer()), after))
-                .putBoolean(KEY_JIOSAAVN_OPT_IN_V1, true)
-                .apply()
-        }
+        val after = sourcesForInit(stored)
+        publish(after, persist = after != stored)
     }
 
     /**
-     * Built-in seeding and one-time source migrations, kept pure for tests.
+     * Built-in seeding and source migrations, kept pure for tests.
      *
-     * [forceJioSaavnOff] is true exactly once for every install that first runs
-     * this version, including upgrades whose stored config currently says on.
-     * Once the marker is written, a user who deliberately enables JioSaavn is
-     * left enabled on subsequent launches.
+     * A built-in stored as off is switched back on: earlier builds shipped
+     * JioSaavn off behind a switch, and there is no switch left to undo that with.
      */
-    internal fun sourcesForInit(
-        stored: List<SourceConfig>,
-        forceJioSaavnOff: Boolean,
-    ): List<SourceConfig> {
+    internal fun sourcesForInit(stored: List<SourceConfig>): List<SourceConfig> {
         // Seeded rather than persisted-on-first-write, so a build adding a new
-        // built-in kind picks it up for existing installs too. SourceConfig's
-        // default is the policy: JioSaavn off, YouTube on.
+        // built-in kind picks it up for existing installs too.
         val seeded = stored + BUILT_IN_KINDS
             .filter { kind -> stored.none { it.kind == kind } }
             .map { SourceConfig(kind = it) }
@@ -185,11 +166,7 @@ object SourceRegistry {
         return seeded
             .filterNot { it.kind == SourceKind.MODULE }
             .map { config ->
-                when {
-                    config.kind == SourceKind.YOUTUBE && !config.enabled -> config.copy(enabled = true)
-                    config.kind == SourceKind.JIOSAAVN && forceJioSaavnOff -> config.copy(enabled = false)
-                    else -> config
-                }
+                if (config.kind in BUILT_IN_KINDS && !config.enabled) config.copy(enabled = true) else config
             }
     }
 
@@ -215,7 +192,7 @@ object SourceRegistry {
      * The enabled sources, module first and YouTube last, however they're stored.
      *
      * The user's standing choice and nothing else. Both playback and downloads
-     * start here, so disabling JioSaavn or an addon excludes it from both. A
+     * start here, so disabling an addon excludes it from both. A
      * stream is budgeted further by [activeForPlayback]; downloads deliberately
      * apply no connection-quality ceiling — see [SourceResolver.forDownload].
      */
@@ -416,8 +393,9 @@ object SourceRegistry {
     /**
      * Turns one source on or off.
      *
-     * YouTube is not switchable and silently ignores a request to disable it.
-     * It is the only source that can supply a home feed, radio or related
+     * The built-in sources are not switchable, and a request to disable one is
+     * silently ignored. JioSaavn is always on by choice. YouTube has to be: it
+     * is the only source that can supply a home feed, radio or related
      * tracks, and nothing else holds the full catalogue — switching it off
      * doesn't even stop it being played, because a YouTube-queued track whose
      * substitutes all miss still falls back to it. A switch that cannot honour
@@ -425,7 +403,7 @@ object SourceRegistry {
      * see [SourcesScreen][com.music.hellomusic.ui.screens.SourcesScreen].
      */
     fun setEnabled(configId: String, enabled: Boolean) {
-        if (!enabled && config(configId)?.kind == SourceKind.YOUTUBE) return
+        if (!enabled && config(configId)?.kind in BUILT_IN_KINDS) return
         publish(configs.value.map { if (it.id == configId) it.copy(enabled = enabled) else it })
     }
 
@@ -634,8 +612,6 @@ object SourceRegistry {
     private val BUILT_IN_KINDS = listOf(SourceKind.JIOSAAVN, SourceKind.YOUTUBE)
 
     private const val KEY_SOURCES = "sources"
-    /** One-shot migration: existing users must explicitly opt in again. */
-    private const val KEY_JIOSAAVN_OPT_IN_V1 = "jiosaavn_opt_in_v1"
     private const val PREFIX = "src:"
     private const val SEPARATOR = "::"
 }

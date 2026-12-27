@@ -121,6 +121,7 @@ vi.mock('@/data/music/api', async (importOriginal) => {
     ...orig,
     fetchHome: vi.fn(async () => ({ data: HOME_SHELVES, next: null })),
     searchSongs: (q: string) => searchSongsMock(q),
+    fetchCategories: vi.fn(async () => []),
     fetchLibrary: vi.fn(async () => ({
       data: { title: 'Recently Played', shelves: [], grid: [], tracks: [] },
       next: null,

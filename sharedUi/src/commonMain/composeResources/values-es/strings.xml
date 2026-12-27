@@ -5,7 +5,6 @@
     <string name="analysis_refining">analizada, ajustando…</string>
     <string name="audio_output">Audio output</string>
     <string name="audio_output_playing">Playing here</string>
-    <string name="audio_pipeline">Audio Pipeline</string>
     <string name="automix_analysis_status">Automix · canción actual: %1$s · siguiente: %2$s</string>
     <string name="automix_not_supported_video">Automix no es compatible con canciones en formato de vídeo</string>
     <string name="automix_stopped_in_party">Automix: detenido en Escuchar juntos</string>
@@ -30,7 +29,9 @@
     <string name="drag_to_reorder">Arrastrar para reordenar</string>
     <string name="failed">Error</string>
     <string name="audio_info">Info de audio</string>
+    <string name="upgrading_audio_quality">Mejorando la calidad</string>
     <string name="hi_res_lossless">Audio sin pérdida de alta resolución</string>
+    <string name="high_efficiency">Alta eficiencia</string>
     <string name="high_quality">Alta calidad</string>
     <string name="high_quality_upgrading">Alta calidad, mejorando</string>
     <string name="increase_lyrics_offset">Increase lyrics offset</string>
@@ -83,6 +84,12 @@
     <string name="lyrics_offset">Lyrics offset</string>
     <string name="lyrics_offset_description">Positive values show lyrics later</string>
     <string name="lyrics_offset_reset">Reset</string>
+    <string name="lyrics_auto_timing">Ajuste automático</string>
+    <string name="lyrics_timing_off">El desfase de abajo se aplica a todas las canciones</string>
+    <string name="lyrics_timing_listening">Escuchando la canción…</string>
+    <string name="lyrics_timing_matched">Ajustada a esta canción</string>
+    <string name="lyrics_timing_unsure">No hay una coincidencia clara. Ajústala abajo si hace falta.</string>
+    <string name="lyrics_timing_by_hand">Ajustada por ti para esta canción</string>
     <string name="lyrics_provider_current">Proveedor actual</string>
     <string name="lyrics_provider_fetching">Obteniendo letra…</string>
     <string name="lyrics_provider_found">Letra encontrada · Toca para usarla</string>

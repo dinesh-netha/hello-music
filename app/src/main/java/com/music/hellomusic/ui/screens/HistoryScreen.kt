@@ -19,6 +19,7 @@ import com.music.hellomusic.data.model.playingRowMatcher
 import com.music.hellomusic.ui.components.MessageState
 import com.music.hellomusic.ui.components.ROW_DIVIDER_INSET
 import com.music.hellomusic.ui.components.SongRow
+import com.music.hellomusic.ui.components.SongSwipe
 import com.music.hellomusic.ui.components.songListSkeleton
 
 /**
@@ -38,7 +39,7 @@ fun HistoryScreen(
     listState: LazyListState,
     onSongClick: (List<Song>, Int) -> Unit,
     onSongLongPress: (Song) -> Unit,
-    onSongSwipe: (Song) -> Unit,
+    onSongSwipe: (Song, SongSwipe) -> Unit,
     onRetry: () -> Unit,
     contentPadding: PaddingValues,
     currentSong: Song? = null,
@@ -72,7 +73,7 @@ fun HistoryScreen(
                         song = song,
                         onClick = { onSongClick(songs, index) },
                         onLongPress = { onSongLongPress(song) },
-                        onSwipeToQueue = { onSongSwipe(song) },
+                        onSwipe = { onSongSwipe(song, it) },
                         isCurrent = isCurrentRow(song),
                         isPlaying = isCurrentRow(song) && isPlaying,
                         searchPlayingStyle = true,

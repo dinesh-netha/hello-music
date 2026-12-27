@@ -124,8 +124,8 @@ export function Lcd() {
 
   if (!nowPlaying) {
     return (
-      <div className="grid h-full place-items-center text-white/85 opacity-60">
-        <LogoMark size={20} />
+      <div className="grid h-full place-items-center">
+        <LogoMark size={26} />
       </div>
     );
   }

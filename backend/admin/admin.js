@@ -148,6 +148,7 @@ function formInput() {
     title: $('title').value.trim(),
     description: $('description').value.trim(),
     features: $('features').value.split('\n').map((s) => s.replace(/^\s*(?:[-*•]|\d+[.)])\s*/, '').trim()).filter(Boolean),
+    imageUrl: $('imageUrl').value.trim(),
     mandatory: $('mandatory').checked,
     downloadUrl: $('downloadUrl').value.trim(),
     sha256: $('sha256').value.trim(),
@@ -165,6 +166,7 @@ function startEdit(r) {
   $('title').value = r.title;
   $('description').value = r.description || '';
   $('features').value = (r.features || []).join('\n');
+  $('imageUrl').value = r.imageUrl || '';
   $('mandatory').checked = r.mandatory;
   $('downloadUrl').value = r.downloadUrl || '';
   $('sha256').value = r.sha256 || '';

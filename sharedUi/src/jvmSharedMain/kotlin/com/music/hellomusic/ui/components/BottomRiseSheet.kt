@@ -41,7 +41,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
@@ -56,6 +55,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.offset
 import com.music.hellomusic.ui.haptics.Haptic
 import com.music.hellomusic.ui.haptics.rememberHaptics
 import com.music.hellomusic.ui.player.PlayerBackHandler
@@ -81,12 +81,14 @@ import kotlin.math.roundToInt
  *
  * @param item What the sheet is about, or null to close it. The last one is
  *   kept drawn while the sheet goes down.
+ * @param surface What the sheet is made of, painted under its content: plain
+ *   [containerColor] unless the caller has a material of its own.
  * @param title Names the sheet to a screen reader.
  * @param maxHeightFraction How much of the container the sheet may cover
  *   before its content has to scroll. Make the scrolling part yourself, with
  *   `Modifier.weight(1f, fill = false).verticalScroll(…)`: pulling down on it
  *   from its top pulls the sheet.
- * @param content Laid out above the navigation bar, on [containerColor].
+ * @param content Laid out above the navigation bar, on [surface].
  */
 @Composable
 fun <T : Any> BottomRiseSheet(
@@ -95,6 +97,7 @@ fun <T : Any> BottomRiseSheet(
     containerColor: Color,
     reduceMotion: Boolean,
     modifier: Modifier = Modifier,
+    surface: Modifier = Modifier.background(containerColor),
     title: String? = null,
     maxHeightFraction: Float = 0.72f,
     maxWidth: Dp = 640.dp,
@@ -168,25 +171,23 @@ fun <T : Any> BottomRiseSheet(
                 // Placed by its own measured height, in the pass that measures
                 // it: there is no frame on which the sheet has been laid out
                 // but does not yet know how far down it has to wait.
+                //
+                // Measured an apron taller than it says it is, which hangs
+                // below the edge: the settle rises past its resting place
+                // without showing what is behind the sheet, and the apron is
+                // the same surface, frosted or plain, as the rest of it.
                 .layout { measurable, constraints ->
-                    val placeable = measurable.measure(constraints)
-                    motion.sheetHeight = placeable.height
-                    layout(placeable.width, placeable.height) {
-                        placeable.placeWithLayer(0, motion.offsetPx(placeable.height)) {
+                    val apron = OVERSHOOT_APRON.roundToPx()
+                    val placeable = measurable.measure(constraints.offset(vertical = apron))
+                    val height = (placeable.height - apron).coerceAtLeast(0)
+                    motion.sheetHeight = height
+                    layout(placeable.width, height) {
+                        placeable.placeWithLayer(0, motion.offsetPx(height)) {
                             alpha = motion.fade
                         }
                     }
                 }
-                // Carried on below the edge, for the settle to rise past its
-                // resting place without showing what is behind the sheet.
-                .drawBehind {
-                    drawRect(
-                        containerColor,
-                        topLeft = Offset(0f, size.height),
-                        size = Size(size.width, OVERSHOOT_APRON.toPx()),
-                    )
-                }
-                .background(containerColor)
+                .then(surface)
                 .semantics {
                     isTraversalGroup = true
                     if (title != null) paneTitle = title
@@ -203,7 +204,7 @@ fun <T : Any> BottomRiseSheet(
                 .pointerInput(Unit) {
                     awaitEachGesture { awaitFirstDown().consume() }
                 }
-                .padding(bottom = navigationBar),
+                .padding(bottom = navigationBar + OVERSHOOT_APRON),
         ) {
             content(shown)
         }

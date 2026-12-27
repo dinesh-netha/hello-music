@@ -477,6 +477,8 @@ dependencies {
     // The TV compiles the phone's sources, which include
     // com.music.hellomusic.data.backup.DriveAuth; same dependency as the phone.
     implementation("com.google.android.gms:play-services-auth:21.3.0")
+    // The app's artist pages, compiled in here too, find the face in a photograph with it.
+    implementation("com.google.android.gms:play-services-mlkit-face-detection:17.1.0")
 
     testImplementation("junit:junit:4.13.2")
     // The TV screens, driven by D-pad keys and drawn for real, off a device.

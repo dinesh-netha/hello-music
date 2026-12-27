@@ -33,15 +33,23 @@ internal object AudioOutputPolicy {
      *   A2DP devices almost never list PCM_FLOAT in their encodings, and without a
      *   float track Media3 truncates a hi-res source to 16 bits before the codec
      *   ever sees it. [bluetoothCodecBitDepth] must come from authoritative telemetry.
+     * - A USB DAC that takes more than 16 bits gets float while the listener has
+     *   left "Output precision" alone ([automatic]). The stock 16-bit choice is
+     *   there for phone speakers; on a DAC it threw away a hi-res track's extra
+     *   8 bits by default. The mixer hands a float track on at the DAC's own
+     *   depth, so the DAC need not name PCM float itself.
      */
     fun shouldUseFloatOutput(
         requestedMode: OutputPcmMode,
         routeKind: AudioRouting.Kind,
         advertisesPcmFloat: Boolean,
         bluetoothCodecBitDepth: Int? = null,
+        automatic: Boolean = false,
+        advertisesPcm24: Boolean = false,
     ): Boolean {
         if (routeKind == AudioRouting.Kind.PHONE) return false
         if (routeKind == AudioRouting.Kind.BLUETOOTH && (bluetoothCodecBitDepth ?: 0) > 16) return true
+        if (automatic && routeKind == AudioRouting.Kind.USB) return advertisesPcmFloat || advertisesPcm24
         if (requestedMode != OutputPcmMode.FLOAT_32) return false
         return advertisesPcmFloat
     }

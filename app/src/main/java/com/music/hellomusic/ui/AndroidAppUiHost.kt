@@ -14,7 +14,6 @@ import com.music.hellomusic.download.Downloads
 
 /** The shared pages' settings and downloads, answered from the phone's own stores. */
 object AndroidAppUiHost : AppUiHost {
-    override val swipeToPlayNext = AppSettings.swipeToPlayNext
     override val pinnedPlaylists = LibraryPins.ids
     override val librarySort = AppSettings.librarySort
 

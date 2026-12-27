@@ -23,11 +23,10 @@ import com.music.hellomusic.data.lyrics.GrowingWord
 import com.music.hellomusic.data.lyrics.LyricLine
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asAndroidBitmap
-import androidx.core.content.res.ResourcesCompat
 import com.music.hellomusic.ui.theme.WORDMARK
 import com.music.hellomusic.ui.theme.wordmarkPaint
-import com.music.hellomusic.R
 import com.music.hellomusic.ui.replay.Fonts
+import com.music.hellomusic.ui.replay.LOGO_RISE
 import com.music.hellomusic.ui.replay.drawArtwork
 import com.music.hellomusic.ui.replay.drawLogo
 import com.music.hellomusic.ui.replay.ellipsised
@@ -171,18 +170,20 @@ private fun layoutCard(
     // barely taller than its own text instead of a 9:16 sheet with a paragraph
     // floating in the middle of it, and the size comes down only as far as the
     // ladder goes — past that the frame gives rather than the type does.
-    // With no mark the passage starts at the same margin the footer keeps below.
-    val headTop = if (showLogo) HEADER_BOTTOM + GAP_ABOVE_BODY else FOOTER_PAD
-    val frameRoom = MAX_CARD_H - FOOTER_THUMB - FOOTER_PAD - GAP_BELOW_BODY - headTop
+    // With no mark the passage moves up to a plain top margin.
+    val headTop = if (showLogo) HEADER_BOTTOM + GAP_ABOVE_BODY else CARD_TOP_PAD
+    val bandH = FOOTER_BAND_PAD * 2 + FOOTER_THUMB
+    val frameRoom = MAX_CARD_H - bandH - GAP_BELOW_BODY - headTop
     val plan = fittestPlan(type, card.lines, frameRoom)
     val bodyTop = headTop
     // The passage ends where its own rows end, and everything under it — the
-    // gap, the sleeve credit, the foot — hangs off that. Because the card is
+    // gap, the band with the sleeve and credit — hangs off that. Because the card is
     // measured from the same sum the rows are drawn from, no line can ever
     // land past the bottom by a rounding error and be replaced by a mark
     // saying something was left out.
     val bodyBottom = bodyTop + plan.content
-    val cardH = bodyBottom + GAP_BELOW_BODY + FOOTER_THUMB + FOOTER_PAD
+    val bandTop = bodyBottom + GAP_BELOW_BODY
+    val cardH = bandTop + bandH
 
     val height = cardH.roundToInt()
     val bitmap = Bitmap.createBitmap(CARD_W * scale, height * scale, Bitmap.Config.ARGB_8888)
@@ -191,7 +192,7 @@ private fun layoutCard(
     if (!transparent) drawBackdrop(bitmap, canvas, card, cover, story = false, simple = simple, height = height)
 
     // ── Header ──────────────────────────────────────────────────────────────
-    // The mark alone, at the top right — the same one the Replay carries, so
+    // The logo and the name, at the top right — the same the Replay carries, so
     // two of these cards still read as one family. Nothing else goes above
     // the passage: the picture is the verse, not a caption for it.
     if (showLogo) {
@@ -203,13 +204,18 @@ private fun layoutCard(
             canvas,
             context,
             CARD_W - CARD_MARGIN - brand.measureText(BRAND) - LOGO_GAP,
-            HEADER_BASELINE,
+            HEADER_BASELINE - LOGO_RISE,
+            scale = scale,
         )
     }
 
     // ── Footer ──────────────────────────────────────────────────────────────
-    // Which song this is — which only the backdrop had been saying until now.
-    val thumbY = cardH - FOOTER_PAD - FOOTER_THUMB
+    // Which song this is, on a darker band across the foot like the story's.
+    // The backdrop is already a blur, so a veil over it reads as frosted glass;
+    // over the near-black Simple background the veil is a light one.
+    val band = Paint().apply { color = if (simple) FOOTER_BAND_LIGHT else FOOTER_BAND_VEIL }
+    canvas.drawRect(0f, bandTop, CARD_W.toFloat(), height.toFloat(), band)
+    val thumbY = bandTop + FOOTER_BAND_PAD
     drawArtwork(canvas, cover, card.song.title, CARD_MARGIN, thumbY, FOOTER_THUMB, false)
     val textX = CARD_MARGIN + FOOTER_THUMB + 34f
     val room = CARD_W - CARD_MARGIN - textX
@@ -298,24 +304,8 @@ private fun layoutStory(
     if (showLogo) {
         baseline += lineH
         val brand = wordmarkPaint(context, 36f, STORY_BRAND_COLOR)
-        val mark = runCatching { ResourcesCompat.getDrawable(context.resources, R.drawable.ic_logo, null) }.getOrNull()
-        var brandX = textX
-        if (mark != null) {
-            val markH = 32f
-            val markW = markH * mark.intrinsicWidth / mark.intrinsicHeight.coerceAtLeast(1)
-            mark.setTint(STORY_BRAND_COLOR)
-            // Bounds are whole pixels, so they are set at the bitmap's own
-            // scale: set in card units they would round to a coarser size.
-            canvas.save()
-            canvas.scale(1f / scale, 1f / scale)
-            mark.setBounds(
-                (brandX * scale).roundToInt(), ((baseline - markH + 3f) * scale).roundToInt(),
-                ((brandX + markW) * scale).roundToInt(), ((baseline + 3f) * scale).roundToInt(),
-            )
-            mark.draw(canvas)
-            canvas.restore()
-            brandX += markW + 12f
-        }
+        val brandX = textX + STORY_LOGO + 12f
+        drawLogo(canvas, context, textX + STORY_LOGO, baseline - 19f, STORY_LOGO, scale)
         canvas.drawText(BRAND, brandX, baseline, brand)
     }
     return CardLayout(CARD_W, height, bitmap, place(plan, x, top + STORY_PAD))
@@ -821,9 +811,16 @@ private const val HEADER_BOTTOM = 170f
 private const val GAP_ABOVE_BODY = 20f
 private const val GAP_BELOW_BODY = 20f
 
-/** The sleeve square in the footer, and the air kept under it. */
+/** The sleeve square in the footer, and the air above and below it inside the song's band. */
 private const val FOOTER_THUMB = 160f
-private const val FOOTER_PAD = 96f
+private const val FOOTER_BAND_PAD = 60f
+
+/** The band's veil, and the light one it takes over the Simple background. */
+private const val FOOTER_BAND_VEIL = 0x4D000000
+private const val FOOTER_BAND_LIGHT = 0x14FFFFFF
+
+/** Air above the passage when there is no mark over it. */
+private const val CARD_TOP_PAD = 96f
 
 /** Smallest the translation line is allowed to get before it stops being legible. */
 private const val SUB_FLOOR = 24f
@@ -885,6 +882,9 @@ private const val STORY_BAND_PAD = 46f
 private const val STORY_VEIL = 0x4D000000
 private const val STORY_BAND_VEIL = 0x33000000
 private const val STORY_BRAND_COLOR = 0x99FFFFFF.toInt()
+
+/** The logo beside the name, under the song. */
+private const val STORY_LOGO = 42
 
 /** The story's sizes, largest first; see [storyPlan] for how one is picked. */
 private val STORY_LADDER = floatArrayOf(72f, 68f, 64f, 60f, 56f, 52f, 48f, 44f, 40f, 36f, 32f, 28f, 24f)

@@ -5,7 +5,6 @@
     <string name="analysis_refining">analizzato, rifinitura…</string>
     <string name="audio_output">Audio output</string>
     <string name="audio_output_playing">Playing here</string>
-    <string name="audio_pipeline">Audio Pipeline</string>
     <string name="automix_analysis_status">Automix · questo brano: %1$s · successivo: %2$s</string>
     <string name="automix_not_supported_video">Automix non supportato sui video musicali</string>
     <string name="automix_stopped_in_party">Automix: interrotto in “Ascoltare insieme”</string>
@@ -30,7 +29,9 @@
     <string name="drag_to_reorder">Trascina per riordinare</string>
     <string name="failed">Non riuscito</string>
     <string name="audio_info">Info audio</string>
+    <string name="upgrading_audio_quality">Aggiornamento qualità</string>
     <string name="hi_res_lossless">Hi-Res Lossless</string>
+    <string name="high_efficiency">Alta efficienza</string>
     <string name="high_quality">Alta qualità</string>
     <string name="high_quality_upgrading">Alta qualità, aggiornamento in corso</string>
     <string name="increase_lyrics_offset">Increase lyrics offset</string>
@@ -83,6 +84,12 @@
     <string name="lyrics_offset">Lyrics offset</string>
     <string name="lyrics_offset_description">Positive values show lyrics later</string>
     <string name="lyrics_offset_reset">Reset</string>
+    <string name="lyrics_auto_timing">Sincronizzazione automatica</string>
+    <string name="lyrics_timing_off">Lo scarto qui sotto vale per tutti i brani</string>
+    <string name="lyrics_timing_listening">Ascolto del brano…</string>
+    <string name="lyrics_timing_matched">Sincronizzato con questo brano</string>
+    <string name="lyrics_timing_unsure">Nessuna corrispondenza chiara. Regola qui sotto se serve.</string>
+    <string name="lyrics_timing_by_hand">Impostato da te per questo brano</string>
     <string name="lyrics_provider_current">Fonte attuale</string>
     <string name="lyrics_provider_fetching">Recupero del testo…</string>
     <string name="lyrics_provider_found">Testo trovato · Tocca per usarlo</string>

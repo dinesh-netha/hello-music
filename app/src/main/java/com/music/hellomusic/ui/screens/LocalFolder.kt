@@ -87,6 +87,7 @@ import com.music.hellomusic.ui.components.PAGE_GUTTER
 import com.music.hellomusic.ui.components.ROW_DIVIDER_INSET
 import com.music.hellomusic.ui.components.SearchPlayingBars
 import com.music.hellomusic.ui.components.SongRow
+import com.music.hellomusic.ui.components.SongSwipe
 import com.music.hellomusic.ui.components.longPressMenuClickable
 import com.music.hellomusic.ui.components.rememberRemoteArtworkUrl
 import com.music.hellomusic.ui.components.thumbnailBorder
@@ -267,7 +268,7 @@ internal fun LazyListScope.localFolderItems(
     isPlaying: Boolean,
     onSongClick: (List<Song>, Int) -> Unit,
     onSongLongPress: (Song) -> Unit,
-    onSongSwipe: (Song) -> Unit,
+    onSongSwipe: (Song, SongSwipe) -> Unit,
 ) {
     val tabs = folder.tabs
     item(key = "folder-tabs") {
@@ -358,7 +359,7 @@ internal fun LazyListScope.localFolderItems(
                     onClick = { songClick(index) },
                     onLongPress = { songHold(song) },
                     onMore = { onSongLongPress(song) },
-                    onSwipeToQueue = { onSongSwipe(song) },
+                    onSwipe = { onSongSwipe(song, it) },
                     trailing = folder.onDownload?.let { download ->
                         { RowDownloadButton(song, palette) { download(listOf(song)) } }
                     },

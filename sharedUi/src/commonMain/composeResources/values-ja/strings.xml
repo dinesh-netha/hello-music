@@ -5,7 +5,6 @@
     <string name="analysis_refining">分析済み、調整中…</string>
     <string name="audio_output">Audio output</string>
     <string name="audio_output_playing">Playing here</string>
-    <string name="audio_pipeline">Audio Pipeline</string>
     <string name="automix_analysis_status">オートミックス · この曲：%1$s · 次：%2$s</string>
     <string name="automix_not_supported_video">動画の曲では Automix はサポートされていません</string>
     <string name="automix_stopped_in_party">Automix: 一緒に聴く中は停止</string>
@@ -30,7 +29,9 @@
     <string name="drag_to_reorder">ドラッグして並べ替え</string>
     <string name="failed">失敗しました</string>
     <string name="audio_info">オーディオ情報</string>
+    <string name="upgrading_audio_quality">音質をアップグレード中</string>
     <string name="hi_res_lossless">ハイレゾロスレス</string>
+    <string name="high_efficiency">高効率</string>
     <string name="high_quality">高音質</string>
     <string name="high_quality_upgrading">高音質、アップグレード中</string>
     <string name="increase_lyrics_offset">Increase lyrics offset</string>
@@ -83,6 +84,12 @@
     <string name="lyrics_offset">Lyrics offset</string>
     <string name="lyrics_offset_description">Positive values show lyrics later</string>
     <string name="lyrics_offset_reset">Reset</string>
+    <string name="lyrics_auto_timing">自動タイミング調整</string>
+    <string name="lyrics_timing_off">下のオフセットをすべての曲に適用します</string>
+    <string name="lyrics_timing_listening">曲を解析中…</string>
+    <string name="lyrics_timing_matched">この曲に合わせました</string>
+    <string name="lyrics_timing_unsure">はっきり一致しませんでした。必要なら下で調整してください。</string>
+    <string name="lyrics_timing_by_hand">この曲用に手動で設定済み</string>
     <string name="lyrics_provider_current">現在の提供元</string>
     <string name="lyrics_provider_fetching">歌詞を取得中…</string>
     <string name="lyrics_provider_found">歌詞が見つかりました · タップして使用</string>
