@@ -8,9 +8,13 @@ import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.DrawableResource
 import androidx.compose.foundation.Image
 import org.jetbrains.compose.resources.stringResource
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.clickable
 import com.music.hellomusic.ui.components.longPressMenuClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -64,7 +68,12 @@ import androidx.compose.material.icons.rounded.Storage
 import com.music.hellomusic.ui.icons.HelloMusicIcons
 import coil3.compose.AsyncImage
 import com.music.hellomusic.data.model.CARD_ART_PX
+import com.music.hellomusic.data.model.HomeSection
+import com.music.hellomusic.data.model.HomeSectionKind
+import com.music.hellomusic.data.model.HomeChip
 import com.music.hellomusic.data.model.HomeShelf
+import com.music.hellomusic.data.model.homeSections
+import com.music.hellomusic.data.model.PlayedAs
 import com.music.hellomusic.data.model.ROW_ART_PX
 import com.music.hellomusic.data.model.ShelfItem
 import com.music.hellomusic.data.model.ShelfLayout
@@ -90,10 +99,12 @@ import com.music.hellomusic.ui.components.trackColumnWidth
 import com.music.hellomusic.ui.player.MeshGradientBackground
 import com.music.hellomusic.ui.player.MeshPalette
 
-/** How far the Listen now heading and feed sit above the shared top inset. */
-private val HOME_TITLE_LIFT = 28.dp
+/** The top bar's own height: the Home title is centred in it, level with the account photo. */
+private val HOME_TITLE_HEIGHT = 52.dp
 
-private const val RECENTS_TITLE = "Recents"
+/** How far the title sits above the shared top inset: the bar's height and the gap under it. */
+private val HOME_TITLE_LIFT = HOME_TITLE_HEIGHT + 12.dp
+
 private const val RECENT_TRACKS_PER_COLUMN = 4
 
 private fun List<ShelfItem>.playingItemMatcher(song: Song?): (ShelfItem) -> Boolean {
@@ -101,6 +112,8 @@ private fun List<ShelfItem>.playingItemMatcher(song: Song?): (ShelfItem) -> Bool
     // The card that was played, when the shelf holds it, and only that one —
     // see [com.music.hellomusic.data.model.playingRowMatcher], which rows use.
     if (any { it.videoId == song.videoId }) return { it.videoId == song.videoId }
+    val video = PlayedAs.videoOf(song.videoId)
+    if (video != null && any { it.videoId == video }) return { it.videoId == video }
     val byName = firstOrNull { it.videoId != null && it.title == song.title && it.subtitle == song.artist }
         ?: return { false }
     return { it == byName }
@@ -153,9 +166,18 @@ fun HomeScreen(
     onMoodsShowAll: () -> Unit = {},
     /** Whether the Top Picks and mood artwork may animate — see [LocalArtworkMotion]. */
     artworkMotion: Boolean = true,
-    /** The Replay year story's button beside the wordmark, or null for none. See [ReplayYearButton]. */
-    replayYear: ReplayYearBadge? = null,
+    /** The mood buttons under the title, and the one that is on, whose songs [state] then holds. */
+    chips: List<HomeChip> = emptyList(),
+    selectedChip: HomeChip? = null,
+    onChipClick: (HomeChip) -> Unit = {},
 ) {
+    val sections = remember(state, topPicks, onTopPickClick == null, onMoodClick == null) {
+        homeSections(
+            shelves = (state as? UiState.Success)?.data.orEmpty(),
+            showTopPicks = onTopPickClick != null && !topPicks.isNullOrEmpty(),
+            showMoods = onMoodClick != null,
+        )
+    }
     // Top Picks' pictures and motion wait for the feed — see LocalArtworkImages.
     val feedReady = state !is UiState.Loading
     CompositionLocalProvider(
@@ -187,7 +209,10 @@ fun HomeScreen(
             },
         ) {
             if (title != null) {
-                item { HomeTitle(title, replayYear) }
+                item { HomeTitle(title) }
+            }
+            if (chips.isNotEmpty()) {
+                item(key = "home-chips") { HomeChips(chips, selectedChip, onChipClick) }
             }
             if (!signedIn && onSignIn != null) {
                 item {
@@ -200,44 +225,47 @@ fun HomeScreen(
                     )
                 }
             }
-            if (onTopPickClick != null) {
-                when {
-                    !topPicks.isNullOrEmpty() -> item(key = "top-picks") {
+            if (onTopPickClick != null && topPicks == null && topPicksLoading) topPicksSkeleton()
+            // The order is [homeSections]' alone; nothing here decides it.
+            sections.forEach { section ->
+                when (section) {
+                    HomeSection.TopPicks -> item(key = "top-picks") {
                         TopPicksShelf(
-                            picks = topPicks,
+                            picks = topPicks.orEmpty(),
                             listenerName = listenerName,
-                            onClick = onTopPickClick,
+                            onClick = onTopPickClick ?: { _, _ -> },
                             onLongPress = onTopPickLongPress,
                         )
                     }
-                    topPicks == null && topPicksLoading -> topPicksSkeleton()
+                    HomeSection.FindYourMood -> {
+                        item(key = "find-your-mood") {
+                            FindYourMoodShelf(onMoodClick ?: { _, _ -> }, onMoodsShowAll)
+                        }
+                    }
+                    is HomeSection.Shelf -> Unit
+                }
+            }
+            if (recentlyPlayedLoading && state !is UiState.Error) recentlyPlayedSkeleton()
+            sections.forEach { section ->
+                if (section is HomeSection.Shelf) {
+                    // Another mood's shelf of the same name starts from its own beginning.
+                    item(key = selectedChip?.let { "${it.title}/${section.key}" } ?: section.key) {
+                        HomeFeedShelf(
+                            section = section,
+                            onItemClick = onItemClick,
+                            onItemLongPress = onItemLongPress,
+                            currentSong = currentSong,
+                            isPlaying = isPlaying,
+                        )
+                    }
                 }
             }
             when (state) {
-                is UiState.Loading -> {
-                    if (recentlyPlayedLoading) {
-                        recentlyPlayedSkeleton()
-                    }
-                    feedSkeleton()
-                }
+                is UiState.Loading -> feedSkeleton()
                 is UiState.Error -> item {
                     MessageState(state.message, actionLabel = stringResource(Res.string.retry), onAction = onRetry)
                 }
-                is UiState.Success -> {
-                    if (recentlyPlayedLoading) {
-                        recentlyPlayedSkeleton()
-                    }
-                    itemsIndexedShelves(
-                        shelves = state.data,
-                        onMoodClick = onMoodClick,
-                        onMoodsShowAll = onMoodsShowAll,
-                        onItemClick = onItemClick,
-                        onItemLongPress = onItemLongPress,
-                        currentSong = currentSong,
-                        isPlaying = isPlaying,
-                    )
-                    if (loadingMore) feedMoreSkeleton()
-                }
+                is UiState.Success -> if (loadingMore) feedMoreSkeleton()
             }
         }
     }
@@ -265,45 +293,35 @@ fun HomeScreen(
     }
 }
 
-/** Recents mirrors the artist page's top-tracks pager; other shelves use square cards. */
-private fun androidx.compose.foundation.lazy.LazyListScope.itemsIndexedShelves(
-    shelves: List<HomeShelf>,
+/** One shelf of the feed. Recents mirrors the artist page's top-tracks pager; other shelves use square cards. */
+@Composable
+private fun HomeFeedShelf(
+    section: HomeSection.Shelf,
     onItemClick: (ShelfItem, String) -> Unit,
     onItemLongPress: ((ShelfItem) -> Unit)?,
     currentSong: Song?,
     isPlaying: Boolean,
-    onMoodClick: ((TopPickMood, String) -> Unit)? = null,
-    onMoodsShowAll: () -> Unit = {},
 ) {
-    shelves.forEachIndexed { index, shelf ->
-        // Find Your Mood follows the lead shelf, as on Apple Music's Home.
-        if (index == 1 && onMoodClick != null) {
-            item(key = "find-your-mood") { FindYourMoodShelf(onMoodClick, onMoodsShowAll) }
-        }
-        item(key = shelf.title + index) {
-            val openItem: (ShelfItem) -> Unit = { item -> onItemClick(item, shelf.title) }
-            // Listen again and Quick picks are lists on the web player, as
-            // Recents is here: one pager for all three.
-            if (shelf.layout == ShelfLayout.LIST ||
-                (index == 0 && shelf.title.equals(RECENTS_TITLE, ignoreCase = true))
-            ) {
-                RecentShelf(
-                    shelf = shelf,
-                    onItemClick = openItem,
-                    onItemLongPress = onItemLongPress,
-                    currentSong = currentSong,
-                    isPlaying = isPlaying,
-                )
-            } else {
-                Shelf(
-                    shelf = shelf,
-                    onItemClick = openItem,
-                    onItemLongPress = onItemLongPress,
-                    currentSong = currentSong,
-                    isPlaying = isPlaying,
-                )
-            }
-        }
+    val shelf = section.shelf
+    val openItem: (ShelfItem) -> Unit = { item -> onItemClick(item, shelf.title) }
+    // Listen again and Quick picks are lists on the web player, as Recents is
+    // here: one pager for all three.
+    if (shelf.layout == ShelfLayout.LIST || section.kind == HomeSectionKind.RECENTS) {
+        RecentShelf(
+            shelf = shelf,
+            onItemClick = openItem,
+            onItemLongPress = onItemLongPress,
+            currentSong = currentSong,
+            isPlaying = isPlaying,
+        )
+    } else {
+        Shelf(
+            shelf = shelf,
+            onItemClick = openItem,
+            onItemLongPress = onItemLongPress,
+            currentSong = currentSong,
+            isPlaying = isPlaying,
+        )
     }
 }
 
@@ -450,57 +468,58 @@ fun CompactTrackRow(
     }
 }
 
-/**
- * Listen now's large heading, with the wordmark stacked above it.
- *
- * Only the home tab carries it — the top bar no longer shows the logo, so this
- * is where the app's mark lives. Its height is taken from the heading's own
- * font size rather than a fixed dp, so the two keep their proportion under the
- * system font scale.
- */
+/** The home tab's name, large, on the same line as the account photo. */
 @Composable
-private fun HomeTitle(
-    title: String,
-    replayYear: ReplayYearBadge? = null,
-    modifier: Modifier = Modifier,
-) {
-    val style = MaterialTheme.typography.displayLarge
-    val logoHeight = with(LocalDensity.current) { (style.fontSize * LOGO_TO_FONT).toDp() }
-    Column(modifier = modifier.padding(horizontal = PAGE_GUTTER, vertical = 8.dp)) {
-        // The wordmark, and the year story's button right after it when there
-        // is a year to tell. Sized off the wordmark so the two keep their
-        // proportion under the system font scale.
-        Row(
-            modifier = Modifier.padding(bottom = 14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(
-                painter = painterResource(Res.drawable.ic_logo),
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onBackground,
-                modifier = Modifier
-                    .height(logoHeight)
-                    .aspectRatio(LOGO_ASPECT),
-            )
-            if (replayYear != null) {
-                Spacer(Modifier.width(14.dp))
-                ReplayYearButton(replayYear, height = logoHeight * 0.68f)
-            }
-        }
-        // "Listen now" is hidden for now; the wordmark above stays.
-        // Text(
-        //     text = title,
-        //     style = style,
-        //     color = MaterialTheme.colorScheme.onBackground,
-        // )
+private fun HomeTitle(title: String, modifier: Modifier = Modifier) {
+    Box(
+        modifier = modifier.fillMaxWidth().height(HOME_TITLE_HEIGHT).padding(horizontal = PAGE_GUTTER),
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.displayLarge,
+            color = MaterialTheme.colorScheme.onBackground,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 
-/** The wordmark's height against the heading's font size. */
-private const val LOGO_TO_FONT = 0.9f
-
-/** ic_logo's viewport, 730 x 484. */
-private const val LOGO_ASPECT = 730f / 484f
+/** The mood buttons: grey pills in one scrolling row, the one that is on filled in. */
+@Composable
+private fun HomeChips(chips: List<HomeChip>, selected: HomeChip?, onClick: (HomeChip) -> Unit) {
+    LazyRow(
+        contentPadding = PaddingValues(horizontal = PAGE_GUTTER),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier.padding(top = 10.dp, bottom = 14.dp),
+    ) {
+        items(chips, key = { it.title }) { chip ->
+            val on = chip.title == selected?.title
+            val colors = MaterialTheme.colorScheme
+            val fill by animateColorAsState(
+                if (on) colors.onBackground else colors.onBackground.copy(alpha = 0.1f),
+                label = "homeChipFill",
+            )
+            val ink by animateColorAsState(if (on) colors.background else colors.onBackground, label = "homeChipInk")
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .height(36.dp)
+                    .clip(CircleShape)
+                    .background(fill)
+                    .selectable(selected = on, role = Role.Button) { onClick(chip) }
+                    .padding(horizontal = 16.dp),
+            ) {
+                Text(
+                    text = chip.title,
+                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                    color = ink,
+                    maxLines = 1,
+                )
+            }
+        }
+    }
+}
 
 /**
  * Shared by the home feed, Explore and Library so headings line up across tabs.

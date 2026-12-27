@@ -8,9 +8,11 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -24,6 +26,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.music.hellomusic.data.settings.AppSettings
@@ -34,6 +37,8 @@ import dev.chrisbanes.haze.HazeState
 data class QueueActionNotice(
     val id: Int,
     val message: String,
+    /** Drawn as a centred pill no wider than its words, rather than a full-width strip. */
+    val capsule: Boolean = false,
 )
 
 /** Brief queue confirmation shown immediately above the mini player. */
@@ -61,7 +66,27 @@ fun QueueActionNoticeHost(
         label = "queueActionNotice",
         modifier = modifier.fillMaxWidth(),
     ) { current ->
-        if (current != null) {
+        if (current != null && current.capsule) {
+            Box(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 12.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Surface(
+                    color = Color(0xFF282828),
+                    contentColor = Color.White,
+                    shape = CircleShape,
+                    shadowElevation = 4.dp,
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                ) {
+                    Text(
+                        text = current.message,
+                        style = MaterialTheme.typography.bodyMedium,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
+                    )
+                }
+            }
+        } else if (current != null) {
             Surface(
                 color = if (hazeState != null) Color.Transparent else Color(0xFF282828),
                 contentColor = Color.White,

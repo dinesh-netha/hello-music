@@ -203,4 +203,16 @@ class OfficialMusicVideoMatcherTest {
         assertNull(OfficialMusicVideoMatcher.scoreCandidate(remixVideo, original))
         assertNotNull(OfficialMusicVideoMatcher.scoreCandidate(remixVideo, remix))
     }
+
+    @Test
+    fun aDuetsVideoCreditedToBothArtistsIsOfficial() {
+        val duet = song("s", "STAY", "The Kid LAROI & Justin Bieber", duration = "2:22")
+        fun by(channel: String) = OfficialMusicVideoMatcher.scoreCandidate(
+            VideoCandidate("v", "STAY (Official Video)", channel, durationSec = 158),
+            duet,
+        )
+        assertEquals(SourceTier.OFFICIAL_ARTIST, by("The Kid LAROI & Justin Bieber")?.tier)
+        assertNull(by("The Kid LAROI & Somebody Else"))
+        assertNull(by("Random Uploads"))
+    }
 }

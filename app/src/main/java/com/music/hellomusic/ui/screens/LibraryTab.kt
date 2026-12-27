@@ -489,9 +489,12 @@ private fun LibrarySort.localizedLabel(): String = when (this) {
     LibrarySort.TITLE_DESC -> stringResource(R.string.sort_title_descending)
 }
 
-/** An artist page's own actions in the top bar: share their channel, and pin them to the Library. */
+/**
+ * An artist page's own actions in the top bar: share their channel, and pin
+ * them to the Library. [onNotice] is given what to tell the listener after a pin.
+ */
 @Composable
-fun ArtistPageButtons(browseId: String, name: String, thumbnailUrl: String?) {
+fun ArtistPageButtons(browseId: String, name: String, thumbnailUrl: String?, onNotice: (String) -> Unit) {
     val context = LocalContext.current
     IconButton(
         onClick = {
@@ -510,11 +513,21 @@ fun ArtistPageButtons(browseId: String, name: String, thumbnailUrl: String?) {
     }
     val ids by LibraryPins.ids.collectAsStateWithLifecycle()
     val pinned = browseId in ids
-    IconButton(onClick = { togglePin(context, PinnedItem(PinKind.ARTIST, browseId, name, thumbnailUrl = thumbnailUrl)) }) {
+    val pinnedNotice = stringResource(R.string.artist_pinned_notice)
+    val unpinnedNotice = stringResource(R.string.artist_unpinned_notice)
+    IconButton(
+        onClick = {
+            if (togglePin(context, PinnedItem(PinKind.ARTIST, browseId, name, thumbnailUrl = thumbnailUrl))) {
+                onNotice(if (LibraryPins.isPinned(browseId)) pinnedNotice else unpinnedNotice)
+            }
+        },
+    ) {
+        // Told apart by shape: the theme's primary and onSurface are the same
+        // black or white, so a change of tint alone could not be seen.
         Icon(
-            SfIcons.Pin,
+            if (pinned) SfIcons.PinFill else SfIcons.Pin,
             contentDescription = stringResource(if (pinned) R.string.unpin else R.string.pin),
-            tint = if (pinned) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+            tint = MaterialTheme.colorScheme.onSurface,
         )
     }
 }

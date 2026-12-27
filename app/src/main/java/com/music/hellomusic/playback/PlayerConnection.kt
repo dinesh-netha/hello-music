@@ -675,6 +675,7 @@ private const val EXTRA_SET_VIDEO_ID = "hellomusic.setVideoId"
 
 /** @see Song.localUri */
 internal const val EXTRA_LOCAL_URI = "hellomusic.localUri"
+internal const val EXTRA_LOCAL_BRIDGE = "hellomusic.localLosslessBridge"
 
 /** @see Song.localPath */
 internal const val EXTRA_LOCAL_PATH = "hellomusic.localPath"
@@ -776,7 +777,11 @@ private fun Song.pickedMixQuery(configId: String): String {
     return "&${SourceResolver.MIX_PARAM}=${SourceResolver.mixOf(sourceQuality)}"
 }
 
-fun Song.toMediaItem(): MediaItem {
+fun Song.toMediaItem(): MediaItem = buildPlaybackItem(allowBridge = true)
+
+internal fun Song.toUnbridgedMediaItem(): MediaItem = buildPlaybackItem(allowBridge = false)
+
+private fun Song.buildPlaybackItem(allowBridge: Boolean): MediaItem {
     val sourceTrack = SourceRegistry.parseTrackKey(videoId)
     // A row from search or a playlist carries no file of its own, but the track
     // may still be on disk from a download — see [Downloads.saved].
@@ -804,7 +809,12 @@ fun Song.toMediaItem(): MediaItem {
     // leaves that path unguarded.
     val offlineUri = localUri?.takeUnless(Downloads::isMissingLocalFile)
         ?: Downloads.verifiedSavedUri(videoId)
-    val uriString = offlineUri ?: when {
+    // Keep the match out of EXTRA_LOCAL_URI. A catalogue row must remain a
+    // catalogue row in history, shared queues and the next restored session.
+    val bridged = if (allowBridge && offlineUri == null && sourceTrack == null &&
+        !OriginalVersion.isPinned(videoId)
+    ) LocalLosslessBridge.match(this) else null
+    val uriString = offlineUri ?: bridged ?: when {
         videoId.startsWith("content://") || videoId.startsWith("file://") -> videoId
         // Title, artist and runtime ride along in the URI because they are what
         // a cross-source match is made on, and the resolver runs on ExoPlayer's
@@ -877,7 +887,7 @@ fun Song.toMediaItem(): MediaItem {
             // depends on.
             .apply {
                 if (queueTier != QueueTier.CONTEXT || queueEntryId != null || fromAutoplay ||
-                    offlineUri != null || durationText != null ||
+                    offlineUri != null || bridged != null || durationText != null ||
                     artistId != null || albumId != null || setVideoId != null ||
                     isExplicit != null || isVideo || isVideoOrigin || radioName != null ||
                     sourceQuality != null ||
@@ -893,6 +903,7 @@ fun Song.toMediaItem(): MediaItem {
                             EXTRA_PLAYBACK_SOURCE_TYPE to playbackSourceType?.name,
                             EXTRA_PLAYBACK_SOURCE_ID to playbackSourceId,
                             EXTRA_LOCAL_URI to offlineUri,
+                            EXTRA_LOCAL_BRIDGE to (bridged != null),
                             EXTRA_LOCAL_PATH to localPath,
                             EXTRA_DURATION to durationText,
                             EXTRA_ARTIST_ID to artistId,
@@ -923,7 +934,7 @@ fun Song.toMediaItem(): MediaItem {
  * that entry as though it were a YouTube WebM corrupts the stream.
  */
 fun Song.toDirectYouTubeMediaItem(): MediaItem =
-    toMediaItem().buildUpon()
+    toUnbridgedMediaItem().buildUpon()
         .setUri(directYouTubeUri())
         .build()
 

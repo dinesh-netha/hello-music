@@ -222,7 +222,6 @@
     <string name="appearance">Giao diện</string>
     <string name="storage">Bộ nhớ</string>
     <string name="your_data">Sao lưu và khôi phục</string>
-    <string name="miscellaneous">Khác</string>
     <string name="lossless_hq_audio">Âm thanh Lossless / HQ</string>
     <string name="on_wifi">Khi dùng Wi-Fi</string>
     <string name="on_mobile_data">Khi dùng dữ liệu di động</string>
@@ -298,7 +297,6 @@
     <string name="low">Thấp</string>
     <string name="medium">Trung bình</string>
     <string name="high">Cao</string>
-    <string name="standard">Tiêu chuẩn</string>
     <string name="lossless">Lossless</string>
     <string name="system">Hệ thống</string>
     <string name="light">Sáng</string>
@@ -307,7 +305,6 @@
     <string name="full_screen_detail_cover">Ảnh bìa album/danh sách phát toàn màn hình</string>
     <string name="full_screen_detail_cover_subtitle">Mở rộng ảnh bìa album và danh sách phát ra các cạnh trang thay vì khung</string>
     <string name="animated_cover_art_subtitle">Phát video vòng lặp mà một số bản phát hành cung cấp thay vì ảnh tĩnh</string>
-    <string name="miscellaneous_footer">Khi bật, việc đóng ứng dụng khỏi màn hình ứng dụng gần đây cũng sẽ dừng phát nhạc.</string>
     <string name="dont_repeat_songs_subtitle">Tự động phát sẽ không gợi ý bài hát đã phát hoặc đã được gợi ý trong phiên này</string>
     <string name="download_quality_subtitle">%1$s mỗi bài, bất kể loại kết nối</string>
     <string name="filter_non_music_audio">Lọc âm thanh không phải nhạc</string>
@@ -873,8 +870,6 @@
     <string name="hide_home_moods">Hide Find Your Mood</string>
     <string name="square_video_thumbnails">Square video thumbnails</string>
     <string name="square_video_thumbnails_subtitle">Show music videos as squares everywhere, including the player</string>
-    <string name="prefer_music_only">Prefer music-only version</string>
-    <string name="prefer_music_only_subtitle">Music videos play as their audio version, and the next track in the queue is converted ahead of time so Automix and crossfade work</string>
     <string name="smart_version_alignment">Căn chỉnh âm thanh thông minh</string>
 
     <string name="smart_version_alignment_subtitle">Phân tích dạng sóng âm thanh để khớp chính xác thời điểm phát tương ứng</string>
@@ -977,9 +972,6 @@
 
     <string name="translation_language_subtitle">Follows the app language</string>
 
-    <string name="jiosaavn_mismatch_warning">Có thể khớp nhầm phiên bản bài hát. Hãy tự chịu rủi ro khi bật.</string>
-    <string name="enable_jiosaavn">Bật JioSaavn?</string>
-    <string name="enable_anyway">Vẫn bật</string>
 
     <string name="search_languages">Search languages</string>
 
@@ -1060,6 +1052,8 @@
 
 
     <string name="listen_together">Listen together</string>
+    <string name="party_member_left">%1$s đã rời bữa tiệc</string>
+    <string name="party_ended_alone">Bạn đã rời bữa tiệc vì không còn ai khác kết nối</string>
 
     <string name="listen_together_subtitle">Chia sẻ mã và cùng nghe một bản nhạc, cùng lúc</string>
 
@@ -1254,19 +1248,21 @@
     <string name="spotify_disconnect">Ngắt kết nối</string>
     <string name="spotify_empty_playlists">Không có danh sách phát nào trên tài khoản này</string>
     <string name="spotify_empty_tracks">Danh sách phát này không có bài hát</string>
-    <string name="spotify_import_button">Nhập</string>
-    <string name="spotify_import_description">Dán liên kết danh sách phát công khai. Bài hát được đối chiếu trên YouTube Music.</string>
-    <string name="spotify_import_description_local">Dán liên kết danh sách phát công khai. Bài hát được đối chiếu trên YouTube Music và lưu trên thiết bị này.</string>
+    <string name="spotify_import_button">Nhập danh sách phát</string>
+    <string name="spotify_import_tagline">Đưa danh sách phát yêu thích của bạn đến Hello Music.</string>
+    <string name="spotify_import_body">Dán liên kết danh sách phát Spotify công khai bất kỳ và thưởng thức bài hát yêu thích với chất lượng âm thanh cao nhất hiện có, bao gồm cả Lossless khi có.</string>
+    <string name="spotify_import_recommended">Đề xuất</string>
+    <string name="spotify_import_recommended_body">Hãy bắt đầu bằng việc nhập danh sách phát của chính bạn để Hello Music thân thuộc như ở nhà.</string>
     <string name="spotify_import_done">Đã nhập ‘%1$s’</string>
     <string name="spotify_import_empty_playlist">Không có bài hát trong danh sách phát này</string>
     <string name="spotify_import_failed">Không thể nhập danh sách phát: %1$s</string>
     <string name="spotify_import_fetching">Đang đọc danh sách phát Spotify…</string>
-    <string name="spotify_import_hint">open.spotify.com/playlist/…</string>
+    <string name="spotify_import_hint">Dán liên kết danh sách phát Spotify</string>
     <string name="spotify_import_invalid">Đó không phải liên kết danh sách phát Spotify.</string>
     <string name="spotify_import_local_fallback">Không tạo được trên YouTube Music, nên ‘%1$s’ đã được lưu trên thiết bị này.</string>
     <string name="spotify_import_matching">Đang đối chiếu bài hát %1$d / %2$d</string>
     <string name="spotify_import_none">Không tìm thấy bài hát nào trong số đó trên YouTube Music.</string>
-    <string name="spotify_import_title">Nhập danh sách phát Spotify</string>
+    <string name="spotify_import_title">Nhập từ Spotify</string>
     <string name="spotify_import_unmatched">%1$d bài hát không tìm thấy trên YouTube Music</string>
     <string name="spotify_library_subtitle">Danh sách phát Spotify của bạn</string>
     <string name="spotify_sign_in">Đăng nhập bằng Spotify</string>
@@ -1606,6 +1602,8 @@
     <string name="replay_sign_in_prompt">Đăng nhập để xem thống kê nghe nhạc của bạn</string>
     <string name="top_on_spotify">Nổi bật trên Spotify</string>
     <string name="library_pin_limit">Chỉ có thể ghim %1$d mục</string>
+    <string name="artist_pinned_notice">Đã thêm nghệ sĩ yêu thích của bạn vào Thư viện</string>
+    <string name="artist_unpinned_notice">Đã xóa nghệ sĩ khỏi Thư viện</string>
     <string name="edit_categories">Chỉnh sửa danh mục</string>
     <string name="downloaded_music">Nhạc đã tải xuống</string>
     <string name="library_songs_subtitle">Trong thư viện của bạn</string>
@@ -1625,16 +1623,18 @@
     <string name="menu_favorite">Yêu thích</string>
     <string name="menu_undo_favorite">Bỏ yêu thích</string>
     <string name="menu_save_moment">Lưu khoảnh khắc</string>
-    <string name="data_saver">Tiết kiệm dữ liệu</string>
+    <string name="high_efficiency">Hiệu suất cao</string>
+    <string name="quality_low_data">AAC với mức dùng dữ liệu thấp</string>
     <string name="high_quality">Chất lượng cao</string>
     <string name="hi_res_lossless">Hi-Res Lossless</string>
     <string name="wifi_streaming">Phát trực tuyến qua Wi-Fi</string>
     <string name="mobile_data_streaming">Phát trực tuyến qua dữ liệu di động</string>
-    <string name="quality_up_to_kbps">%1$s tối đa %2$d kbps</string>
     <string name="quality_up_to_lossless">%1$s tối đa %2$d-bit/%3$d kHz</string>
     <string name="quality_data_header">Dữ liệu ước tính cho bài hát 3 phút</string>
     <string name="quality_data_note">Phát trực tuyến lossless dùng nhiều dữ liệu hơn đáng kể. Dung lượng thực tế khác nhau theo từng bài.</string>
     <string name="quality_fallback_note">Mỗi lựa chọn là mức tối đa. Nếu bài hát không có ở chất lượng đó, mức tốt nhất thấp hơn sẽ được phát và trình phát hiển thị đúng những gì bạn đang nghe.</string>
+    <string name="quality_sources_note">AAC và ALAC được phát khi nguồn của bạn có. Nếu không, định dạng gần nhất sẽ được phát, như Opus hoặc FLAC, và không có gì bị chuyển đổi để trông tốt hơn.</string>
+    <string name="quality_standard_note">Trước đây bạn dùng Tiêu chuẩn nên bài hát vẫn dùng lượng dữ liệu gần như cũ. Chạm vào Chất lượng cao để dùng nhiều dữ liệu hơn và nghe hay hơn.</string>
     <string name="quality_hardware_note">Phát trên 48 kHz có thể cần phần cứng tương thích, như DAC ngoài. Hầu hết kết nối Bluetooth nén lại âm thanh.</string>
     <string name="about_lossless_audio">Giới thiệu về âm thanh Lossless</string>
     <string name="about_lossless_what_title">Lossless nghĩa là gì</string>
@@ -1646,25 +1646,13 @@
     <string name="about_lossless_hardware_title">Tai nghe và DAC</string>
     <string name="about_lossless_hardware">Nhiều loa và cổng tai nghe điện thoại chỉ đến 48 kHz, nên mức cao hơn có thể cần DAC USB ngoài. Bluetooth thường nén lại âm thanh, ngay cả khi bài hát là lossless.</string>
     <string name="about_lossless_bit_perfect">Đầu ra bit-perfect gửi bài hát lossless đến DAC được hỗ trợ mà không thay đổi. Bộ chỉnh âm, chuẩn hóa âm lượng, âm thanh không gian, chuyển tiếp chéo và Automix đều thay đổi tín hiệu nên được bỏ qua khi đầu ra này hoạt động.</string>
-    <string name="audio_info">Thông tin âm thanh</string>
-    <string name="audio_quality_settings">Cài đặt chất lượng âm thanh</string>
-    <string name="audio_info_source_quality">Chất lượng nguồn</string>
-    <string name="audio_info_container">Định dạng chứa</string>
-    <string name="audio_info_output_rate">Tần số mẫu đầu ra</string>
-    <string name="audio_info_bit_perfect">Bit-perfect</string>
-    <string name="audio_info_resampling">Lấy mẫu lại</string>
-    <string name="audio_info_processing">Xử lý âm thanh</string>
-    <string name="audio_info_bluetooth_codec">Codec Bluetooth</string>
-    <string name="audio_info_active">Đang hoạt động</string>
-    <string name="audio_info_inactive">Không hoạt động</string>
-    <string name="audio_info_unverified">Đã yêu cầu, chưa xác minh</string>
-    <string name="audio_info_none">Không có</string>
-    <string name="audio_info_none_in_app">Không có trong Hello Music</string>
     <string name="audio_info_unknown">Không rõ</string>
-    <string name="audio_info_note_dac">DAC không hỗ trợ định dạng này nên bài hát được chuyển sang định dạng tốt nhất mà nó hỗ trợ.</string>
-    <string name="audio_info_note_lossy">Bài hát này đã bị nén từ nguồn nên không có bản gốc bit-perfect để gửi.</string>
-    <string name="audio_info_note_processed">%1$s: thay đổi tín hiệu nên phát lại không phải bit-perfect.</string>
-    <string name="audio_info_note_bluetooth">Bluetooth nén lại âm thanh nên phát lại không phải bit-perfect.</string>
-    <string name="audio_info_note_depth">Bài hát này là %1$d-bit nhưng đang phát ở 16-bit. Với DAC hoặc tai nghe có dây, \"%2$s\" trong Cài đặt có thể giữ trọn độ sâu.</string>
-    <string name="audio_info_note_off">Để gửi bài hát lossless đến DAC mà không thay đổi, hãy bật \"%1$s\" trong Cài đặt.</string>
+    <string name="local_lossless_bridge">Ưu tiên FLAC trên máy</string>
+    <string name="local_lossless_bridge_detail">Khi chọn Lossless hoặc Hi-Res Lossless, hãy phát tệp FLAC trên điện thoại khớp với bài hát trên YouTube Music. Nếu không có tệp phù hợp, hãy phát trực tuyến như bình thường.</string>
+    <string name="mood_mix_from_history">Dành riêng cho bạn, dựa trên lịch sử nghe của bạn.</string>
+    <string name="mood_mix_from_library">Dành riêng cho bạn, dựa trên lượt thích và danh sách phát của bạn.</string>
+    <string name="mood_mix_from_mood">Bài hát cho tâm trạng này. Càng nghe nhiều, gợi ý càng hợp với bạn.</string>
+    <string name="recommended_for_you">Đề xuất cho bạn</string>
+    <string name="play_all">Phát tất cả</string>
+    <string name="mood_mix_empty">Chưa có bài nào hợp với tâm trạng này. Hãy nghe hoặc thích thêm vài bài, hoặc kiểm tra kết nối rồi thử lại.</string>
 </resources>

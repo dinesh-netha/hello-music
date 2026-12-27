@@ -127,10 +127,14 @@ enum class SourceKind(
         rank = 1,
     ),
 
+    /**
+     * JioSaavn's catalogue, shown to the listener as "High quality audio".
+     * Always on, like [YOUTUBE] — see [SourceRegistry.setEnabled].
+     */
     JIOSAAVN(
-        label = "JioSaavn",
-        detail = "Optional JioSaavn streams up to 320kbps AAC/MP4. Catalogue matching can select the wrong song.",
-        labels = listOf("High Quality", "320kbps"),
+        label = "High quality audio",
+        detail = "Streams up to 320kbps AAC/MP4, matched to the song being played.",
+        labels = listOf("AAC", "Up to 320kbps"),
         needsServer = false,
         canServeLossless = false,
         worthPrefetching = true,

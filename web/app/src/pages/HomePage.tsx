@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useNavigate } from 'react-router';
 import { PageHeader } from '@/components/PageHeader';
 import { CinematicActorsHero } from '@/components/music/CinematicActorsHero';
@@ -7,16 +7,18 @@ import { LanguageMoodAlbums } from '@/components/music/LanguageMoodAlbums';
 import { SearchField } from '@/components/music/SearchField';
 import { SongDiscoveryShelf } from '@/components/music/SongDiscoveryShelf';
 import { TasteOnboarding } from '@/components/music/TasteOnboarding';
+import { freshFirst, homeSession, markShown } from '@/recommend/opening';
 import { usePersonalHome } from '@/recommend/usePersonalHome';
 import { UnifiedCinematicLanguageSelector } from '@/components/music/UnifiedCinematicLanguageSelector';
 import { LoadError, LoadMoreError, NeedsExtension } from '@/components/music/States';
 import {
   extractIndividualSongsFromShelves,
+  interleaveUniqueTracks,
   mergeRecentlyPlayed,
   partitionMixedHomeSongs,
   totalSongsInSections,
 } from '@/data/music/languageDiscovery';
-import { useHome, useLanguageDiscovery, useLibrary, useYouTubeReady } from '@/data/music/queries';
+import { useHome, useLanguageDiscovery, useLibrary, useOpeningMix, useYouTubeReady } from '@/data/music/queries';
 import type { Track } from '@/data/music/types';
 import { ShelfSkeleton } from '@/skeletons/ShelfSkeleton';
 import { formatSelectedLanguages, useLanguage } from '@/state/language';
@@ -53,17 +55,34 @@ export default function HomePage() {
   const home = useHome();
   const recent = useRecentlyPlayed();
 
-  const mixedHomeSongs = useMemo(() => {
-    const shelves = home.data?.pages.flatMap((page) => page.data) ?? [];
-    return extractIndividualSongsFromShelves(shelves);
-  }, [home.data]);
-
   // Personalised rows, built only from songs whose language is confirmed. Null for a
   // new listener on All Languages, who gets YouTube's own Home until their taste is known.
   const personal = usePersonalHome(selected);
   const usePersonal = personal.rows !== null;
   const forYouRows = personal.rows?.filter((r) => r.id.startsWith('for-you')) ?? [];
   const discoverRows = personal.rows?.filter((r) => !r.id.startsWith('for-you')) ?? [];
+
+  // YouTube's own Home changes little between openings, so its first page is mixed
+  // with this opening's kinds of songs, the ones not shown before in front.
+  const { styles, shownBefore } = useSyncExternalStore(homeSession.subscribe, homeSession.get);
+  const openingMix = useOpeningMix(
+    styles.map((s) => s.words),
+    !usePersonal,
+  );
+  const mixedHomeSongs = useMemo(() => {
+    const [first, ...rest] = home.data?.pages ?? [];
+    if (!first) return [];
+    const top = interleaveUniqueTracks(
+      [extractIndividualSongsFromShelves(first.data), openingMix.data ?? []],
+      new Set(),
+      Infinity,
+    );
+    // Later pages only add to the end: nothing on screen moves while scrolling.
+    return [
+      ...freshFirst(top, (t) => t.videoId, shownBefore),
+      ...extractIndividualSongsFromShelves(rest.flatMap((page) => page.data)),
+    ];
+  }, [home.data, openingMix.data, shownBefore]);
 
   const needsAllSupplement =
     !usePersonal && isAllLanguages && !!home.data && mixedHomeSongs.length < MIN_HOME_SONGS_BEFORE_SUPPLEMENT;
@@ -91,6 +110,11 @@ export default function HomePage() {
     return partitionMixedHomeSongs(mixedHomeSongs, needsAllSupplement ? languageFeed.data : null);
   }, [usePersonal, languageFeed.data, home.data, mixedHomeSongs, needsAllSupplement]);
 
+  useEffect(() => {
+    if (!sections || openingMix.isLoading) return;
+    markShown([...sections.madeForYou, ...sections.trending, ...sections.popular, ...sections.discover].map((t) => t.videoId));
+  }, [sections, openingMix.isLoading]);
+
   if (missing) {
     return (
       <>
@@ -102,7 +126,7 @@ export default function HomePage() {
 
   const isLoading = usePersonal
     ? personal.loading
-    : !home.data || (needsAllSupplement && languageFeed.isLoading && mixedHomeSongs.length === 0);
+    : !home.data || openingMix.isLoading || (needsAllSupplement && languageFeed.isLoading && mixedHomeSongs.length === 0);
 
   const activeError = usePersonal ? null : home.isError && !home.data ? home.error : null;
 

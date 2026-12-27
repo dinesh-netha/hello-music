@@ -105,11 +105,10 @@ suspend fun loadAutoplayTracks(
     limit: Int = MAX_QUEUED_AUTOPLAY,
 ): Result<List<Song>> {
     val seed = youtubeSeedFor(seedSong) ?: return Result.success(emptyList())
-    // A music video plays on with music videos, as YouTube Music does — unless
-    // they would only be converted again, when the station's songs are the answer.
-    val videos = seedSong.isVideo && seed == seedSong.videoId && !MusicOnlyPlayback.isActive()
-    val related = YtMusicRepository.radio(seed, preferVideo = videos).getOrElse { return Result.failure(it) }
-    val rawExtra = QueueBuilder.extend(existing, related, limit * 2, preferVideos = videos)
+    // The station's songs, whatever it was started from: a pair of a song and
+    // its video comes back as the song, so nothing has to be converted later.
+    val related = YtMusicRepository.radio(seed, preferAudio = true).getOrElse { return Result.failure(it) }
+    val rawExtra = QueueBuilder.extend(existing, related, limit * 2)
     if (rawExtra.isEmpty()) return Result.success(emptyList())
 
     // Enforce active Hello Cinema multi-condition filter across autoplay so unrelated

@@ -18,19 +18,19 @@ import java.net.URLEncoder
 import java.util.Locale
 
 /**
- * What Apple Music's artist page shows at the top: a hero photograph, usually
- * the artist's title logo drawn over it as a separate image, and for some
- * artists a looping video that stands in for the photograph.
+ * What Apple Music's artist page shows at the top besides its photograph: the
+ * artist's title logo, drawn over it as a separate image, and for some artists
+ * a looping video that stands in for it.
  *
  * [logoUrl] is a transparent PNG, null for the many artists without one;
  * [logoAspect] is its width over its height, so the caller can size it without
  * waiting for the image to decode. [videoUrl] is an HLS playlist.
  *
- * [background] and [accent] are Apple's own colours for the photograph (as
- * ARGB), so the page can be tinted without decoding the image to find them.
+ * [background] and [accent] are Apple's own colours for the video, or for its
+ * photograph where there is none (as ARGB), so a page playing the video can be
+ * tinted without decoding it to find them.
  */
 data class AppleArtistArt(
-    val heroUrl: String,
     val logoUrl: String?,
     val logoAspect: Float,
     val videoUrl: String?,
@@ -40,8 +40,9 @@ data class AppleArtistArt(
     val keyColor: Int?,
 )
 
-/** Apple's colours for this artist, in the form the palette takes. */
-fun AppleArtistArt.keyColors() = ArtworkKeyColors(Color(background), Color(accent))
+/** Apple's colours for this artist's clip, in the form the palette takes; null for a page not playing one. */
+fun AppleArtistArt.clipColors(clipsEnabled: Boolean): ArtworkKeyColors? =
+    if (clipsEnabled && videoUrl != null) ArtworkKeyColors(Color(background), Color(accent)) else null
 
 /**
  * Finds [AppleArtistArt] from nothing but an artist's name.
@@ -63,7 +64,6 @@ object AppleArtistArtRepository {
 
     private const val TAG = "AppleArtistArt"
     private const val CACHE_SIZE = 64
-    private const val HERO_WIDTH = 1200
     private const val LOGO_WIDTH = 1000
     private const val USER_AGENT =
         "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 " +
@@ -169,12 +169,6 @@ object AppleArtistArtRepository {
 
         val logoW = logo?.optInt("width") ?: 0
         val logoH = logo?.optInt("height") ?: 0
-        val heroW = hero.optInt("width").takeIf { it > 0 } ?: return null
-        val heroH = hero.optInt("height").takeIf { it > 0 } ?: return null
-
-        val heroUrl = hero.optString("url").fill(
-            HERO_WIDTH, (HERO_WIDTH.toLong() * heroH / heroW).toInt(), "jpg",
-        ) ?: return null
         val logoUrl = if (logo != null && logoW > 0 && logoH > 0) {
             logo.optString("url").fill(LOGO_WIDTH, (LOGO_WIDTH.toLong() * logoH / logoW).toInt(), "png")
         } else {
@@ -190,7 +184,6 @@ object AppleArtistArtRepository {
             ?: hero.optString("bgColor").toArgb() ?: return null
         val accent = colours.optString("textColor1").toArgb() ?: background
         return AppleArtistArt(
-            heroUrl = heroUrl,
             logoUrl = logoUrl,
             logoAspect = if (logoUrl != null) logoW.toFloat() / logoH else 1f,
             videoUrl = video,

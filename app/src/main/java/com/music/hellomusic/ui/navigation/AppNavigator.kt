@@ -3,6 +3,7 @@ package com.music.hellomusic.ui.navigation
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.mutableStateListOf
 import com.music.hellomusic.data.model.HomeShelf
+import com.music.hellomusic.data.model.TopPickMood
 import com.music.hellomusic.ui.screens.SettingsCategory
 import com.music.hellomusic.ui.screens.SettingsChoiceKind
 
@@ -47,6 +48,9 @@ sealed interface AppRoute {
     /** Find Your Mood's Show all: every mood and activity, as a grid. */
     data object Moods : AppRoute
 
+    /** One mood's songs, picked for this listener. [title] is its name as the tile had it. */
+    data class MoodMix(val mood: TopPickMood, val title: String) : AppRoute
+
     /** One category of Settings, opened from its row on the main Settings page. */
     data class SettingsSection(val category: SettingsCategory) : AppRoute
 
@@ -70,7 +74,7 @@ sealed interface AppRoute {
             AccountScrobbling, Discord, Sources, ListenTogether,
             DriveBackup, DriveDevices, Equalizer, EqualizerPresets, DynamicIslandSettings,
             -> true
-            DrivingMode, Replay, History, Spotify, Downloads, Moods,
+            DrivingMode, Replay, History, Spotify, Downloads, Moods, is MoodMix,
             is LibraryShowAll, is ArtistShelf,
             -> false
         }

@@ -203,7 +203,6 @@
     <string name="appearance">Wygląd</string>
     <string name="storage">Pamięć masowa</string>
     <string name="your_data">Kopia zapasowa i przywracanie</string>
-    <string name="miscellaneous">Różne</string>
     <string name="lossless_hq_audio">Lossless / HQ Audio</string>
     <string name="on_wifi">Na Wi-Fi</string>
     <string name="on_mobile_data">Na danych komórkowych</string>
@@ -260,7 +259,6 @@
     <string name="low">Niskie</string>
     <string name="medium">Średnie</string>
     <string name="high">Wysokie</string>
-    <string name="standard">Standard</string>
     <string name="lossless">Lossless</string>
     <string name="system">System</string>
     <string name="light">Jasny</string>
@@ -444,9 +442,6 @@
     <string name="sources_order_footer">Jeśli źródło nie ma utworu lub jest niedostępne, Hello Music próbuje następne. Źródła przed YouTube mogą je zastąpić, gdy znajdą lepszą wersję.</string>
     <string name="sources_order_header">Źródła, sprawdzane w tej kolejności</string>
     <string name="sources_quality_capped">To połączenie jest ustawione poniżej Wysokiej jakości, więc strumienie są transkodowane. Pobierania pozostają nienaruszone.</string>
-    <string name="jiosaavn_mismatch_warning">Może dopasować złą wersję utworu. Włączasz na własne ryzyko.</string>
-    <string name="enable_jiosaavn">Włączyć JioSaavn?</string>
-    <string name="enable_anyway">Włącz mimo to</string>
     <string name="sources_subtitle">Skąd pochodzi dźwięk i używana kolejność</string>
     <string name="source_matching">Dopasowanie źródeł</string>
     <string name="upgrade_length_slack">Tolerancja długości utworu</string>
@@ -744,6 +739,8 @@
 
     <!-- Listen together -->
     <string name="listen_together">Słuchajcie razem</string>
+    <string name="party_member_left">%1$s opuszcza imprezę</string>
+    <string name="party_ended_alone">Opuszczono imprezę, bo nikt inny nie był połączony</string>
     <string name="listen_together_subtitle">Podziel się kodem i słuchajcie tej samej muzyki, równocześnie</string>
     <string name="listen_together_in_party">W imprezie · %1$s</string>
     <string name="listen_together_sign_in_footer">Wspólne słuchanie wymaga konta, żeby każdy w imprezie widział, kto jeszcze słucha.</string>
@@ -846,7 +843,6 @@
 
     <string name="vietnamese">Wietnamski</string>
 
-    <string name="miscellaneous_footer">Po włączeniu, zamknięcie aplikacji z listy ostatnio używanych aplikacji zatrzyma odtwarzanie muzyki.</string>
 
 
     <plurals name="track_count_plural">
@@ -1160,8 +1156,6 @@
     <string name="hide_home_moods">Hide Find Your Mood</string>
     <string name="square_video_thumbnails">Square video thumbnails</string>
     <string name="square_video_thumbnails_subtitle">Show music videos as squares everywhere, including the player</string>
-    <string name="prefer_music_only">Prefer music-only version</string>
-    <string name="prefer_music_only_subtitle">Music videos play as their audio version, and the next track in the queue is converted ahead of time so Automix and crossfade work</string>
     <string name="smart_version_alignment">Inteligentne dopasowanie dźwięku</string>
 
     <string name="smart_version_alignment_subtitle">Analizuje ścieżkę dźwiękową, by idealnie zgrać moment utworu (np. omijając intro w wideo)</string>
@@ -1377,19 +1371,21 @@
     <string name="spotify_disconnect">Rozłącz</string>
     <string name="spotify_empty_playlists">Brak playlist na tym koncie</string>
     <string name="spotify_empty_tracks">Ta playlista nie ma utworów</string>
-    <string name="spotify_import_button">Importuj</string>
-    <string name="spotify_import_description">Wklej link do publicznej playlisty. Utwory są dopasowywane w YouTube Music.</string>
-    <string name="spotify_import_description_local">Wklej link do publicznej playlisty. Utwory są dopasowywane w YouTube Music i zapisywane na tym urządzeniu.</string>
+    <string name="spotify_import_button">Importuj playlistę</string>
+    <string name="spotify_import_tagline">Przenieś ulubione playlisty do Hello Music.</string>
+    <string name="spotify_import_body">Wklej link do dowolnej publicznej playlisty Spotify i słuchaj ulubionych utworów w najwyższej dostępnej jakości, także bezstratnej, gdy jest dostępna.</string>
+    <string name="spotify_import_recommended">Polecane</string>
+    <string name="spotify_import_recommended_body">Zacznij od zaimportowania własnych playlist, aby poczuć się w Hello Music jak w domu.</string>
     <string name="spotify_import_done">Zaimportowano „%1$s”</string>
     <string name="spotify_import_empty_playlist">Brak utworów w tej playliście</string>
     <string name="spotify_import_failed">Nie udało się zaimportować playlisty: %1$s</string>
     <string name="spotify_import_fetching">Odczytywanie playlisty Spotify…</string>
-    <string name="spotify_import_hint">open.spotify.com/playlist/…</string>
+    <string name="spotify_import_hint">Wklej link do playlisty Spotify</string>
     <string name="spotify_import_invalid">To nie jest link do playlisty Spotify.</string>
     <string name="spotify_import_local_fallback">Nie udało się utworzyć jej w YouTube Music, więc „%1$s” zapisano na tym urządzeniu.</string>
     <string name="spotify_import_matching">Dopasowywanie utworów %1$d z %2$d</string>
     <string name="spotify_import_none">Żaden z tych utworów nie został znaleziony w YouTube Music.</string>
-    <string name="spotify_import_title">Importuj playlistę z Spotify</string>
+    <string name="spotify_import_title">Importuj ze Spotify</string>
     <string name="spotify_import_unmatched">%1$d utworów nie znaleziono w YouTube Music</string>
     <string name="spotify_library_subtitle">Twoje playlisty Spotify</string>
     <string name="spotify_sign_in">Zaloguj się przez Spotify</string>
@@ -1747,6 +1743,8 @@
     <string name="replay_sign_in_prompt">Zaloguj się, aby zobaczyć statystyki słuchania</string>
     <string name="top_on_spotify">Top w Spotify</string>
     <string name="library_pin_limit">Można przypiąć tylko %1$d elementów</string>
+    <string name="artist_pinned_notice">Dodano ulubionego wykonawcę do biblioteki</string>
+    <string name="artist_unpinned_notice">Usunięto wykonawcę z biblioteki</string>
     <string name="edit_categories">Edytuj kategorie</string>
     <string name="downloaded_music">Pobrana muzyka</string>
     <string name="library_songs_subtitle">W twojej bibliotece</string>
@@ -1766,16 +1764,18 @@
     <string name="menu_favorite">Ulubiony</string>
     <string name="menu_undo_favorite">Usuń z ulubionych</string>
     <string name="menu_save_moment">Zapisz moment</string>
-    <string name="data_saver">Oszczędzanie danych</string>
+    <string name="high_efficiency">Wysoka wydajność</string>
+    <string name="quality_low_data">AAC z małym zużyciem danych</string>
     <string name="high_quality">Wysoka jakość</string>
     <string name="hi_res_lossless">Hi-Res Lossless</string>
     <string name="wifi_streaming">Strumieniowanie przez Wi-Fi</string>
     <string name="mobile_data_streaming">Strumieniowanie przez dane komórkowe</string>
-    <string name="quality_up_to_kbps">%1$s do %2$d kb/s</string>
     <string name="quality_up_to_lossless">%1$s do %2$d bit/%3$d kHz</string>
     <string name="quality_data_header">Szacowane dane na 3-minutowy utwór</string>
     <string name="quality_data_note">Strumieniowanie bezstratne zużywa znacznie więcej danych. Rzeczywisty rozmiar zależy od utworu.</string>
     <string name="quality_fallback_note">Każda opcja to maksimum. Jeśli utwór nie jest dostępny w tej jakości, odtwarzana jest najlepsza niższa, a odtwarzacz pokazuje, czego naprawdę słuchasz.</string>
+    <string name="quality_sources_note">AAC i ALAC są odtwarzane, gdy mają je Twoje źródła. Jeśli nie, odtwarzany jest najbliższy format, np. Opus lub FLAC, i nic nie jest konwertowane, by wyglądało lepiej.</string>
+    <string name="quality_standard_note">Wcześniej używano jakości standardowej, więc utwory nadal zużywają mniej więcej tyle samo danych. Stuknij Wysoka jakość, aby zużywać więcej danych i mieć lepszy dźwięk.</string>
     <string name="quality_hardware_note">Odtwarzanie powyżej 48 kHz może wymagać zgodnego sprzętu, np. zewnętrznego DAC. Większość połączeń Bluetooth ponownie kompresuje dźwięk.</string>
     <string name="about_lossless_audio">O dźwięku bezstratnym</string>
     <string name="about_lossless_what_title">Co znaczy bezstratny</string>
@@ -1787,25 +1787,13 @@
     <string name="about_lossless_hardware_title">Słuchawki i DAC</string>
     <string name="about_lossless_hardware">Wiele głośników i wyjść słuchawkowych w telefonach kończy się na 48 kHz, więc wyżej może być potrzebny zewnętrzny DAC USB. Bluetooth zwykle ponownie kompresuje dźwięk, nawet gdy utwór jest bezstratny.</string>
     <string name="about_lossless_bit_perfect">Wyjście bit-perfect wysyła bezstratny utwór do obsługiwanego DAC bez zmian. Korektor, normalizacja głośności, dźwięk przestrzenny, przenikanie i Automix zmieniają sygnał, dlatego są pomijane, gdy jest aktywne.</string>
-    <string name="audio_info">Informacje o dźwięku</string>
-    <string name="audio_quality_settings">Ustawienia jakości dźwięku</string>
-    <string name="audio_info_source_quality">Jakość źródła</string>
-    <string name="audio_info_container">Kontener</string>
-    <string name="audio_info_output_rate">Próbkowanie na wyjściu</string>
-    <string name="audio_info_bit_perfect">Bit-perfect</string>
-    <string name="audio_info_resampling">Zmiana próbkowania</string>
-    <string name="audio_info_processing">Przetwarzanie dźwięku</string>
-    <string name="audio_info_bluetooth_codec">Kodek Bluetooth</string>
-    <string name="audio_info_active">Aktywne</string>
-    <string name="audio_info_inactive">Nieaktywne</string>
-    <string name="audio_info_unverified">Zażądano, niepotwierdzone</string>
-    <string name="audio_info_none">Brak</string>
-    <string name="audio_info_none_in_app">Brak w Hello Music</string>
     <string name="audio_info_unknown">Nieznane</string>
-    <string name="audio_info_note_dac">DAC nie obsługuje tego formatu, więc utwór jest konwertowany do najlepszego obsługiwanego.</string>
-    <string name="audio_info_note_lossy">Ten utwór jest skompresowany już w źródle, więc nie ma oryginału bit-perfect do wysłania.</string>
-    <string name="audio_info_note_processed">%1$s: to zmienia sygnał, więc odtwarzanie nie jest bit-perfect.</string>
-    <string name="audio_info_note_bluetooth">Bluetooth ponownie kompresuje dźwięk, więc odtwarzanie nie jest bit-perfect.</string>
-    <string name="audio_info_note_depth">Ten utwór ma %1$d bit, ale gra w 16 bitach. Z DAC lub słuchawkami przewodowymi opcja „%2$s” w Ustawieniach może zachować pełną głębię.</string>
-    <string name="audio_info_note_off">Aby wysyłać bezstratne utwory do DAC bez zmian, włącz „%1$s” w Ustawieniach.</string>
+    <string name="local_lossless_bridge">Preferuj lokalne pliki FLAC</string>
+    <string name="local_lossless_bridge_detail">Przy jakości bezstratnej lub bezstratnej wysokiej rozdzielczości odtwarzaj pliki FLAC z telefonu pasujące do utworów z YouTube Music. W pozostałych przypadkach odtwarzaj jak zwykle przez internet.</string>
+    <string name="mood_mix_from_history">Przygotowane dla ciebie na podstawie historii słuchania.</string>
+    <string name="mood_mix_from_library">Przygotowane dla ciebie na podstawie polubień i playlist.</string>
+    <string name="mood_mix_from_mood">Utwory na ten nastrój. Im więcej słuchasz, tym lepiej trafiają w twój gust.</string>
+    <string name="recommended_for_you">Polecane dla ciebie</string>
+    <string name="play_all">Odtwórz wszystko</string>
+    <string name="mood_mix_empty">Na razie nic nie pasuje do tego nastroju. Posłuchaj lub polub więcej utworów albo sprawdź połączenie i spróbuj ponownie.</string>
 </resources>

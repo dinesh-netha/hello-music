@@ -39,6 +39,13 @@ import com.music.hellomusic.data.YtMusicRepository
 import com.music.hellomusic.data.innertube.InnerTubeXResolver
 import com.music.hellomusic.data.model.Song
 import com.music.hellomusic.data.settings.AppSettings
+import com.music.hellomusic.playback.AudioFirst
+import com.music.hellomusic.playback.smart.VersionAudioAligner
+import com.music.hellomusic.playback.playingEntry
+import com.music.hellomusic.playback.pictureTarget
+import com.music.hellomusic.playback.measurePictureOffsetMs
+import com.music.hellomusic.playback.VideoDeck
+import com.music.hellomusic.playback.PictureTarget
 import com.music.hellomusic.playback.AvSyncTimelineStore
 import com.music.hellomusic.playback.ChunkedDataSource
 import com.music.hellomusic.playback.MusicOnlyPlayback
@@ -99,7 +106,17 @@ object MusicVideoEngine {
     private val scope = MainScope()
 
     private var controller: Player? = null
-    private var player: ExoPlayer? = null
+
+    /** The one decoder, there only while a video is on: audio mode has none at all. */
+    private val deck = VideoDeck<ExoPlayer> {
+        it.removeListener(playerListener)
+        it.release()
+    }
+    private val player: ExoPlayer? get() = deck.player
+    private var appContext: Context? = null
+
+    /** What the listener chose for the playing track, which starts as audio. */
+    private val audioFirst = AudioFirst()
     private class Surface(val view: TextureView, val priority: Int)
 
     private val surfaces = ArrayList<Surface>()
@@ -113,6 +130,7 @@ object MusicVideoEngine {
     private var loadJob: Job? = null
     private var discoveryJob: Job? = null
     private var syncJob: Job? = null
+    private var measureJob: Job? = null
     private var releaseJob: Job? = null
     private var lastSeekAt = 0L
     private var seekStartedAt = 0L
@@ -148,9 +166,6 @@ object MusicVideoEngine {
                 refused.clear()
                 refresh()
             }
-        }
-        scope.launch {
-            AppSettings.preferMusicOnly.drop(1).collect { refresh() }
         }
     }
 
@@ -196,7 +211,7 @@ object MusicVideoEngine {
     val aspect: StateFlow<Float> = _aspect.asStateFlow()
 
     private val controllerListener = object : Player.Listener {
-        override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) = syncTrackDiscovery()
+        override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) = syncTrack(reason)
         override fun onIsPlayingChanged(isPlaying: Boolean) {
             _playing.value = isPlaying
             sync()
@@ -258,17 +273,7 @@ object MusicVideoEngine {
                 load(trackId, id)
                 return
             }
-            noPicture += id
-            if (trackId != id) {
-                YtMusicRepository.invalidateVideoVersion(trackId)
-                if (_officialVideo.value.trackVideoId == trackId) {
-                    _officialVideo.value = OfficialVideoUiState(
-                        trackVideoId = trackId,
-                        availability = OfficialVideoAvailability.UNAVAILABLE,
-                        videoModeEnabled = false,
-                    )
-                }
-            }
+            markUnavailable(trackId, id)
             unload()
         }
     }
@@ -280,17 +285,89 @@ object MusicVideoEngine {
         this.controller = controller
         controller?.addListener(controllerListener)
         _playing.value = controller?.isPlaying == true
-        syncTrackDiscovery()
+        // Not a track change: a screen rebuilt mid-song finds the choice as it left it.
+        if (controller != null) syncTrack(Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED) else refresh()
     }
 
     /** Switches between Album Artwork mode and verified Official Music Video mode for the playing song. */
     fun setVideoMode(enabled: Boolean) {
-        val current = _officialVideo.value
-        if (enabled && (current.availability != OfficialVideoAvailability.AVAILABLE || current.mediaVideoId == null)) {
-            return
+        val song = controller?.currentMediaItem?.toSong() ?: return
+        val current = _officialVideo.value.takeIf { it.trackVideoId == song.videoId } ?: return
+        when {
+            !enabled -> {
+                backToArtwork()
+                refresh()
+                // A video upload swapped in by hand goes back to being its song.
+                if (song.isVideo) MusicOnlyPlayback.letGo(song.videoId)
+            }
+            current.availability == OfficialVideoAvailability.UNAVAILABLE -> Unit
+            current.availability == OfficialVideoAvailability.AVAILABLE && current.mediaVideoId != null -> {
+                audioFirst.choose(video = true)
+                _officialVideo.value = current.copy(videoModeEnabled = true, videoRequested = false)
+                refresh()
+            }
+            else -> {
+                _officialVideo.value = current.copy(videoRequested = true)
+                lookForVideo(song)
+            }
         }
-        _officialVideo.value = current.copy(videoModeEnabled = enabled)
-        refresh()
+    }
+
+    /** Looks for the playing song's video, once one is asked for. The audio never waits for it. */
+    private fun lookForVideo(song: Song) {
+        val current = _officialVideo.value
+        if (current.trackVideoId != song.videoId || current.availability != OfficialVideoAvailability.IDLE) return
+        _officialVideo.value = current.copy(availability = OfficialVideoAvailability.DISCOVERING)
+        discoveryJob?.cancel()
+        // Cancelled by [syncTrack] the moment another track plays.
+        discoveryJob = scope.launch {
+            val found = try {
+                YtMusicRepository.resolveVideo(song)?.videoId?.takeIf { usable(song.videoId, it) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                TrackLog.w(TAG, "video: couldn't look for one: ${e.message}", about = song.videoId)
+                null
+            }
+            val state = _officialVideo.value
+            if (state.trackVideoId != song.videoId) return@launch
+            val show = found != null && state.videoRequested
+            if (show) audioFirst.choose(video = true)
+            _officialVideo.value = state.copy(
+                mediaVideoId = found,
+                availability = if (found != null) OfficialVideoAvailability.AVAILABLE else OfficialVideoAvailability.UNAVAILABLE,
+                videoModeEnabled = show,
+                videoRequested = false,
+            )
+            refresh()
+        }
+    }
+
+    private fun usable(trackId: String, videoId: String): Boolean =
+        videoId !in noPicture && !AvSyncTimelineStore.isWrongVideo(trackId, videoId)
+
+    /** The video already known for [song], with nothing asked of the network. */
+    private fun knownVideo(song: Song): String? = listOfNotNull(
+        AvSyncTimelineStore.getPreferredVideoId(song.videoId),
+        song.videoId.takeIf { song.isVideo },
+        YtMusicRepository.cachedVideoVersion(song.videoId)?.videoId,
+    ).firstOrNull { usable(song.videoId, it) }
+
+    private fun backToArtwork() {
+        audioFirst.choose(video = false)
+        _officialVideo.value = _officialVideo.value.copy(videoModeEnabled = false, videoRequested = false)
+    }
+
+    /** [videoId] can't be shown for [trackId]: back to the artwork, with no video on offer. */
+    private fun markUnavailable(trackId: String, videoId: String) {
+        noPicture += videoId
+        if (trackId != videoId) YtMusicRepository.invalidateVideoVersion(trackId)
+        if (_officialVideo.value.trackVideoId != trackId) return
+        audioFirst.choose(video = false)
+        _officialVideo.value = OfficialVideoUiState(
+            trackVideoId = trackId,
+            availability = OfficialVideoAvailability.UNAVAILABLE,
+        )
     }
 
     /** Clears cached miss / broken mapping for the current song. */
@@ -298,7 +375,10 @@ object MusicVideoEngine {
         val song = controller?.currentMediaItem?.toSong() ?: return
         noPicture.remove(song.videoId)
         YtMusicRepository.invalidateVideoVersion(song.videoId)
-        syncTrackDiscovery()
+        if (_officialVideo.value.availability == OfficialVideoAvailability.UNAVAILABLE) {
+            _officialVideo.value = _officialVideo.value.copy(availability = OfficialVideoAvailability.IDLE)
+        }
+        lookForVideo(song)
     }
 
     /** Adjusts the current song's persistent A/V timing offset (default +50 ms / -50 ms). */
@@ -322,13 +402,7 @@ object MusicVideoEngine {
         val trackId = activeTrackId ?: controller?.currentMediaItem?.toSong()?.videoId ?: return
         val badVideoId = loadedId ?: _officialVideo.value.mediaVideoId ?: trackId
         AvSyncTimelineStore.reportWrongVideo(trackId, badVideoId)
-        noPicture += badVideoId
-        YtMusicRepository.invalidateVideoVersion(trackId)
-        _officialVideo.value = OfficialVideoUiState(
-            trackVideoId = trackId,
-            availability = OfficialVideoAvailability.UNAVAILABLE,
-            videoModeEnabled = false,
-        )
+        markUnavailable(trackId, badVideoId)
         unload()
     }
 
@@ -337,6 +411,7 @@ object MusicVideoEngine {
         val trackId = activeTrackId ?: controller?.currentMediaItem?.toSong()?.videoId ?: return
         AvSyncTimelineStore.setPreferredVideoId(trackId, videoId)
         noPicture.remove(videoId)
+        audioFirst.choose(video = true)
         _officialVideo.value = _officialVideo.value.copy(
             trackVideoId = trackId,
             mediaVideoId = videoId,
@@ -346,48 +421,35 @@ object MusicVideoEngine {
         load(trackId, videoId)
     }
 
-    /** Updates video state on track transitions; songs that already play as music videos keep working. */
-    private fun syncTrackDiscovery() {
-        val song = controller?.currentMediaItem?.toSong()
+    /**
+     * The playing track may have changed. A new one starts as audio whatever
+     * the last one showed, and drops the last one's searches and picture; the
+     * same one keeps what the listener chose.
+     */
+    private fun syncTrack(reason: Int) {
+        val item = controller?.currentMediaItem
+        val changed = audioFirst.onEntry(item?.playingEntry, reason)
+        val song = item?.toSong()
         AvSyncTimelineStore.syncActiveTrack(song?.videoId)
+        if (!changed && _officialVideo.value.trackVideoId == song?.videoId) {
+            refresh()
+            return
+        }
+        discoveryJob?.cancel()
         if (song == null) {
-            discoveryJob?.cancel()
             _officialVideo.value = OfficialVideoUiState()
             refresh()
             return
         }
-
-        discoveryJob?.cancel()
-        val preferredId = AvSyncTimelineStore.getPreferredVideoId(song.videoId)
-        if (preferredId != null && !AvSyncTimelineStore.isWrongVideo(song.videoId, preferredId)) {
-            _officialVideo.value = OfficialVideoUiState(
-                trackVideoId = song.videoId,
-                mediaVideoId = preferredId,
-                availability = OfficialVideoAvailability.AVAILABLE,
-                videoModeEnabled = true,
-                channel = song.artist.takeIf(String::isNotBlank),
-            )
-            refresh()
-            return
-        }
-        if (song.isVideo && MusicOnlyPlayback.showsPicture(song.videoId) &&
-            !AvSyncTimelineStore.isWrongVideo(song.videoId, song.videoId)
-        ) {
-            _officialVideo.value = OfficialVideoUiState(
-                trackVideoId = song.videoId,
-                mediaVideoId = song.videoId,
-                availability = OfficialVideoAvailability.AVAILABLE,
-                videoModeEnabled = true,
-                channel = song.artist.takeIf(String::isNotBlank),
-            )
-            refresh()
-            return
-        }
-
+        val known = knownVideo(song)
+        // The one row that arrives as a video is the one the listener just switched to.
+        if (known == song.videoId && MusicOnlyPlayback.showsPicture(song.videoId)) audioFirst.choose(video = true)
         _officialVideo.value = OfficialVideoUiState(
             trackVideoId = song.videoId,
-            availability = OfficialVideoAvailability.IDLE,
-            videoModeEnabled = false,
+            mediaVideoId = known,
+            availability = if (known != null) OfficialVideoAvailability.AVAILABLE else OfficialVideoAvailability.IDLE,
+            videoModeEnabled = known != null && audioFirst.videoOn,
+            channel = song.artist.takeIf(String::isNotBlank),
         )
         refresh()
     }
@@ -402,6 +464,7 @@ object MusicVideoEngine {
         surfaces.removeAll { it.view === view }
         surfaces += Surface(view, priority)
         val app = view.context.applicationContext
+        appContext = app
         AvSyncTimelineStore.init(app)
         if (prefs == null) {
             prefs = app.getSharedPreferences("music_video", Context.MODE_PRIVATE).also { stored ->
@@ -409,10 +472,9 @@ object MusicVideoEngine {
                 _quality.value = _quality.value.copy(held = held)
             }
         }
-        val exo = ensurePlayer(app)
         if (top() === view) {
             _frameOn.value = null
-            exo.setVideoTextureView(view)
+            player?.setVideoTextureView(view)
             repaint()
         }
         refresh()
@@ -423,10 +485,10 @@ object MusicVideoEngine {
             if (_frameOn.value === view) _frameOn.value = null
             val next = top()
             if (next != null) {
-                exo.setVideoTextureView(next)
+                player?.setVideoTextureView(next)
                 repaint()
             } else {
-                exo.clearVideoTextureView(view)
+                player?.clearVideoTextureView(view)
                 releaseJob = scope.launch {
                     delay(RELEASE_GRACE_MS)
                     if (surfaces.isEmpty()) unload()
@@ -435,16 +497,17 @@ object MusicVideoEngine {
         }
     }
 
-    private fun ensurePlayer(context: Context): ExoPlayer = player ?: ExoPlayer.Builder(context)
-        .build()
-        .apply {
-            volume = 0f
-            trackSelectionParameters = trackSelectionParameters.buildUpon()
-                .setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, true)
-                .build()
-            addListener(playerListener)
-        }
-        .also { player = it }
+    private fun ensurePlayer(context: Context): ExoPlayer = deck.obtain {
+        ExoPlayer.Builder(context)
+            .build()
+            .apply {
+                volume = 0f
+                trackSelectionParameters = trackSelectionParameters.buildUpon()
+                    .setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, true)
+                    .build()
+                addListener(playerListener)
+            }
+    }
 
     /** A paused decoder handed a new surface draws nothing until asked to. */
     private fun repaint() {
@@ -458,17 +521,9 @@ object MusicVideoEngine {
     private fun wantedTarget(): Pair<String, String>? {
         val song = controller?.currentMediaItem?.toSong() ?: return null
         val official = _officialVideo.value
-        if (official.trackVideoId == song.videoId) {
-            if (!official.videoModeEnabled || official.availability != OfficialVideoAvailability.AVAILABLE) return null
-            val mediaId = official.mediaVideoId ?: return null
-            if (mediaId in noPicture) return null
-            return song.videoId to mediaId
-        }
-        return if (song.isVideo && song.videoId !in noPicture && MusicOnlyPlayback.showsPicture(song.videoId)) {
-            song.videoId to song.videoId
-        } else {
-            null
-        }
+        if (official.trackVideoId != song.videoId || !official.showsVideo || !audioFirst.videoOn) return null
+        val mediaId = official.mediaVideoId?.takeUnless { it in noPicture } ?: return null
+        return song.videoId to mediaId
     }
 
     private fun refresh() {
@@ -542,7 +597,7 @@ object MusicVideoEngine {
     }
 
     private fun load(trackId: String, videoId: String) {
-        unload()
+        stopPicture()
         activeTrackId = trackId
         loadedId = videoId
         val cap = capFor(videoId)
@@ -556,49 +611,34 @@ object MusicVideoEngine {
             } catch (e: StreamResolveException) {
                 TrackLog.w(TAG, "video: no picture (${e.reason}): ${e.message}", about = videoId)
                 if (loadedId != videoId) return@launch
-                activeTrackId = null
-                loadedId = null
-                if (e.reason != StreamResolveException.Reason.NETWORK) {
-                    noPicture += videoId
-                    if (trackId != videoId) {
-                        YtMusicRepository.invalidateVideoVersion(trackId)
-                        if (_officialVideo.value.trackVideoId == trackId) {
-                            _officialVideo.value = OfficialVideoUiState(
-                                trackVideoId = trackId,
-                                availability = OfficialVideoAvailability.UNAVAILABLE,
-                                videoModeEnabled = false,
-                            )
-                        }
-                    }
-                }
+                // The network failing says nothing about the video: it stays on offer.
+                if (e.reason == StreamResolveException.Reason.NETWORK) backToArtwork() else markUnavailable(trackId, videoId)
+                unload()
                 return@launch
             } catch (e: Exception) {
                 TrackLog.w(TAG, "video: couldn't resolve the picture: ${e.message}", about = videoId)
                 if (loadedId == videoId) {
-                    activeTrackId = null
-                    loadedId = null
+                    backToArtwork()
+                    unload()
                 }
                 return@launch
             }
             if (loadedId != videoId) return@launch
             // A catalogue track's "video" is its cover held still; nothing to show.
             if (stream == null || stream.aspect < MIN_VIDEO_ASPECT) {
-                noPicture += videoId
-                activeTrackId = null
-                loadedId = null
-                if (trackId != videoId) {
-                    YtMusicRepository.invalidateVideoVersion(trackId)
-                    if (_officialVideo.value.trackVideoId == trackId) {
-                        _officialVideo.value = OfficialVideoUiState(
-                            trackVideoId = trackId,
-                            availability = OfficialVideoAvailability.UNAVAILABLE,
-                            videoModeEnabled = false,
-                        )
-                    }
-                }
+                markUnavailable(trackId, videoId)
+                unload()
                 return@launch
             }
-            val exo = player ?: return@launch
+            val context = appContext
+            val surface = top()
+            if (context == null || surface == null) {
+                // Nowhere to draw any more; the next surface asks again.
+                unload()
+                return@launch
+            }
+            val exo = ensurePlayer(context)
+            exo.setVideoTextureView(surface)
             val upstream = OkHttpDataSource.Factory(Http.client)
                 .setDefaultRequestProperties(stream.headers)
             val source = ProgressiveMediaSource.Factory(ChunkedDataSource.Factory(upstream, CHUNK_BYTES))
@@ -606,16 +646,42 @@ object MusicVideoEngine {
             if (stream.aspect > 0f) _aspect.value = stream.aspect
             _quality.value = _quality.value.copy(heights = stream.heights, activeHeight = stream.height)
             loadedProfile = stream.profileId
-            val offsetMs = AvSyncTimelineStore.getOffsetMs(trackId)
-            val start = ((controller?.currentPosition?.coerceAtLeast(0L) ?: 0L) + offsetMs).coerceAtLeast(0L)
-            exo.setMediaSource(source, start + seekLeadMs)
+            val start = targetFor(trackId, videoId, controller?.currentPosition ?: 0L, 0L)
+            exo.setMediaSource(source, if (start.hold) start.positionMs else start.positionMs + seekLeadMs)
             exo.playWhenReady = controller?.isPlaying == true
             exo.prepare()
             lastSeekAt = System.currentTimeMillis()
             seekStartedAt = lastSeekAt
             startSync()
+            measureOffset(context, trackId, videoId)
         }
     }
+
+    /**
+     * Lines up a video YouTube didn't pair with the song itself, by the sound
+     * of both. The picture plays meanwhile and moves once if the answer differs.
+     */
+    private fun measureOffset(context: Context, trackId: String, videoId: String) {
+        if (trackId == videoId || !AppSettings.smartVersionAlignment.value) return
+        if (YtMusicRepository.versionTimeMap(trackId, videoId) != null) return
+        val song = controller?.currentMediaItem?.toSong()?.takeIf { it.videoId == trackId } ?: return
+        val video = YtMusicRepository.cachedVideoVersion(trackId)?.takeIf { it.videoId == videoId }
+            ?: Song(videoId = videoId, title = song.title, artist = song.artist, thumbnailUrl = null, isVideo = true)
+        measureJob = scope.launch {
+            val measured = measurePictureOffsetMs(context, song, video)
+            TrackLog.d(TAG, "video: starts ${measured ?: "an unknown time"} ms off the song", about = videoId)
+            lastSeekAt = 0L
+            sync()
+        }
+    }
+
+    private fun targetFor(trackId: String, videoId: String, audioMs: Long, durationMs: Long): PictureTarget = pictureTarget(
+        audioMs = audioMs.coerceAtLeast(0L),
+        map = YtMusicRepository.versionTimeMap(trackId, videoId),
+        measuredMs = VersionAudioAligner.getCachedOffsetMs(trackId, videoId),
+        nudgeMs = AvSyncTimelineStore.getOffsetMs(trackId),
+        videoDurationMs = durationMs,
+    )
 
     private fun cachedStream(videoId: String, cap: Int): InnerTubeXResolver.VideoStream? {
         val (stream, askedFor, at) = streams[videoId] ?: return null
@@ -626,7 +692,15 @@ object MusicVideoEngine {
         return stream
     }
 
+    /** Stops the picture and gives its decoder, buffers and connection back. */
     private fun unload() {
+        stopPicture()
+        deck.letGo()
+    }
+
+    private fun stopPicture() {
+        measureJob?.cancel()
+        measureJob = null
         loadJob?.cancel()
         loadJob = null
         syncJob?.cancel()
@@ -658,17 +732,21 @@ object MusicVideoEngine {
     private fun sync() {
         val audio = controller ?: return
         val exo = player ?: return
-        if (loadedId == null || exo.playbackState == Player.STATE_IDLE || exo.playbackState == Player.STATE_ENDED) return
+        val videoId = loadedId ?: return
+        val trackId = activeTrackId ?: videoId
+        if (exo.playbackState == Player.STATE_IDLE) return
+        // A blend can hand the controller the next track before it says so.
+        if (audio.currentMediaItem?.mediaId != trackId) return
         val speed = audio.playbackParameters.speed
-        val offsetMs = activeTrackId?.let { AvSyncTimelineStore.getOffsetMs(it) } ?: 0L
-        val audioPos = (audio.currentPosition + offsetMs).coerceAtLeast(0L)
-        val videoDur = exo.duration
-        // Hold cleanly if an official MV cut finishes slightly before the audio track.
-        if (videoDur > 0L && audioPos >= videoDur - 150L) {
+        val target = targetFor(trackId, videoId, audio.currentPosition, exo.duration.coerceAtLeast(0L))
+        val audioPos = target.positionMs
+        val now = System.currentTimeMillis()
+        // Hold cleanly where the video has nothing for this moment of the song.
+        if (target.hold) {
             exo.playWhenReady = false
+            if (abs(exo.currentPosition - audioPos) > 200L && now - lastSeekAt > SEEK_COOLDOWN_MS) seek(exo, audioPos)
             return
         }
-        val now = System.currentTimeMillis()
         if (!audio.isPlaying) {
             exo.playWhenReady = false
             setSpeed(exo, speed)
@@ -810,4 +888,11 @@ internal fun AndroidMusicVideo(
             },
         )
     }
+}
+
+/** Whether [song] is playing with its video on — the mini players' rule, and the full player's. */
+@Composable
+internal fun rememberShowsPicture(song: Song): Boolean {
+    val official by MusicVideoEngine.officialVideo.collectAsStateWithLifecycle()
+    return official.trackVideoId == song.videoId && official.showsVideo
 }

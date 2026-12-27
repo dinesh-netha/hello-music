@@ -200,7 +200,6 @@
     <string name="appearance">外観</string>
     <string name="storage">ストレージ</string>
     <string name="your_data">バックアップと復元</string>
-    <string name="miscellaneous">その他</string>
     <string name="lossless_hq_audio">ロスレス / 高音質オーディオ</string>
     <string name="on_wifi">Wi-Fi接続時</string>
     <string name="on_mobile_data">モバイルデータ接続時</string>
@@ -257,7 +256,6 @@
     <string name="low">低</string>
     <string name="medium">中</string>
     <string name="high">高</string>
-    <string name="standard">標準</string>
     <string name="lossless">ロスレス</string>
     <string name="system">システム</string>
     <string name="light">ライト</string>
@@ -468,9 +466,6 @@
     <string name="sources_order_footer">ソースにトラックがない、またはアクセスできない場合、Hello Musicは次のソースを試します。YouTubeより上のソースは、より良いバージョンが見つかった場合にその録音を置き換えられます。</string>
     <string name="sources_order_header">ソース（この順番で試行）</string>
     <string name="sources_quality_capped">この接続は「高音質」より低く設定されているため、ストリームはその上限に合わせてトランスコードされます。ダウンロードには影響しません。</string>
-    <string name="jiosaavn_mismatch_warning">曲の別バージョンに一致してしまうことがあります。自己責任で有効にしてください。</string>
-    <string name="enable_jiosaavn">JioSaavnを有効にしますか？</string>
-    <string name="enable_anyway">有効にする</string>
     <string name="sources_subtitle">音声の取得元と使用する順序</string>
     <string name="source_matching">ソースの照合</string>
     <string name="upgrade_length_slack">曲の長さの許容差</string>
@@ -688,6 +683,8 @@
 
     <!-- Listen together -->
     <string name="listen_together">一緒に聴く</string>
+    <string name="party_member_left">%1$sさんがパーティーから退出しました</string>
+    <string name="party_ended_alone">ほかに誰も接続していないため、パーティーから退出しました</string>
     <string name="listen_together_subtitle">コードを共有して、同じ音楽を同時に再生</string>
     <string name="listen_together_in_party">パーティー中 · %1$s</string>
     <string name="listen_together_sign_in_footer">一緒に聴くにはアカウントが必要です。パーティーの全員が、ほかに誰がいるかを見られるようにするためです。</string>
@@ -790,7 +787,6 @@
 
     <string name="vietnamese">ベトナム語</string>
 
-    <string name="miscellaneous_footer">オンにすると、最近のアプリ画面からアプリを終了した際に音楽の再生も停止します。</string>
 
 
     <string name="switch_account">アカウントを切り替える</string>
@@ -1101,8 +1097,6 @@
     <string name="hide_home_moods">Hide Find Your Mood</string>
     <string name="square_video_thumbnails">Square video thumbnails</string>
     <string name="square_video_thumbnails_subtitle">Show music videos as squares everywhere, including the player</string>
-    <string name="prefer_music_only">Prefer music-only version</string>
-    <string name="prefer_music_only_subtitle">Music videos play as their audio version, and the next track in the queue is converted ahead of time so Automix and crossfade work</string>
     <string name="smart_version_alignment">スマート音声同期</string>
     <string name="smart_version_alignment_subtitle">波形を解析して、対応する再生位置を正確に合わせます</string>
 
@@ -1315,19 +1309,21 @@
     <string name="spotify_disconnect">切断</string>
     <string name="spotify_empty_playlists">このアカウントにはプレイリストがありません</string>
     <string name="spotify_empty_tracks">このプレイリストには曲がありません</string>
-    <string name="spotify_import_button">インポート</string>
-    <string name="spotify_import_description">公開プレイリストのリンクを貼り付けます。楽曲は YouTube Music で照合されます。</string>
-    <string name="spotify_import_description_local">公開プレイリストのリンクを貼り付けます。楽曲は YouTube Music で照合され、この端末に保存されます。</string>
+    <string name="spotify_import_button">プレイリストをインポート</string>
+    <string name="spotify_import_tagline">お気に入りのプレイリストを Hello Music に。</string>
+    <string name="spotify_import_body">Spotify の公開プレイリストのリンクを貼り付けて、お気に入りの曲を利用できる最高の音質で楽しめます。利用できる場合はロスレスにも対応します。</string>
+    <string name="spotify_import_recommended">おすすめ</string>
+    <string name="spotify_import_recommended_body">まずは自分のプレイリストを取り込んで、Hello Music を自分好みにしましょう。</string>
     <string name="spotify_import_done">「%1$s」をインポートしました</string>
     <string name="spotify_import_empty_playlist">このプレイリストに曲はありません</string>
     <string name="spotify_import_failed">プレイリストをインポートできませんでした: %1$s</string>
     <string name="spotify_import_fetching">Spotify のプレイリストを読み込んでいます…</string>
-    <string name="spotify_import_hint">open.spotify.com/playlist/…</string>
+    <string name="spotify_import_hint">Spotify プレイリストのリンクを貼り付け</string>
     <string name="spotify_import_invalid">Spotify のプレイリストのリンクではありません。</string>
     <string name="spotify_import_local_fallback">YouTube Music に作成できなかったため、「%1$s」をこの端末に保存しました。</string>
     <string name="spotify_import_matching">楽曲を照合中 %1$d / %2$d</string>
     <string name="spotify_import_none">それらの曲は YouTube Music で見つかりませんでした。</string>
-    <string name="spotify_import_title">Spotify プレイリストをインポート</string>
+    <string name="spotify_import_title">Spotify からインポート</string>
     <string name="spotify_import_unmatched">%1$d 曲が YouTube Music で見つかりませんでした</string>
     <string name="spotify_library_subtitle">あなたの Spotify プレイリスト</string>
     <string name="spotify_sign_in">Spotify でサインイン</string>
@@ -1667,6 +1663,8 @@
     <string name="replay_sign_in_prompt">サインインして再生統計を表示</string>
     <string name="top_on_spotify">Spotifyのトップ</string>
     <string name="library_pin_limit">ピン留めできるのは%1$d件までです</string>
+    <string name="artist_pinned_notice">お気に入りのアーティストをライブラリに追加しました</string>
+    <string name="artist_unpinned_notice">アーティストをライブラリから削除しました</string>
     <string name="edit_categories">カテゴリを編集</string>
     <string name="downloaded_music">ダウンロードした音楽</string>
     <string name="library_songs_subtitle">ライブラリ内</string>
@@ -1686,16 +1684,18 @@
     <string name="menu_favorite">お気に入り</string>
     <string name="menu_undo_favorite">お気に入りを取り消す</string>
     <string name="menu_save_moment">モーメントを保存</string>
-    <string name="data_saver">データセーバー</string>
+    <string name="high_efficiency">高効率</string>
+    <string name="quality_low_data">AAC、データ使用量が少ない</string>
     <string name="high_quality">高音質</string>
     <string name="hi_res_lossless">ハイレゾロスレス</string>
     <string name="wifi_streaming">Wi-Fiストリーミング</string>
     <string name="mobile_data_streaming">モバイルデータストリーミング</string>
-    <string name="quality_up_to_kbps">%1$s 最大%2$d kbps</string>
     <string name="quality_up_to_lossless">%1$s 最大%2$dビット/%3$d kHz</string>
     <string name="quality_data_header">3分の曲の推定データ量</string>
     <string name="quality_data_note">ロスレスのストリーミングは大幅に多くのデータを使用します。実際のサイズは曲によって異なります。</string>
     <string name="quality_fallback_note">各項目は上限です。その音質がない曲では、それより下で最も良い音質が再生され、プレーヤーには実際に聴いている音質が表示されます。</string>
+    <string name="quality_sources_note">AACとALACは、ソースにある場合に再生されます。ない場合はOpusやFLACなど最も近い形式が再生され、高音質に見せるための変換は行いません。</string>
+    <string name="quality_standard_note">以前は「標準」だったため、データ使用量はこれまでとほぼ同じです。「高音質」をタップすると、より多くのデータを使って音質が良くなります。</string>
     <string name="quality_hardware_note">48 kHzを超える再生には、外付けDACなどの対応機器が必要な場合があります。ほとんどのBluetooth接続では音声が再び圧縮されます。</string>
     <string name="about_lossless_audio">ロスレスオーディオについて</string>
     <string name="about_lossless_what_title">ロスレスとは</string>
@@ -1707,25 +1707,13 @@
     <string name="about_lossless_hardware_title">ヘッドホンとDAC</string>
     <string name="about_lossless_hardware">多くのスマートフォンのスピーカーやヘッドホン出力は48 kHzまでのため、それ以上には外付けUSB DACが必要な場合があります。曲がロスレスでも、Bluetoothでは通常、音声が再び圧縮されます。</string>
     <string name="about_lossless_bit_perfect">ビットパーフェクト出力は、ロスレスの曲を対応DACへそのまま送ります。イコライザー、ラウドネスノーマライゼーション、空間オーディオ、クロスフェード、Automixは信号を変えるため、有効な間はバイパスされます。</string>
-    <string name="audio_info">オーディオ情報</string>
-    <string name="audio_quality_settings">オーディオ品質の設定</string>
-    <string name="audio_info_source_quality">音源の音質</string>
-    <string name="audio_info_container">コンテナ</string>
-    <string name="audio_info_output_rate">出力サンプルレート</string>
-    <string name="audio_info_bit_perfect">ビットパーフェクト</string>
-    <string name="audio_info_resampling">リサンプリング</string>
-    <string name="audio_info_processing">音声処理</string>
-    <string name="audio_info_bluetooth_codec">Bluetoothコーデック</string>
-    <string name="audio_info_active">有効</string>
-    <string name="audio_info_inactive">無効</string>
-    <string name="audio_info_unverified">要求済み、未確認</string>
-    <string name="audio_info_none">なし</string>
-    <string name="audio_info_none_in_app">Hello Musicではなし</string>
     <string name="audio_info_unknown">不明</string>
-    <string name="audio_info_note_dac">DACがこの形式に対応していないため、対応する最良の形式に変換されます。</string>
-    <string name="audio_info_note_lossy">この曲は音源の時点で圧縮されているため、ビットパーフェクトの元データがありません。</string>
-    <string name="audio_info_note_processed">%1$s：信号が変わるため、ビットパーフェクトではありません。</string>
-    <string name="audio_info_note_bluetooth">Bluetoothで音声が再び圧縮されるため、ビットパーフェクトではありません。</string>
-    <string name="audio_info_note_depth">この曲は%1$dビットですが、16ビットで再生されています。DACまたは有線ヘッドホンでは、設定の「%2$s」で本来のビット深度を保てる場合があります。</string>
-    <string name="audio_info_note_off">ロスレスの曲をそのままDACに送るには、設定で「%1$s」をオンにしてください。</string>
+    <string name="local_lossless_bridge">端末内の FLAC を優先</string>
+    <string name="local_lossless_bridge_detail">ロスレスまたはハイレゾロスレスを選択した場合、YouTube Music の曲と一致する端末内の FLAC ファイルを再生します。見つからない場合は通常どおりストリーミングします。</string>
+    <string name="mood_mix_from_history">再生履歴をもとに、あなたのために選びました。</string>
+    <string name="mood_mix_from_library">高評価とプレイリストをもとに、あなたのために選びました。</string>
+    <string name="mood_mix_from_mood">このムードに合う曲です。聴くほどあなた好みになります。</string>
+    <string name="recommended_for_you">あなたへのおすすめ</string>
+    <string name="play_all">すべて再生</string>
+    <string name="mood_mix_empty">このムードに合う曲がまだありません。もう何曲か再生または高評価するか、接続を確認してもう一度お試しください。</string>
 </resources>

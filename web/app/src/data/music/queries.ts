@@ -33,7 +33,7 @@ import {
 } from './api';
 import { isLibrarySection, LIKED_MUSIC_PLAYLIST, type LibrarySection } from './library';
 import { fetchComposerDiscovery } from './composerDiscovery';
-import { fetchLanguageDiscovery } from './languageDiscovery';
+import { fetchLanguageDiscovery, fetchOpeningMix } from './languageDiscovery';
 import { fetchLanguageMoodSongs, getMoodAlbum, type MoodId } from './moodDiscovery';
 import type { FeaturedComposer } from '@/data/composers';
 import type { LanguageId } from '@/state/language';
@@ -140,6 +140,17 @@ export const languageDiscoveryQuery = (selected: readonly LanguageId[]) => {
 export function useLanguageDiscovery(selected: readonly LanguageId[], enabled = true) {
   const { ready } = useYouTubeReady();
   return useQuery({ ...languageDiscoveryQuery(selected), enabled: ready && enabled });
+}
+
+/** The kinds of songs this opening of the app brings to Home. */
+export function useOpeningMix(kinds: readonly string[], enabled = true) {
+  const { ready } = useYouTubeReady();
+  return useQuery({
+    queryKey: ['music', 'opening-mix', ...kinds],
+    queryFn: () => fetchOpeningMix(kinds),
+    staleTime: STALE,
+    enabled: ready && enabled,
+  });
 }
 
 export const composerDiscoveryQuery = (composer: FeaturedComposer) =>

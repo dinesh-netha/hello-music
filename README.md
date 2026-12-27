@@ -52,7 +52,7 @@ https://github.com/user-attachments/assets/2dc5e8cb-5526-49c3-9fd8-b85dad0e9252
 
 #### Playback
 - **Full YouTube Music catalog** — discover, look up, and stream tracks effortlessly.
-- **Studio-grade lossless audio** — stream FLAC/ALAC via custom module sources with automatic YouTube Music fallback.
+- **Lossless playback on Android** - play matching FLAC or ALAC streams from your configured sources. To use FLAC files already on your phone, choose **Lossless** or **Hi-Res Lossless** in audio quality settings and enable **Prefer local FLAC**. Allow music access and wait for the FLAC count before starting a new queue. If no match is available, playback falls back to streaming. YouTube Music audio keeps its original encoding.
 - **Seamless gapless & crossfade engine** — smooth song-to-song transitions tunable between 0–12s.
 - **Automix [Beta]** — intelligent DJ-style blends powered by beat alignment and tempo matching.
 - **Save for offline listening** — download songs locally with complete embedded tags and artwork.

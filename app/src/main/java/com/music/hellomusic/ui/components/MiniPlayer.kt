@@ -59,7 +59,6 @@ import com.music.hellomusic.data.settings.AppSettings
 import com.music.hellomusic.ui.components.thumbnailBorder
 import com.music.hellomusic.ui.haptics.Haptic
 import com.music.hellomusic.ui.haptics.rememberHaptics
-import com.music.hellomusic.playback.MusicOnlyPlayback
 import com.music.hellomusic.ui.player.PlayerDock
 import com.music.hellomusic.ui.player.PlayerSkipGlyph
 import com.music.hellomusic.ui.player.PlayerSkipMotion
@@ -67,6 +66,7 @@ import com.music.hellomusic.ui.player.rememberPlayerSkipMotion
 import com.music.hellomusic.ui.player.PlayerPlayPauseGlyph
 import com.music.hellomusic.ui.player.rememberPlayerPlayPauseMotion
 import com.music.hellomusic.ui.player.AndroidMusicVideo
+import com.music.hellomusic.ui.player.rememberShowsPicture
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.animation.core.animateDpAsState
@@ -430,7 +430,7 @@ fun MiniPlayer(
         ) {
             // A music video plays here at its own 16:9, as the web player's
             // mini player does, rather than cropped into the square cover.
-            val showsPicture = song.isVideo && MusicOnlyPlayback.showsPicture(song.videoId)
+            val showsPicture = rememberShowsPicture(song)
             val artWidth by animateDpAsState(
                 targetValue = if (showsPicture && !VideoThumbnails.square) VIDEO_ART_WIDTH else 40.dp,
                 label = "miniArtWidth",

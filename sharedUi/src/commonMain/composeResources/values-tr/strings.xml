@@ -5,7 +5,6 @@
     <string name="analysis_refining">analiz edildi, iyileştiriliyor…</string>
     <string name="audio_output">Audio output</string>
     <string name="audio_output_playing">Playing here</string>
-    <string name="audio_pipeline">Audio Pipeline</string>
     <string name="automix_analysis_status">Automix · bu şarkı: %1$s · sonraki: %2$s</string>
     <string name="automix_not_supported_video">Automix video şarkılarında desteklenmiyor</string>
     <string name="automix_stopped_in_party">Automix: Birlikte dinle sırasında durduruldu</string>
@@ -30,7 +29,9 @@
     <string name="drag_to_reorder">Yeniden sıralamak için sürükleyin</string>
     <string name="failed">Başarısız</string>
     <string name="audio_info">Ses Bilgisi</string>
+    <string name="upgrading_audio_quality">Kalite yükseltiliyor</string>
     <string name="hi_res_lossless">Hi-Res Kayıpsız</string>
+    <string name="high_efficiency">Yüksek Verimlilik</string>
     <string name="high_quality">Yüksek kalite</string>
     <string name="high_quality_upgrading">Yüksek kalite, yükseltiliyor</string>
     <string name="increase_lyrics_offset">Increase lyrics offset</string>

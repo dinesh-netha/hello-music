@@ -204,11 +204,23 @@ public final class FfmpegAudioRenderer extends DecoderAudioRenderer<FfmpegAudioD
         // AC-3 is always 16-bit, so there's no point using floating point. Assume that it's worth
         // using for all other formats.
         return !MimeTypes.AUDIO_AC3.equals(inputFormat.sampleMimeType);
-      case SINK_FORMAT_UNSUPPORTED:
       case SINK_FORMAT_SUPPORTED_WITH_TRANSCODING:
+        // Hello Music: PrecisionAudioSink takes float whatever the route opens, and reduces it to
+        // 16 bits itself, after the DSP and with dither. Asking the decoder for 16-bit instead
+        // rounds a 24-bit ALAC before either. 16-bit ALAC stays 16-bit, which is exact.
+        return isAlacDeeperThan16Bit(inputFormat);
+      case SINK_FORMAT_UNSUPPORTED:
       default:
         // Always prefer 16-bit PCM if the sink does not provide direct support for floating point.
         return false;
     }
+  }
+
+  /** Reads the depth from byte 5 of the ALAC decoder configuration. */
+  private static boolean isAlacDeeperThan16Bit(Format format) {
+    return MimeTypes.AUDIO_ALAC.equals(format.sampleMimeType)
+        && !format.initializationData.isEmpty()
+        && format.initializationData.get(0).length > 5
+        && (format.initializationData.get(0)[5] & 0xFF) > 16;
   }
 }

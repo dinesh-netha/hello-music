@@ -57,9 +57,35 @@ class AudioQualityCeilingTest {
         assertEquals(AudioQuality.HI_RES_LOSSLESS, AudioQuality.fromStored("LOSSLESS"))
         assertEquals(DownloadQuality.HI_RES_LOSSLESS, DownloadQuality.fromStored("LOSSLESS"))
         assertEquals(AudioQuality.HIGH, AudioQuality.fromStored("HIGH"))
+        assertEquals(AudioQuality.LOW, AudioQuality.fromStored("LOW"))
         assertEquals(null, AudioQuality.fromStored("nonsense"))
         AudioQuality.entries.forEach { assertEquals(it, AudioQuality.fromStored(it.stored)) }
         DownloadQuality.entries.forEach { assertEquals(it, DownloadQuality.fromStored(it.stored)) }
+    }
+
+    /**
+     * Standard has no option of its own any more. Its listeners see High
+     * Quality picked, and go on spending what they did until they pick one.
+     */
+    @Test
+    fun `standard is shown as high quality and keeps its data use`() {
+        val kept = AudioQuality.fromStored("MEDIUM")!!
+        assertEquals(AudioQuality.HIGH, kept.shownAs)
+        SourceKind.entries.forEach { assertEquals(it.name, it == SourceKind.YOUTUBE, kept.permits(it)) }
+        assertFalse(kept.wantsLossless)
+
+        val download = DownloadQuality.fromStored("STANDARD")!!
+        assertEquals(DownloadQuality.HIGH, download.shownAs)
+        assertEquals(128, download.maxKbps)
+    }
+
+    @Test
+    fun `the four options, in order, are all that is offered`() {
+        val names = listOf("High Efficiency", "High Quality", "Lossless", "Hi-Res Lossless")
+        assertEquals(names, AudioQuality.choices.map { it.label })
+        assertEquals(names, DownloadQuality.choices.map { it.label })
+        assertEquals(64, AudioQuality.LOW.maxKbps)
+        assertEquals(64, DownloadQuality.LOW.maxKbps)
     }
 
     @Test
@@ -79,11 +105,9 @@ class AudioQualityCeilingTest {
     }
 
     @Test
-    fun `medium and low leave YouTube alone`() {
-        for (ceiling in listOf(AudioQuality.MEDIUM, AudioQuality.LOW)) {
-            SourceKind.entries.forEach { kind ->
-                assertEquals("$ceiling/$kind", kind == SourceKind.YOUTUBE, ceiling.permits(kind))
-            }
+    fun `low leaves YouTube alone`() {
+        SourceKind.entries.forEach { kind ->
+            assertEquals(kind.name, kind == SourceKind.YOUTUBE, AudioQuality.LOW.permits(kind))
         }
     }
 
@@ -105,8 +129,8 @@ class AudioQualityCeilingTest {
         try {
             AppSettings.meteredConnection.value = false
             AppSettings.audioQualityWifi.value = AudioQuality.LOSSLESS
-            AppSettings.streamCeilingOverride.value = AudioQuality.MEDIUM
-            assertEquals(AudioQuality.MEDIUM, AppSettings.effectiveAudioQuality)
+            AppSettings.streamCeilingOverride.value = AudioQuality.HIGH
+            assertEquals(AudioQuality.HIGH, AppSettings.effectiveAudioQuality)
             AppSettings.audioQualityWifi.value = AudioQuality.LOW
             assertEquals(AudioQuality.LOW, AppSettings.effectiveAudioQuality)
         } finally {

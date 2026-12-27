@@ -421,6 +421,19 @@ object ListeningStats {
         ReplayYearData(year, summary, dayMs, monthTops, busiestDaySong)
     }
 
+    /**
+     * Every song listened to, its months added together: plays, minutes and
+     * when it was last on. What [summary] ranks, for a caller that needs the
+     * dates as well — see [com.music.hellomusic.data.mood.MoodMixes].
+     */
+    suspend fun tracks(): List<TrackEntry> = withContext(Dispatchers.IO) {
+        if (!ready) return@withContext emptyList()
+        flushAndAwait()
+        val merged = MergedBucket()
+        allMonths().forEach { month -> bucketsOf(month).forEach(merged::add) }
+        merged.tracks.values.toList()
+    }
+
     /** This device's copy of [month], then imported history & other devices'. See [summary]. */
     private fun bucketsOf(month: YearMonth): List<StoredBucket> {
         val local = read(month.toString())

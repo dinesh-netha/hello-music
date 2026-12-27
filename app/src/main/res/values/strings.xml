@@ -283,7 +283,6 @@
     <string name="appearance">Appearance</string>
     <string name="storage">Storage</string>
     <string name="your_data">Backup and Restore</string>
-    <string name="miscellaneous">Miscellaneous</string>
     <string name="lossless_hq_audio">Lossless / HQ Audio</string>
     <string name="on_wifi">On Wi-Fi</string>
     <string name="on_mobile_data">On mobile data</string>
@@ -316,8 +315,6 @@
     <string name="hide_home_moods">Hide Find Your Mood</string>
     <string name="square_video_thumbnails">Square video thumbnails</string>
     <string name="square_video_thumbnails_subtitle">Show music videos as squares everywhere, including the player</string>
-    <string name="prefer_music_only">Prefer music-only version</string>
-    <string name="prefer_music_only_subtitle">Music videos play as their audio version, and the next track in the queue is converted ahead of time so Automix and crossfade work</string>
     <string name="smart_version_alignment">Smart audio alignment</string>
     <string name="smart_version_alignment_subtitle">Analyze audio waveforms to match the exact corresponding playback moment</string>
     <string name="equalizer">Equalizer</string>
@@ -462,7 +459,6 @@
     <string name="low">Low</string>
     <string name="medium">Medium</string>
     <string name="high">High</string>
-    <string name="standard">Standard</string>
     <string name="lossless">Lossless</string>
     <string name="system">System</string>
     <string name="light">Light</string>
@@ -755,9 +751,6 @@
     <string name="sources_order_footer">If a source does not have a track or cannot be reached, Hello Music tries the next one. Sources above YouTube can replace its recording when they return a better version.</string>
     <string name="sources_order_header">Sources, tried in this order</string>
     <string name="sources_quality_capped">This connection is set below High quality, so streams are transcoded to fit that limit. Downloads are unaffected.</string>
-    <string name="jiosaavn_mismatch_warning">May match the wrong version of a song. Enable at your own risk.</string>
-    <string name="enable_jiosaavn">Enable JioSaavn?</string>
-    <string name="enable_anyway">Enable anyway</string>
     <string name="sources_subtitle">Where audio comes from and the order used</string>
     <string name="source_matching">Source matching</string>
     <string name="upgrade_length_slack">Track length tolerance</string>
@@ -1021,6 +1014,8 @@
 
     <!-- Listen together -->
     <string name="listen_together">Listen together</string>
+    <string name="party_member_left">%1$s left the party</string>
+    <string name="party_ended_alone">You left the party because no one else was connected</string>
     <string name="listen_together_subtitle">Share a code and play the same music, in time</string>
     <string name="listen_together_in_party">In a party · %1$s</string>
     <string name="listen_together_sign_in_footer">Listening together needs an account, so everyone in the party can see who else is in it.</string>
@@ -1123,7 +1118,6 @@
 
     <string name="vietnamese">Vietnamese</string>
 
-    <string name="miscellaneous_footer">When enabled, closing the app from the recent apps screen will also stop music playback.</string>
 
     <string name="export_compatible_downloads">Export compatible downloads</string>
     <string name="sync_downloaded_playlists">Keep playlists updated</string>
@@ -1311,16 +1305,18 @@
     <string name="clear_song_cache_warning">All cached songs will be deleted and the Cached songs folder will be emptied. They will stream again the next time you play them.</string>
     <string name="import_spotify">Import Spotify</string>
     <string name="import_spotify_subtitle">From a playlist link</string>
-    <string name="spotify_import_title">Import Spotify playlist</string>
-    <string name="spotify_import_description">Paste a public playlist link. Songs are matched on YouTube Music.</string>
-    <string name="spotify_import_description_local">Paste a public playlist link. Songs are matched on YouTube Music and saved on this device.</string>
-    <string name="spotify_import_hint">open.spotify.com/playlist/…</string>
+    <string name="spotify_import_title">Import from Spotify</string>
+    <string name="spotify_import_tagline">Bring your favourite playlists to Hello Music.</string>
+    <string name="spotify_import_body">Paste any public Spotify playlist link and enjoy your favourite songs in the highest available audio quality, including Lossless when available.</string>
+    <string name="spotify_import_recommended">Recommended</string>
+    <string name="spotify_import_recommended_body">Start by importing your own playlists to make Hello Music feel like home.</string>
+    <string name="spotify_import_hint">Paste Spotify playlist link</string>
     <string name="spotify_import_invalid">That isn\'t a Spotify playlist link.</string>
     <string name="spotify_import_fetching">Reading the Spotify playlist…</string>
     <string name="spotify_import_matching">Matching songs %1$d of %2$d</string>
     <string name="spotify_import_none">None of those songs were found on YouTube Music.</string>
     <string name="spotify_import_failed">Couldn\'t import the playlist: %1$s</string>
-    <string name="spotify_import_button">Import</string>
+    <string name="spotify_import_button">Import Playlist</string>
     <string name="spotify_import_local_fallback">Couldn\'t create it on YouTube Music, so \'%1$s\' was saved on this device instead.</string>
     <string name="spotify_import_done">Imported \'%1$s\'</string>
     <string name="spotify_import_unmatched">%1$d songs weren\'t found on YouTube Music</string>
@@ -1333,8 +1329,6 @@
     <string name="offline_liked_empty">Songs you like on this device show up here</string>
     <string name="saved_on_this_device">Saved on this device</string>
     <string name="spotify_import_empty_playlist">No songs in this playlist</string>
-    <string name="spotify_import_language_preference" translatable="false">Language preference</string>
-    <string name="spotify_import_language_hint" translatable="false">e.g. Punjabi, Marathi, Korean…</string>
     <string name="spotify_library_subtitle">Your Spotify playlists</string>
     <string name="onboarding_title">Millions of songs, stream on Hello Music</string>
     <string name="onboarding_name_prompt">What should we call you?</string>
@@ -1581,6 +1575,8 @@
     <string name="startup_permissions_message">Hello Music needs Notifications, Music &amp; Audio, and Bluetooth permissions for playback controls, local songs, and headsets.</string>
     <string name="startup_permissions_title">Allow permissions</string>
     <string name="library_pin_limit">Only %1$d items can be pinned</string>
+    <string name="artist_pinned_notice">Your favorite artist added to Library</string>
+    <string name="artist_unpinned_notice">Artist removed from Library</string>
     <string name="edit_categories">Edit Categories</string>
     <string name="downloaded_music">Downloaded Music</string>
     <string name="library_songs_subtitle">In your library</string>
@@ -1600,16 +1596,19 @@
     <string name="menu_favorite">Favorite</string>
     <string name="menu_undo_favorite">Undo Favorite</string>
     <string name="menu_save_moment">Save Moment</string>
-    <string name="data_saver">Data Saver</string>
+    <string name="high_efficiency">High Efficiency</string>
+    <string name="quality_low_data">AAC with low data usage</string>
     <string name="high_quality">High Quality</string>
     <string name="hi_res_lossless">Hi-Res Lossless</string>
     <string name="wifi_streaming">Wi-Fi Streaming</string>
     <string name="mobile_data_streaming">Mobile Data Streaming</string>
-    <string name="quality_up_to_kbps">%1$s up to %2$d kbps</string>
     <string name="quality_up_to_lossless">%1$s up to %2$d-bit/%3$d kHz</string>
     <string name="quality_data_header">Estimated data for a 3-minute song</string>
     <string name="quality_data_note">Lossless streaming uses significantly more data. The real size varies from song to song.</string>
     <string name="quality_fallback_note">Each option is a maximum. If a song isn\'t available at that quality, the best one below it plays, and the player shows what you are really hearing.</string>
+    <string name="quality_kbps" translatable="false">%1$s %2$d kbps</string>
+    <string name="quality_sources_note">AAC and ALAC play when your sources have them. When they don\'t, the closest format plays instead, such as Opus or FLAC, and nothing is converted to look better.</string>
+    <string name="quality_standard_note">You had Standard before, so your songs still use about the same data. Tap High Quality to use more data for better sound.</string>
     <string name="quality_hardware_note">Playing above 48 kHz may need compatible hardware, such as an external DAC. Most Bluetooth connections compress the audio again.</string>
     <string name="about_lossless_audio">About Lossless Audio</string>
     <string name="about_lossless_what_title">What lossless means</string>
@@ -1621,25 +1620,13 @@
     <string name="about_lossless_hardware_title">Headphones and DACs</string>
     <string name="about_lossless_hardware">Many phone speakers and headphone outputs stop at 48 kHz, so higher rates may need an external USB DAC. Bluetooth usually compresses the audio again, even when the song itself is lossless.</string>
     <string name="about_lossless_bit_perfect">Bit-perfect output sends a lossless song to a supported DAC unchanged. The equalizer, loudness normalization, spatial audio, crossfade and Automix all change the signal, so they are bypassed while it is active.</string>
-    <string name="audio_info">Audio Info</string>
-    <string name="audio_quality_settings">Audio Quality Settings</string>
-    <string name="audio_info_source_quality">Source quality</string>
-    <string name="audio_info_container">Container</string>
-    <string name="audio_info_output_rate">Output sample rate</string>
-    <string name="audio_info_bit_perfect">Bit-perfect</string>
-    <string name="audio_info_resampling">Resampling</string>
-    <string name="audio_info_processing">Audio processing</string>
-    <string name="audio_info_bluetooth_codec">Bluetooth codec</string>
-    <string name="audio_info_active">Active</string>
-    <string name="audio_info_inactive">Not active</string>
-    <string name="audio_info_unverified">Requested, not verified</string>
-    <string name="audio_info_none">None</string>
-    <string name="audio_info_none_in_app">None in Hello Music</string>
     <string name="audio_info_unknown">Unknown</string>
-    <string name="audio_info_note_dac">The DAC can\'t take this format, so the song is converted to the best one it supports.</string>
-    <string name="audio_info_note_lossy">This song is compressed at the source, so there is no bit-perfect original to send.</string>
-    <string name="audio_info_note_processed">%1$s: this changes the signal, so playback isn\'t bit-perfect.</string>
-    <string name="audio_info_note_bluetooth">Bluetooth compresses the audio again, so playback isn\'t bit-perfect.</string>
-    <string name="audio_info_note_depth">This song is %1$d-bit, but it is playing at 16-bit. On a DAC or wired headphones, \"%2$s\" in Settings can keep the full depth.</string>
-    <string name="audio_info_note_off">To send lossless songs to a DAC unchanged, turn on \"%1$s\" in Settings.</string>
+    <string name="local_lossless_bridge">Prefer local FLAC</string>
+    <string name="local_lossless_bridge_detail">With Lossless or Hi-Res Lossless selected, play matching FLAC files on this phone for YouTube Music songs. Otherwise, stream as usual.</string>
+    <string name="mood_mix_from_history">Made for you, based on your listening history.</string>
+    <string name="mood_mix_from_library">Made for you, based on your likes and playlists.</string>
+    <string name="mood_mix_from_mood">Songs for this mood. They get more personal as you listen.</string>
+    <string name="recommended_for_you">Recommended for You</string>
+    <string name="play_all">Play All</string>
+    <string name="mood_mix_empty">Nothing fits this mood yet. Play or like a few more songs, or check your connection and try again.</string>
 </resources>

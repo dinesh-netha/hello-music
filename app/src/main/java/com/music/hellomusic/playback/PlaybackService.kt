@@ -1210,6 +1210,7 @@ class PlaybackService : MediaLibraryService() {
                 // is never marked finished — so the one play most likely to be
                 // a full, deliberate listen is the one recorded as abandoned.
                 PlaybackTracker.onPlaybackFinished(lastPositionSeconds)
+                com.music.hellomusic.data.mood.TasteStore.onQueueEnded()
                 lastPositionSeconds = 0
                 // The last track finished with nothing after it, so no
                 // transition will ever close it out. Scrobble it now.
@@ -4533,6 +4534,13 @@ class PlaybackService : MediaLibraryService() {
         // never counted.
         ListeningRecorder.onStopped()
         val newSong = mediaItem?.toSong()
+        // How the last song was left, for the mood pages to learn from.
+        com.music.hellomusic.data.mood.TasteStore.onTrackChanged(
+            next = newSong,
+            ended = previousEnded,
+            audible = exoPlayer.playWhenReady || speakers.isPlaying,
+            skipsCount = !ListenTogether.state.value.inParty,
+        )
         val durationMs = exoPlayer.duration.takeIf { it > 0 }
         if (exoPlayer.isPlaying) {
             scrobbleManager?.onSongStart(newSong, durationMs)
@@ -4577,6 +4585,7 @@ class PlaybackService : MediaLibraryService() {
         }
         if (exoPlayer.isPlaying) registerCurrentPlay()
         savePlaybackState(exoPlayer)
+        MusicOnlyPlayback.onPlaying(mediaItem?.mediaId)
         convertVideosAround(exoPlayer)
         prefetchAround(exoPlayer)
         // The second look belongs to the track it was started for; the
@@ -4756,6 +4765,18 @@ class PlaybackService : MediaLibraryService() {
             error,
             about = mediaId,
         )
+        // A matched FLAC is optional. It may have moved, lost permission or
+        // failed to decode. Retry the normal route once, without touching the
+        // downloads registry or allowing the same file to be selected again.
+        if (uri?.scheme == "content" && item.mediaMetadata.extras?.getBoolean(EXTRA_LOCAL_BRIDGE) == true) {
+            val fallback = item.toSong().toUnbridgedMediaItem()
+            recoveries.remove(mediaId)
+            NerdStats.clearDeclared(mediaId)
+            player.replaceMediaItem(player.currentMediaItemIndex, fallback)
+            player.seekTo(player.currentMediaItemIndex, position)
+            player.prepare()
+            return
+        }
         // A local file that is not there is the one failure retrying cannot
         // touch, and the only one where the fix is to stop asking for the file.
         //
@@ -5827,6 +5848,7 @@ class PlaybackService : MediaLibraryService() {
         val player = player ?: return null
         val item = player.currentMediaItem ?: return null
         if (item.mediaId != mediaId) return null
+        if (item.mediaMetadata.extras?.getBoolean(EXTRA_LOCAL_BRIDGE) == true) return null
         val uri = item.localConfiguration?.uri?.toString() ?: return null
         // One mid-track lossy improvement (typically Opus → JioSaavn) must not
         // prevent the requested lossless copy from replacing it. Two marked
@@ -6504,7 +6526,7 @@ class PlaybackService : MediaLibraryService() {
      * without it.
      */
     private fun Format.measure(): Measured {
-        val streamInfo = flacStreamInfo()
+        val streamInfo = flacStreamInfo() ?: alacStreamInfo()
         // The renderer's PCM encoding first: it is the one that would show a
         // 24-bit master being truncated on the way to the sink, which is the
         // whole reason the figure is on screen. STREAMINFO describes the file,
@@ -6527,8 +6549,15 @@ class PlaybackService : MediaLibraryService() {
         )
     }
 
-    /** Sample rate, channel count and bit depth as a FLAC STREAMINFO block states them. */
-    private class FlacStreamInfo(val sampleRateHz: Int, val channels: Int, val bitDepth: Int)
+    /** The same three from an ALAC stream's decoder configuration. */
+    private fun Format.alacStreamInfo(): LosslessStreamInfo? {
+        if (sampleMimeType != MimeTypes.AUDIO_ALAC) return null
+        return AlacConfig.parse(initializationData.firstOrNull())
+            ?.let { LosslessStreamInfo(it.sampleRateHz, it.channels, it.bitDepth) }
+    }
+
+    /** Sample rate, channel count and bit depth as a lossless file's own header states them. */
+    private class LosslessStreamInfo(val sampleRateHz: Int, val channels: Int, val bitDepth: Int)
 
     /**
      * The STREAMINFO block carried in this format's initialization data, for a
@@ -6541,7 +6570,7 @@ class PlaybackService : MediaLibraryService() {
      * looking for the header itself: a metadata block type of 0 (STREAMINFO)
      * followed by a 24-bit length of 34.
      */
-    private fun Format.flacStreamInfo(): FlacStreamInfo? {
+    private fun Format.flacStreamInfo(): LosslessStreamInfo? {
         if (sampleMimeType != MimeTypes.AUDIO_FLAC) return null
         val data = initializationData.firstOrNull() ?: return null
         fun byteAt(i: Int) = data[i].toInt() and 0xFF
@@ -6563,7 +6592,7 @@ class PlaybackService : MediaLibraryService() {
         val sampleRate = (at(10) shl 12) or (at(11) shl 4) or (at(12) shr 4)
         val channels = ((at(12) shr 1) and 0x07) + 1
         val bitDepth = (((at(12) and 0x01) shl 4) or (at(13) shr 4)) + 1
-        return FlacStreamInfo(sampleRate, channels, bitDepth).takeIf { sampleRate > 0 }
+        return LosslessStreamInfo(sampleRate, channels, bitDepth).takeIf { sampleRate > 0 }
     }
 
     /**
@@ -6617,6 +6646,7 @@ class PlaybackService : MediaLibraryService() {
 
     private fun currentSourceName(mediaId: String?, mediaItem: MediaItem?): String? {
         val id = mediaId ?: return null
+        if (mediaItem?.mediaMetadata?.extras?.getBoolean(EXTRA_LOCAL_BRIDGE) == true) return "Local FLAC"
         if (isLocalPlayback(id, mediaItem)) {
             return "Local Storage"
         }
@@ -7223,12 +7253,12 @@ class PlaybackService : MediaLibraryService() {
         warm(requestSongs)
     }
 
-    /** Audio-version lookups running for the music-only setting, by video id. */
+    /** Audio-version lookups running, by video id. */
     private val musicOnlyLookups = HashMap<String, Job>()
 
     /**
-     * Turns the playing row and the next one into their audio versions, for
-     * "Prefer music-only version" — see [MusicOnlyPlayback]. Run whenever either
+     * Turns the playing row and the next one into their audio versions, as
+     * every song starts as audio — see [MusicOnlyPlayback]. Run whenever either
      * could have changed; a row already answered costs a map lookup.
      *
      * Not mid-blend or mid-swap, which both copy this queue onto the standby
@@ -7286,8 +7316,8 @@ class PlaybackService : MediaLibraryService() {
             newContextCycleId = item.contextCycleId,
         )
         val isCurrent = index == exoPlayer.currentMediaItemIndex
-        // Only already audible when the setting was turned on with a video
-        // playing: that one is switched over like the player menu's switch.
+        // Already audible when the listener turned a video back to audio, or
+        // left a party: switched over like the player menu's switch.
         if (isCurrent && exoPlayer.isPlaying) {
             smoothSwapCurrentTrackVersion(replacement)
             return
@@ -7815,7 +7845,7 @@ class PlaybackService : MediaLibraryService() {
 
         AudioOutputStatus.publish(
             manager = manager,
-            requestedPcmMode = AppSettings.outputPcmMode.value,
+            requestedPcmMode = outputPcmModeInForce(),
             preferred = activeDevice,
             floatEnabled = shouldEnableFloatOutput(),
             routeKind = routeKind,
@@ -7907,7 +7937,7 @@ class PlaybackService : MediaLibraryService() {
             deviceName = activeDevice?.productName?.toString()?.ifBlank { null } ?: "System default",
             advertisedEncodings = advertisedEncodings,
             advertisedSampleRates = advertisedSampleRates,
-            requestedMode = AppSettings.outputPcmMode.value,
+            requestedMode = outputPcmModeInForce(),
             directSupport = directSupport,
             bluetoothTelemetry = btTelemetry,
             delegateSupportsFloat = shouldEnableFloatOutput(),
@@ -7920,6 +7950,7 @@ class PlaybackService : MediaLibraryService() {
             // this readout naming a bit depth that was never written.
             delegateSupportsPcm24 = false,
             knownSystemMixerRateHz = if (routeKind == AudioRouting.Kind.USB) 48000 else null,
+            automaticFloat = !AppSettings.outputPcmModeChosen.value,
         )
 
         AudioOutputStatus.publishNegotiation(negotiation)
@@ -8053,8 +8084,22 @@ class PlaybackService : MediaLibraryService() {
             routeKind = routeKind,
             advertisesPcmFloat = advertisesFloat || directFloatSupported,
             bluetoothCodecBitDepth = bluetoothCodecBitDepth(routeKind),
+            // Media3 has no silence skipping on a float track, so a listener
+            // using that keeps it.
+            automatic = !AppSettings.outputPcmModeChosen.value && !AppSettings.skipSilence.value,
+            advertisesPcm24 = activeDevice?.encodings?.any {
+                it == AudioFormat.ENCODING_PCM_24BIT_PACKED || it == AudioFormat.ENCODING_PCM_32BIT
+            } == true,
         )
     }
+
+    /** The precision in force: the listener's, or float where the route was given it unasked. */
+    private fun outputPcmModeInForce(): OutputPcmMode =
+        if (!AppSettings.outputPcmModeChosen.value && shouldEnableFloatOutput()) {
+            OutputPcmMode.FLOAT_32
+        } else {
+            AppSettings.outputPcmMode.value
+        }
 
     /** The negotiated A2DP bit depth, only when Android actually reported it. */
     private fun bluetoothCodecBitDepth(routeKind: AudioRouting.Kind): Int? {
@@ -8088,16 +8133,9 @@ class PlaybackService : MediaLibraryService() {
             AppSettings.skipSilence.collect { on -> eachPlayer { it.skipSilenceEnabled = on } }
         }
         scope.launch {
-            // The queue as it stands is re-judged at once, rather than at the
-            // next track, and read-ahead may have been warming a video.
-            AppSettings.preferMusicOnly.drop(1).collect {
-                MusicOnlyPlayback.reset()
-                cancelPrefetch()
-                player?.let { live ->
-                    convertVideosAround(live)
-                    if (live.isPlaying) prefetchAround(live)
-                }
-            }
+            // Back to audio from a video picked by hand: at once, rather than
+            // at the next track.
+            MusicOnlyPlayback.handPicked.drop(1).collect { player?.let(::convertVideosAround) }
         }
         scope.launch {
             AppSettings.preferUsbDac.drop(1).collect { requestOutputReconfiguration() }
@@ -8106,7 +8144,14 @@ class PlaybackService : MediaLibraryService() {
             AudioRouting.selectedId.drop(1).collect { requestOutputReconfiguration() }
         }
         scope.launch {
-            AppSettings.outputPcmMode.drop(1).collect { requestOutputReconfiguration() }
+            combine(
+                AppSettings.outputPcmMode,
+                AppSettings.outputPcmModeChosen,
+                AppSettings.skipSilence,
+            ) { mode, chosen, skip -> Triple(mode, chosen, !chosen && skip) }
+                .distinctUntilChanged()
+                .drop(1)
+                .collect { requestOutputReconfiguration() }
         }
         // Direct USB needs Android's permission to the DAC, asked for when the
         // mode is chosen and again whenever a DAC is attached; an answer, an
@@ -9696,7 +9741,7 @@ class PlaybackService : MediaLibraryService() {
                     val bundle = args.getBundle(EXTRA_SWAP_MEDIA_ITEM)
                     if (bundle != null) {
                         val targetSong = songFromBundle(bundle)
-                        // The listener's own choice outranks the music-only setting.
+                        // The listener's own choice outranks audio-first, for this play.
                         if (targetSong.isVideo) {
                             MusicOnlyPlayback.keep(targetSong.videoId)
                         } else {
@@ -10716,14 +10761,20 @@ class PlaybackService : MediaLibraryService() {
         /** Past any song, so the byte ceiling is what stops loading. */
         const val FAR_BUFFER_MS = 15 * 60 * 1000
 
-        /** ~6 minutes at 160kbps: a whole track, for all but the longest. */
-        const val FAR_BUFFER_BYTES = 8 * 1024 * 1024
+        /**
+         * A whole compressed track, and about half a minute of 24-bit/192 kHz.
+         * It was 8 MB, which at that rate is ten seconds, and the back buffer
+         * below comes out of the same allowance.
+         */
+        const val FAR_BUFFER_BYTES = 24 * 1024 * 1024
 
         /**
          * A short nudge backwards, and no more: this shares the byte ceiling
-         * above with the read-ahead it would otherwise starve.
+         * above with the read-ahead it would otherwise starve. At 30 seconds
+         * it did: a hi-res track's played audio filled the whole allowance and
+         * left the player running on its last half second.
          */
-        const val BACK_BUFFER_MS = 30 * 1000
+        const val BACK_BUFFER_MS = 8 * 1000
 
         /** Enough to cover the decoder's own latency, not seconds of dead air. */
         const val START_PLAYBACK_MS = 500

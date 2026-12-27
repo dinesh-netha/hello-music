@@ -54,6 +54,23 @@ class ModelsTest {
     }
 
     @Test
+    fun anArtistsRoundPhotoAndTheirPagesPhotoAreOnePicture() {
+        val picture = "https://yt3.googleusercontent.com/RCpTA6EX-Jyj_VFD"
+        val page = "$picture=w1440-h1440-p-l90-rj"
+        // A search row, the page's own header, a square upload, a banner's crop and a bare address.
+        assertEquals(page, "$picture=w120-h120-p-l90-rj".artistPhoto())
+        assertEquals(page, "$picture=w2880-h1200-p-l90-rj".artistPhoto())
+        assertEquals(page, "$picture=w120-h120-l90-rj".artistPhoto())
+        assertEquals(page, "$picture=w2880-fcrop64=1,00005a57ffffa5a8-rj".artistPhoto())
+        assertEquals(page, picture.artistPhoto())
+        assertEquals(page, page.artistPhoto())
+        // Asked for again at a card's size it keeps the crop.
+        assertEquals("$picture=w480-h480-p-l90-rj", page.artworkAt(480))
+        assertEquals("file:///music/artist.jpg", "file:///music/artist.jpg".artistPhoto())
+        assertEquals(null, (null as String?).artistPhoto())
+    }
+
+    @Test
     fun anUpgradedYouTubeCoverComesBackDownForARow() {
         // Read back off the lock screen's artwork, the URL already names the
         // large copy; a row must not load it.

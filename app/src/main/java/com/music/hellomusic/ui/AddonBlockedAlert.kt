@@ -47,9 +47,8 @@ fun AddonBlockedAlert(hazeState: HazeState, song: Song, onDismiss: () -> Unit) {
 
 internal val AudioQuality.labelRes: Int
     get() = when (this) {
-        AudioQuality.LOW -> R.string.data_saver
-        AudioQuality.MEDIUM -> R.string.standard
-        AudioQuality.HIGH -> R.string.high_quality
+        AudioQuality.LOW -> R.string.high_efficiency
+        AudioQuality.STANDARD, AudioQuality.HIGH -> R.string.high_quality
         AudioQuality.LOSSLESS -> R.string.lossless
         AudioQuality.HI_RES_LOSSLESS -> R.string.hi_res_lossless
     }

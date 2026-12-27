@@ -5,7 +5,6 @@
     <string name="analysis_refining">analisado, refinando…</string>
     <string name="audio_output">Audio output</string>
     <string name="audio_output_playing">Playing here</string>
-    <string name="audio_pipeline">Audio Pipeline</string>
     <string name="automix_analysis_status">Automix · esta música: %1$s · próxima: %2$s</string>
     <string name="automix_not_supported_video">Automix não é compatível com faixas em formato de vídeo</string>
     <string name="automix_stopped_in_party">Automix: parado no Ouvir junto</string>
@@ -30,7 +29,9 @@
     <string name="drag_to_reorder">Arraste para reordenar</string>
     <string name="failed">Falhou</string>
     <string name="audio_info">Info de áudio</string>
+    <string name="upgrading_audio_quality">Atualizando qualidade</string>
     <string name="hi_res_lossless">Hi-Res Lossless</string>
+    <string name="high_efficiency">Alta eficiência</string>
     <string name="high_quality">Alta qualidade</string>
     <string name="high_quality_upgrading">Alta qualidade, atualizando</string>
     <string name="increase_lyrics_offset">Increase lyrics offset</string>

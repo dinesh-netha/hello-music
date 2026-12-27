@@ -80,6 +80,7 @@ import com.composables.sfsymbols.monochrome.SFPersonCropCircle
 import com.composables.sfsymbols.monochrome.SFPersonCropCircleBadgePlus
 import com.composables.sfsymbols.monochrome.SFPersonCropCircleFill
 import com.composables.sfsymbols.monochrome.SFPin
+import com.composables.sfsymbols.monochrome.SFPinFill
 import com.composables.sfsymbols.monochrome.SFPinSlash
 import com.composables.sfsymbols.monochrome.SFPlay
 import com.composables.sfsymbols.monochrome.SFPlayCircle
@@ -186,7 +187,6 @@ object SfIcons {
     val Lock: ImageVector by lazy { bold(SfSymbols.Monochrome.SFLock) }
     val Login: ImageVector by lazy { bold(SfSymbols.Monochrome.SFArrowRightCircle) }
     val Logout: ImageVector by lazy { bold(SfSymbols.Monochrome.SFRectanglePortraitAndArrowRight) }
-    val Miscellaneous: ImageVector by lazy { bold(SfSymbols.Monochrome.SFEllipsisCircle) }
     val MotionPhotosOff: ImageVector by lazy { bold(SfSymbols.Monochrome.SFLivephotoSlash) }
     val MusicNote: ImageVector by lazy { bold(SfSymbols.Monochrome.SFMusicNote) }
     val MusicOff: ImageVector by lazy { bold(SfSymbols.Monochrome.SFMusicNoteSlash) }
@@ -252,6 +252,7 @@ object SfIcons {
     val CreateStation: ImageVector by lazy { bold(SfSymbols.Monochrome.SFBadgePlusRadiowavesRight) }
     val Moment: ImageVector by lazy { bold(SfSymbols.Monochrome.SFBookmark) }
     val MoonFill: ImageVector by lazy { bold(SfSymbols.Monochrome.SFMoonFill) }
+    val PinFill: ImageVector by lazy { bold(SfSymbols.Monochrome.SFPinFill) }
     val PinSlash: ImageVector by lazy { bold(SfSymbols.Monochrome.SFPinSlash) }
     val Quote: ImageVector by lazy { bold(SfSymbols.Monochrome.SFQuoteBubble) }
     val StarSlash: ImageVector by lazy { bold(SfSymbols.Monochrome.SFStarSlash) }

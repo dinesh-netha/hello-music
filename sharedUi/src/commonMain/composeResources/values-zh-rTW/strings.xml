@@ -5,7 +5,6 @@
     <string name="analysis_refining">已分析，正在最佳化…</string>
     <string name="audio_output">Audio output</string>
     <string name="audio_output_playing">Playing here</string>
-    <string name="audio_pipeline">Audio Pipeline</string>
     <string name="automix_analysis_status">自動混音 · 當前歌曲：%1$s · 下一首：%2$s</string>
     <string name="automix_not_supported_video">影片類歌曲不支援 Automix</string>
     <string name="automix_stopped_in_party">Automix：一起聽期間已停止</string>
@@ -30,7 +29,9 @@
     <string name="drag_to_reorder">拖動以重新排序</string>
     <string name="failed">失敗</string>
     <string name="audio_info">音訊資訊</string>
+    <string name="upgrading_audio_quality">正在升級音質</string>
     <string name="hi_res_lossless">Hi-Res 無損</string>
+    <string name="high_efficiency">高效率</string>
     <string name="high_quality">高品質</string>
     <string name="high_quality_upgrading">高品質，升級中</string>
     <string name="increase_lyrics_offset">Increase lyrics offset</string>

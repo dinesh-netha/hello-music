@@ -34,7 +34,12 @@ export const AFFINITY_WEIGHTS = {
 } as const;
 
 /** Home ranks "strong matches" by taste first, popularity second. */
-export const HOME_SCORE = { taste: 0.85, popularity: 0.15 } as const;
+export const HOME_SCORE = {
+  taste: 0.85,
+  popularity: 0.15,
+  /** Added on top for songs in this opening's moods. */
+  openingMood: 0.15,
+} as const;
 
 /** Up Next ranking (Step 4A). Must add up to 1. */
 export const UP_NEXT_WEIGHTS = {
@@ -98,8 +103,14 @@ export const HOME = {
   dominantLanguageShare: 0.9,
   /** Refresh after this many songs played. */
   refreshEveryPlays: 5,
-  /** Songs shown within this window are avoided, unless liked. */
-  avoidShownForMs: 24 * 60 * 60_000,
+  /** Songs shown within this window go behind unseen ones, the longest-ago shown first. */
+  avoidShownForMs: 7 * 24 * 60 * 60_000,
+  /** At most this many shown songs are remembered. */
+  rememberShown: 1500,
+  /** Unseen songs to keep ready, in Homes: one for this opening, one for the next. */
+  freshHomesReady: 2,
+  /** Coming back to the app after this long in the background counts as opening it again. */
+  reopenAfterHiddenMs: 30 * 60_000,
   /** Below this much weighted history, Home leans on onboarding answers + popularity. */
   coldStartEvents: 8,
   /** Wait for this long after the last scroll before swapping in a refreshed Home. */

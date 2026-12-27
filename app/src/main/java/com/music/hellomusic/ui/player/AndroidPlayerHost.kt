@@ -22,7 +22,6 @@ import com.music.hellomusic.data.lyrics.LyricsTranslation
 import com.music.hellomusic.data.model.Song
 import com.music.hellomusic.data.settings.AppSettings
 import com.music.hellomusic.data.settings.LastPlayerScreen
-import com.music.hellomusic.playback.MusicOnlyPlayback
 import com.music.hellomusic.playback.AudioOutputStatus
 import com.music.hellomusic.playback.AudioRouting
 import com.music.hellomusic.playback.AutoMixVisualFeed
@@ -154,8 +153,6 @@ class AndroidPlayerHost(context: Context) : PlayerHost {
     override fun MusicVideo(videoId: String, fit: Boolean, onRenderedChanged: (Boolean) -> Unit, modifier: Modifier) =
         AndroidMusicVideo(videoId, fit, onRenderedChanged, modifier)
 
-    override fun showsMusicVideoPicture(videoId: String): Boolean = MusicOnlyPlayback.showsPicture(videoId)
-
     override val musicVideoAspect: StateFlow<Float> get() = MusicVideoEngine.aspect
 
     override val musicVideoQuality: StateFlow<MusicVideoQualityUi> get() = MusicVideoEngine.quality
@@ -259,14 +256,6 @@ class AndroidPlayerHost(context: Context) : PlayerHost {
     @Composable
     override fun AudioInfoSheet(open: Boolean, onDismiss: () -> Unit, onOpenSettings: () -> Unit) =
         com.music.hellomusic.ui.components.AudioInfoSheet(open, onDismiss, onOpenSettings)
-
-    @Composable
-    override fun AudioPipelineDialog(hazeState: HazeState, isPlaying: Boolean, onDismiss: () -> Unit) =
-        com.music.hellomusic.ui.components.AudioPipelineDialog(
-            hazeState = hazeState,
-            onDismiss = onDismiss,
-            isPlaying = isPlaying,
-        )
 
     // The ⋯ menu's own material: a still of the player, blurred under each
     // panel exactly as [menuBackdropFrost] blurs it under the menu. Below

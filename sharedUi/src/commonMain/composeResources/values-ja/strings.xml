@@ -5,7 +5,6 @@
     <string name="analysis_refining">分析済み、調整中…</string>
     <string name="audio_output">Audio output</string>
     <string name="audio_output_playing">Playing here</string>
-    <string name="audio_pipeline">Audio Pipeline</string>
     <string name="automix_analysis_status">オートミックス · この曲：%1$s · 次：%2$s</string>
     <string name="automix_not_supported_video">動画の曲では Automix はサポートされていません</string>
     <string name="automix_stopped_in_party">Automix: 一緒に聴く中は停止</string>
@@ -30,7 +29,9 @@
     <string name="drag_to_reorder">ドラッグして並べ替え</string>
     <string name="failed">失敗しました</string>
     <string name="audio_info">オーディオ情報</string>
+    <string name="upgrading_audio_quality">音質をアップグレード中</string>
     <string name="hi_res_lossless">ハイレゾロスレス</string>
+    <string name="high_efficiency">高効率</string>
     <string name="high_quality">高音質</string>
     <string name="high_quality_upgrading">高音質、アップグレード中</string>
     <string name="increase_lyrics_offset">Increase lyrics offset</string>

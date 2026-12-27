@@ -30,6 +30,7 @@ import com.music.hellomusic.data.canvas.SpotifyToken
 import com.music.hellomusic.data.spotify.SpotifyLibrary
 import com.music.hellomusic.playback.AudioCache
 import com.music.hellomusic.playback.LastPlayed
+import com.music.hellomusic.playback.LocalLosslessBridge
 import com.music.hellomusic.playback.BoundedContextPersistence
 import com.music.hellomusic.playback.OriginalVersion
 import com.music.hellomusic.data.innertube.Innertube
@@ -151,6 +152,7 @@ class HelloMusicApplication : Application(), SingletonImageLoader.Factory, Confi
             CoroutineScope(Dispatchers.IO).launch { Innertube.ensureSessionScope() }
         }
         AppSettings.init(this, authStore)
+        LocalLosslessBridge.install(this)
         // The durable scrobble queue: it has to be open before the first listen
         // can be accepted, and delivery starts from the flush below.
         ScrobbleRetry.install(this)
@@ -196,6 +198,9 @@ class HelloMusicApplication : Application(), SingletonImageLoader.Factory, Confi
         ListeningStats.init(this)
         // After AppSettings, whose switch decides whether half of it runs.
         ArtistFacts.init(this)
+        // Reads both of those, and keeps what they don't: skips, and the hour and
+        // mood a song was heard in.
+        com.music.hellomusic.data.mood.MoodMixes.init(this)
         // One cache directory can only be opened once per process, and
         // PlaybackService shares this one — so it's opened here, not there.
         AudioCache.init(this)

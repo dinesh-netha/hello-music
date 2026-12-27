@@ -37,18 +37,21 @@ internal fun StreamingQualityPage(wifi: Boolean, onAbout: () -> Unit) {
     val quality by (if (wifi) AppSettings.audioQualityWifi else AppSettings.audioQualityCellular)
         .collectAsStateWithLifecycle()
     ChoiceGroup(
-        options = AudioQuality.entries,
-        selected = quality,
+        options = AudioQuality.choices,
+        selected = quality.shownAs,
         label = { it.localizedLabel() },
         detail = { it.localizedDetail() },
-        footer = stringResource(R.string.quality_fallback_note),
+        footer = qualityFooter(
+            keepsStandard = quality == AudioQuality.STANDARD,
+            stringResource(R.string.quality_fallback_note),
+        ),
     ) {
         // Writes the one ceiling being edited and nothing else — which sources
         // a rung consults is read per stream off the connection in force; see
         // [AudioQuality.permits].
         if (wifi) AppSettings.setAudioQualityWifi(it) else AppSettings.setAudioQualityCellular(it)
     }
-    DataEstimate(AudioQuality.entries.map { it.localizedLabel() to it.estimatedMegabytes(ESTIMATE_SECONDS) })
+    DataEstimate(AudioQuality.choices.map { it.localizedLabel() to it.estimatedMegabytes(ESTIMATE_SECONDS) })
     HardwareNoteAndAbout(onAbout)
 }
 
@@ -57,16 +60,31 @@ internal fun StreamingQualityPage(wifi: Boolean, onAbout: () -> Unit) {
 internal fun DownloadQualityPage(onAbout: () -> Unit) {
     val quality by AppSettings.downloadQuality.collectAsStateWithLifecycle()
     ChoiceGroup(
-        options = DownloadQuality.entries,
-        selected = quality,
+        options = DownloadQuality.choices,
+        selected = quality.shownAs,
         label = { it.localizedLabel() },
         detail = { it.localizedDetail() },
-        footer = stringResource(R.string.download_quality_dialog_subtitle),
+        footer = qualityFooter(
+            keepsStandard = quality == DownloadQuality.STANDARD,
+            stringResource(R.string.download_quality_dialog_subtitle),
+        ),
         onSelect = AppSettings::setDownloadQuality,
     )
-    DataEstimate(DownloadQuality.entries.map { it.localizedLabel() to it.estimatedMegabytes(ESTIMATE_SECONDS) })
+    DataEstimate(DownloadQuality.choices.map { it.localizedLabel() to it.estimatedMegabytes(ESTIMATE_SECONDS) })
     HardwareNoteAndAbout(onAbout)
 }
+
+/**
+ * [note], then what plays where no source holds the AAC or ALAC the options
+ * name, then — for someone still on the retired Standard — why their High
+ * Quality costs less than the option says and how to change that.
+ */
+@Composable
+private fun qualityFooter(keepsStandard: Boolean, note: String): String = listOfNotNull(
+    note,
+    stringResource(R.string.quality_sources_note),
+    if (keepsStandard) stringResource(R.string.quality_standard_note) else null,
+).joinToString("\n\n")
 
 /** What lossless is, what it asks of the source and the hardware, and what the badge promises. */
 @Composable
@@ -102,7 +120,7 @@ internal fun AboutLosslessPage() {
             }
         }
     }
-    DataEstimate(AudioQuality.entries.map { it.localizedLabel() to it.estimatedMegabytes(ESTIMATE_SECONDS) })
+    DataEstimate(AudioQuality.choices.map { it.localizedLabel() to it.estimatedMegabytes(ESTIMATE_SECONDS) })
 }
 
 /** What [rows] cost, name by name, for a song of [ESTIMATE_SECONDS]. */
@@ -173,15 +191,15 @@ private fun HardwareNoteAndAbout(onAbout: () -> Unit) {
 /** The song the data estimates are for. */
 private const val ESTIMATE_SECONDS = 180
 
-private const val LOSSY = "AAC / Opus"
-private const val LOSSLESS_CODECS = "FLAC / ALAC"
+private const val HIGH_QUALITY_CODEC = "AAC"
+private const val HIGH_QUALITY_KBPS = 256
+private const val LOSSLESS_CODEC = "ALAC"
 
 @Composable
 internal fun AudioQuality.localizedLabel(): String = stringResource(
     when (this) {
-        AudioQuality.LOW -> R.string.data_saver
-        AudioQuality.MEDIUM -> R.string.standard
-        AudioQuality.HIGH -> R.string.high_quality
+        AudioQuality.LOW -> R.string.high_efficiency
+        AudioQuality.STANDARD, AudioQuality.HIGH -> R.string.high_quality
         AudioQuality.LOSSLESS -> R.string.lossless
         AudioQuality.HI_RES_LOSSLESS -> R.string.hi_res_lossless
     },
@@ -190,26 +208,28 @@ internal fun AudioQuality.localizedLabel(): String = stringResource(
 @Composable
 internal fun DownloadQuality.localizedLabel(): String = stringResource(
     when (this) {
-        DownloadQuality.STANDARD -> R.string.standard
-        DownloadQuality.HIGH -> R.string.high_quality
+        DownloadQuality.LOW -> R.string.high_efficiency
+        DownloadQuality.STANDARD, DownloadQuality.HIGH -> R.string.high_quality
         DownloadQuality.LOSSLESS -> R.string.lossless
         DownloadQuality.HI_RES_LOSSLESS -> R.string.hi_res_lossless
     },
 )
 
-/** The most a rung will ask for. What arrives is whatever the source has, up to it. */
+/** What a rung asks for first. What arrives is whatever the source has; the footer says so. */
 @Composable
 private fun AudioQuality.localizedDetail(): String = when (this) {
-    AudioQuality.LOW, AudioQuality.MEDIUM, AudioQuality.HIGH ->
-        stringResource(R.string.quality_up_to_kbps, LOSSY, typicalKbps)
-    AudioQuality.LOSSLESS -> stringResource(R.string.quality_up_to_lossless, LOSSLESS_CODECS, 24, 48)
-    AudioQuality.HI_RES_LOSSLESS -> stringResource(R.string.quality_up_to_lossless, LOSSLESS_CODECS, 24, 192)
+    AudioQuality.LOW -> stringResource(R.string.quality_low_data)
+    AudioQuality.STANDARD, AudioQuality.HIGH ->
+        stringResource(R.string.quality_kbps, HIGH_QUALITY_CODEC, HIGH_QUALITY_KBPS)
+    AudioQuality.LOSSLESS -> stringResource(R.string.quality_up_to_lossless, LOSSLESS_CODEC, 24, 48)
+    AudioQuality.HI_RES_LOSSLESS -> stringResource(R.string.quality_up_to_lossless, LOSSLESS_CODEC, 24, 192)
 }
 
 @Composable
 private fun DownloadQuality.localizedDetail(): String = when (this) {
+    DownloadQuality.LOW -> stringResource(R.string.quality_low_data)
     DownloadQuality.STANDARD, DownloadQuality.HIGH ->
-        stringResource(R.string.quality_up_to_kbps, LOSSY, typicalKbps)
-    DownloadQuality.LOSSLESS -> stringResource(R.string.quality_up_to_lossless, LOSSLESS_CODECS, 24, 48)
-    DownloadQuality.HI_RES_LOSSLESS -> stringResource(R.string.quality_up_to_lossless, LOSSLESS_CODECS, 24, 192)
+        stringResource(R.string.quality_kbps, HIGH_QUALITY_CODEC, HIGH_QUALITY_KBPS)
+    DownloadQuality.LOSSLESS -> stringResource(R.string.quality_up_to_lossless, LOSSLESS_CODEC, 24, 48)
+    DownloadQuality.HI_RES_LOSSLESS -> stringResource(R.string.quality_up_to_lossless, LOSSLESS_CODEC, 24, 192)
 }

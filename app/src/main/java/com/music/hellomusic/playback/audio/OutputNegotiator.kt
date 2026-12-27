@@ -132,6 +132,8 @@ object OutputNegotiator {
         delegateSupportsFloat: Boolean = true,
         delegateSupportsPcm24: Boolean = true,
         knownSystemMixerRateHz: Int? = null,
+        /** Float given to a DAC because the listener left the precision to the route. */
+        automaticFloat: Boolean = false,
     ): OutputNegotiationResult {
         val decoder = DecoderDescriptor(
             name = decoderName,
@@ -169,6 +171,7 @@ object OutputNegotiator {
             delegateSupportsFloat = delegateSupportsFloat,
             delegateSupportsPcm24 = delegateSupportsPcm24,
             knownSystemMixerRateHz = knownSystemMixerRateHz,
+            automaticFloat = automaticFloat,
         )
 
         return OutputNegotiationResult(
@@ -193,6 +196,7 @@ object OutputNegotiator {
         delegateSupportsFloat: Boolean,
         delegateSupportsPcm24: Boolean,
         knownSystemMixerRateHz: Int?,
+        automaticFloat: Boolean,
     ): OutputDescriptor {
         val advertisesFloat = advertisedEncodings.contains(AudioFormat.ENCODING_PCM_FLOAT)
         val advertisesPcm24 = advertisedEncodings.contains(AudioFormat.ENCODING_PCM_24BIT_PACKED)
@@ -261,8 +265,13 @@ object OutputNegotiator {
             )
         }
 
+        // A DAC that takes 24 or 32-bit samples through the mixer, given the
+        // float track that carries them there — see [AudioOutputPolicy].
+        val usbTakesFloat = routeKind == AudioRouting.Kind.USB && isSourceHighRes &&
+            automaticFloat && delegateSupportsFloat
+
         // Priority 3C: Direct PCM16
-        if (directSupport.supportsPcm16) {
+        if (directSupport.supportsPcm16 && !usbTakesFloat) {
             val fallbackReason = when {
                 requestedMode == OutputPcmMode.PCM_16 && isSourceHighRes -> FallbackReason.USER_PREFERENCE
                 requestedMode == OutputPcmMode.PCM_16 -> FallbackReason.NONE
@@ -334,6 +343,19 @@ object OutputNegotiator {
                 systemMixerRateHz = knownSystemMixerRateHz,
                 fallbackReason = fallbackReason,
                 fallbackDetail = fallbackDetail,
+            )
+        }
+
+        if (usbTakesFloat) {
+            return OutputDescriptor(
+                transport = TransportType.AUDIO_TRACK,
+                encoding = PcmEncoding.PCM_FLOAT,
+                sampleRateHz = sampleRateHz,
+                channelCount = channelCount,
+                isDirect = false,
+                systemMixerRateHz = knownSystemMixerRateHz,
+                fallbackReason = FallbackReason.NONE,
+                fallbackDetail = null,
             )
         }
 

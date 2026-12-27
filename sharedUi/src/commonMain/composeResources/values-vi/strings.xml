@@ -5,7 +5,6 @@
     <string name="analysis_refining">đã phân tích, đang tinh chỉnh…</string>
     <string name="audio_output">Audio output</string>
     <string name="audio_output_playing">Playing here</string>
-    <string name="audio_pipeline">Audio Pipeline</string>
     <string name="automix_analysis_status">Automix · bài này: %1$s · tiếp theo: %2$s</string>
     <string name="automix_not_supported_video">Automix không được hỗ trợ trên các bài hát dạng video</string>
     <string name="automix_stopped_in_party">Automix: đã dừng trong Listen together</string>
@@ -30,7 +29,9 @@
     <string name="drag_to_reorder">Kéo để sắp xếp lại</string>
     <string name="failed">Thất bại</string>
     <string name="audio_info">Thông tin âm thanh</string>
+    <string name="upgrading_audio_quality">Đang nâng cấp chất lượng</string>
     <string name="hi_res_lossless">Hi-Res Lossless</string>
+    <string name="high_efficiency">Hiệu suất cao</string>
     <string name="high_quality">Chất lượng cao</string>
     <string name="high_quality_upgrading">Chất lượng cao, đang nâng cấp</string>
     <string name="increase_lyrics_offset">Increase lyrics offset</string>

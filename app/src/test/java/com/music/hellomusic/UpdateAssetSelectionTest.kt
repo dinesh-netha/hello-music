@@ -22,6 +22,16 @@ class UpdateAssetSelectionTest {
     """.trimIndent()
 
     @Test
+    fun `a release's picture is only taken over https`() {
+        fun imageOf(url: String) = AppUpdateChecker.parseStatus(
+            status(release101.replace(""""mandatory":false""", """"mandatory":false,"imageUrl":"$url"""")), "1.0.0", 44,
+        )!!.imageUrl
+        assertEquals("https://example.com/new.png", imageOf("https://example.com/new.png"))
+        assertNull(imageOf("http://example.com/new.png"))
+        assertNull(AppUpdateChecker.parseStatus(status(release101), "1.0.0", 44)!!.imageUrl)
+    }
+
+    @Test
     fun `a newer release is offered with its features`() {
         val info = AppUpdateChecker.parseStatus(status(release101), currentVersion = "1.0.0", currentCode = 44)!!
         assertEquals("1.0.1", info.version)

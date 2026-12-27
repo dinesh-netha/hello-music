@@ -76,6 +76,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.asComposeRenderEffect
@@ -172,13 +173,32 @@ private val LightSheet = LightMenu.copy(
 /** [DarkMenu] on the same sheet. Nothing blends it, so its label is full white. */
 private val DarkSheet = PlainDarkMenu.copy(secondaryLabel = Color(0xFF98989F))
 
+/**
+ * [LightSheet] and [DarkSheet] while the sheet is frosted. The system greys
+ * were picked against solid white and charcoal; over a sleeve of any brightness
+ * showing through, the album line needs more ink than that to stay readable.
+ */
+private val FrostedLightSheet = LightSheet.copy(
+    secondaryLabel = Color.Black.copy(alpha = 0.66f),
+    separator = Color.Black.copy(alpha = 0.12f),
+)
+private val FrostedDarkSheet = DarkSheet.copy(
+    secondaryLabel = Color.White.copy(alpha = 0.75f),
+    separator = Color.White.copy(alpha = 0.14f),
+)
+
 /** Set on a surface that is not a frosted panel, whose rows [iosMenuColors] then colours for it. */
 internal val LocalIosMenuColors = staticCompositionLocalOf<IosMenuColors?> { null }
 
 /** The Now Playing sheet's colours for the theme in force. */
 @Composable
-internal fun songSheetColors(): IosMenuColors =
-    if (MaterialTheme.colorScheme.background.luminance() >= 0.5f) LightSheet else DarkSheet
+internal fun songSheetColors(frosted: Boolean = false): IosMenuColors {
+    val light = MaterialTheme.colorScheme.background.luminance() >= 0.5f
+    return when {
+        frosted -> if (light) FrostedLightSheet else FrostedDarkSheet
+        else -> if (light) LightSheet else DarkSheet
+    }
+}
 
 /** The panel colours for the theme in force. */
 @Composable
@@ -360,6 +380,32 @@ fun Modifier.menuBarWhiteGlass(
         .clip(shape)
         .border(0.75.dp, LIQUID_GLASS_RIM_BORDER_LIGHT, shape)
 }
+
+/**
+ * The Now Playing sheet's frost: [menuBackdropFrost]'s blur and colour under
+ * [fill], without the lens or the lit rim. Those are for a floating panel; this
+ * one runs off three edges of the screen.
+ */
+internal fun Modifier.songSheetFrost(backdrop: Backdrop, fill: Color): Modifier = drawBackdrop(
+    backdrop = backdrop,
+    shape = { RectangleShape },
+    effects = {
+        colorControls(saturation = 1.85f)
+        blur(LIQUID_GLASS_BACKDROP_BLUR.toPx() * MENU_BACKDROP_SCALE)
+    },
+    highlight = null,
+    shadow = null,
+    onDrawSurface = {
+        // Nearly solid until the still is in, so the player is never seen
+        // sharp through the sheet.
+        val pending = (backdrop as? SnapshotBackdrop)?.hasStill == false
+        drawRect(fill.copy(alpha = if (pending) 0.94f else SONG_SHEET_FROST_ALPHA))
+    },
+    backdropScale = MENU_BACKDROP_SCALE,
+)
+
+/** How much of the sheet is its own colour. Any thinner and its rows get hard to read over busy art. */
+private const val SONG_SHEET_FROST_ALPHA = 0.72f
 
 private val MENU_BLUR = 24.dp
 private const val MENU_BACKDROP_SCALE = 0.25f

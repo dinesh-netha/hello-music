@@ -31,7 +31,7 @@ import androidx.compose.animation.AnimatedVisibility
 import org.jetbrains.compose.resources.DrawableResource
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.Crossfade
-import com.music.hellomusic.data.QualityKind
+import com.music.hellomusic.data.QualityLevel
 import com.music.hellomusic.data.QualityBadge
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -358,29 +358,33 @@ private const val MIXING_LABEL_REST = 0.5f
 private const val BADGE_SIZE_BUMP = 0.5f
 
 /**
- * The quality badge between the timestamps: what the decoder is being fed right
- * now, for every kind of stream. Never the setting, and never what a source
- * said it would send — see [QualityBadge.of]. Tapping it opens [AudioInfoRequest].
+ * The quality badge between the timestamps: the level of what the decoder is
+ * being fed right now, for every kind of stream. Never the setting, and never
+ * what a source said it would send — see [QualityBadge.levelOf]. Tapping it
+ * opens [AudioInfoRequest].
  *
  * A track change clears the measurements before the next track's arrive. The
- * badge goes out for that moment rather than carry the last song's answer over,
- * and if the wait is long enough to notice it says "Audio Info" instead.
+ * badge goes out for that moment rather than carry the last song's answer over.
+ * While the track [loading] is why nothing is measured, or a better copy of it is
+ * being looked for, it then says so; otherwise, after a longer wait, "Audio Info".
  */
 @Composable
 internal fun PlaybackQualityLabel(
     song: Song,
+    loading: Boolean,
     modifier: Modifier = Modifier,
 ) {
     val nerdStats by NerdStats.current.collectAsStateWithLifecycle()
     val racing by NerdStats.racingLossless.collectAsStateWithLifecycle()
-    val measured = remember(nerdStats) { QualityBadge.of(nerdStats) }
-    var shown by remember { mutableStateOf<QualityBadge?>(measured) }
-    LaunchedEffect(measured) {
-        if (measured.kind == QualityKind.UNKNOWN) {
-            shown = null
-            delay(BADGE_UNKNOWN_AFTER_MS)
+    val measured = remember(nerdStats) { QualityBadge.levelOf(nerdStats) }
+    var shown by remember { mutableStateOf(BadgeFace(measured)) }
+    val upgrading = measured == null && (loading || song.videoId in racing)
+    LaunchedEffect(measured, upgrading) {
+        if (measured == null && !shown.upgrading) {
+            shown = BadgeFace(null, visible = false)
         }
-        shown = measured
+        if (measured == null) delay(if (upgrading) BADGE_UPGRADING_AFTER_MS else BADGE_UNKNOWN_AFTER_MS)
+        shown = BadgeFace(measured, upgrading = upgrading)
     }
     AnimatedContent(
         targetState = shown,
@@ -397,24 +401,37 @@ internal fun PlaybackQualityLabel(
             .padding(horizontal = BADGE_TIME_CLEARANCE)
             .wrapContentHeight(unbounded = true),
         label = "qualityBadge",
-    ) { badge ->
-        if (badge != null) QualityBadgePill(badge, searching = song.videoId in racing)
+    ) { face ->
+        if (face.visible) QualityBadgePill(face.level, face.upgrading, searching = song.videoId in racing)
     }
 }
 
+/** What the badge has on it. A null [level] reads "Audio Info", or "Upgrading audio quality" while [upgrading]. */
+private data class BadgeFace(
+    val level: QualityLevel?,
+    val upgrading: Boolean = false,
+    val visible: Boolean = true,
+)
+
 /**
- * [badge] on the star and ⋯ discs' glass. [searching] breathes the glyph while a
- * better copy is still being looked for; the words stay what is playing.
+ * [level] on the star and ⋯ discs' glass. [searching] breathes the glyph while a
+ * better copy is still being looked for; the words stay what is playing. While
+ * [upgrading] nothing is playing yet, so there is nothing to open either.
  */
 @Composable
-internal fun QualityBadgePill(badge: QualityBadge, searching: Boolean, modifier: Modifier = Modifier) {
-    val text = when (badge.kind) {
-        QualityKind.UNKNOWN -> stringResource(Res.string.audio_info)
-        QualityKind.COMPRESSED -> badge.text.orEmpty()
-        QualityKind.HIGH_QUALITY -> stringResource(Res.string.high_quality)
-        QualityKind.LOSSLESS -> stringResource(Res.string.lossless)
-        QualityKind.HI_RES_LOSSLESS -> stringResource(Res.string.hi_res_lossless)
-        QualityKind.DOLBY_ATMOS -> "Dolby Atmos"
+internal fun QualityBadgePill(
+    level: QualityLevel?,
+    upgrading: Boolean,
+    searching: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val text = when (level) {
+        null -> stringResource(if (upgrading) Res.string.upgrading_audio_quality else Res.string.audio_info)
+        QualityLevel.HIGH_EFFICIENCY -> stringResource(Res.string.high_efficiency)
+        QualityLevel.HIGH_QUALITY -> stringResource(Res.string.high_quality)
+        QualityLevel.LOSSLESS -> stringResource(Res.string.lossless)
+        QualityLevel.HI_RES_LOSSLESS -> stringResource(Res.string.hi_res_lossless)
+        QualityLevel.DOLBY_ATMOS -> "Dolby Atmos"
     }
     val description = stringResource(Res.string.audio_info)
     val haptics = rememberHaptics()
@@ -426,7 +443,7 @@ internal fun QualityBadgePill(badge: QualityBadge, searching: Boolean, modifier:
         label = "badgePress",
     )
     val reduceAnimation by PlayerSettings.reduceAnimation.collectAsStateWithLifecycle()
-    val pulse = if (searching && !reduceAnimation) {
+    val pulse = if ((searching || upgrading) && !reduceAnimation) {
         rememberInfiniteTransition(label = "badgeSearch").animateFloat(
             initialValue = 1f,
             targetValue = UPGRADING_PULSE_LOW,
@@ -449,7 +466,12 @@ internal fun QualityBadgePill(badge: QualityBadge, searching: Boolean, modifier:
             .height(BADGE_HEIGHT)
             .clip(BadgeShape)
             // Taps this close to a target smaller than 48dp still land on it.
-            .clickable(interactionSource = interaction, indication = null, role = Role.Button) {
+            .clickable(
+                interactionSource = interaction,
+                indication = null,
+                enabled = !upgrading,
+                role = Role.Button,
+            ) {
                 haptics.play(Haptic.Tap)
                 AudioInfoRequest.open = true
             }
@@ -463,7 +485,7 @@ internal fun QualityBadgePill(badge: QualityBadge, searching: Boolean, modifier:
         ) {
             Icon(
                 painter = painterResource(
-                    if (badge.kind == QualityKind.DOLBY_ATMOS) Res.drawable.ic_dolby_atmos else Res.drawable.ic_lossless,
+                    if (level == QualityLevel.DOLBY_ATMOS) Res.drawable.ic_dolby_atmos else Res.drawable.ic_lossless,
                 ),
                 contentDescription = null,
                 tint = Color.White.copy(alpha = BADGE_INK_ALPHA),
@@ -505,6 +527,9 @@ private const val BADGE_FADE_OUT_MS = 160
 
 /** How long a track may go unmeasured before the badge says so. */
 private const val BADGE_UNKNOWN_AFTER_MS = 700L
+
+/** As above while it loads. Short, but enough that a track starting at once shows only its own level. */
+private const val BADGE_UPGRADING_AFTER_MS = 250L
 
 /**
  * The foot of the sleeve: stats for nerds while that setting is on, and under

@@ -5,6 +5,8 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import com.music.hellomusic.data.DebugLog as Log
 import com.music.hellomusic.data.listentogether.ListenTogether
+import com.music.hellomusic.data.listentogether.PartyPace
+import com.music.hellomusic.data.settings.AppSettings
 import com.music.hellomusic.data.listentogether.PartyTrack
 import com.music.hellomusic.data.listentogether.partyQueueIndexOf
 import com.music.hellomusic.data.model.QueueTier
@@ -77,10 +79,11 @@ import kotlin.math.abs
  *    early by exactly that lead — and being *consistently* early is worse than
  *    being occasionally late, because it is below the drift limit and would
  *    never be corrected. So a resume waits out [ListenTogether.msUntilStart].
- *  - **Drift is corrected by seeking, and only when it is real.** A seek is
- *    audible, so [DRIFT_LIMIT_MS] is set well above the jitter of two decoders
- *    running independently and at the level of an actual desync — a buffering
- *    stall, a doze, a device that came back from a tunnel.
+ *  - **Drift is closed quietly, and seeked only when it is large.** A seek is
+ *    audible and costs a re-buffer, which used to leave every device late by a
+ *    different amount, up to more than a second. [PartyPace] aims a seek ahead
+ *    by what seeking costs on this device, and closes the rest by playing very
+ *    slightly faster or slower.
  *  - **Position is only trusted once the clock is.** Before the first
  *    ping/pong there is no measured offset, so track and play/pause are applied
  *    and the playhead is left alone rather than seeked to a guess.
@@ -132,9 +135,9 @@ class PartySync(
      * A control is a discontinuity — everybody is meant to land on the same
      * instant, precisely — whereas the time between controls is a slow drift
      * worth tolerating. So a seq not yet aligned to is matched exactly, and
-     * after that [DRIFT_LIMIT_MS] applies. Without this the device that *issued*
-     * a control keeps whatever head start issuing it gave it: below the drift
-     * limit, so never corrected, and permanent.
+     * after that [PartyPace] decides. Without this the device that *issued*
+     * a control keeps whatever head start issuing it gave it for as long as it
+     * takes to play off.
      */
     private var alignedSeq = -1L
 
@@ -183,11 +186,8 @@ class PartySync(
     @Volatile
     private var rejoining = false
 
-    /** Consecutive over-limit readings. See the drift branch of [reconcile]. */
-    private var driftStrikes = 0
-
-    /** When the player may next be seeked for drift, having just been. */
-    private var driftCooldownUntilMs = 0L
+    /** How this device closes its gap to the party. */
+    private val pace = PartyPace()
 
     private var lastPartyCode: String? = null
 
@@ -485,6 +485,7 @@ class PartySync(
             lastPositionMs = 0L
             lastTrackId = null
             lastIsPlaying = false
+            pace.rest()
             return
         }
         // Before any of the early returns below, so a local pause cannot
@@ -517,6 +518,7 @@ class PartySync(
         if (exo.currentMediaItem?.toSong()?.isDeviceFile() == true) return
 
         if (exo.currentMediaItem?.mediaId != track.videoId) {
+            pace.rest()
             load(party)
             return
         }
@@ -533,11 +535,14 @@ class PartySync(
             // answered — and the transport would draw that wait for as long as
             // the listener stayed muted.
             deferredPlayPending = false
+            pace.rest()
             return
         }
 
         if (!target.isPlaying) {
             deferredPlayPending = false
+            pace.rest()
+            setSpeed(exo, 1f)
             if (exo.playWhenReady) exo.pause()
             // Held where the party paused it, so that everybody resumes from the
             // same place rather than from wherever their own playhead stopped.
@@ -575,7 +580,12 @@ class PartySync(
                 }
                 return
             }
-            if (want != null) exo.seekTo(want)
+            // Not when it is already there: a seek empties the buffer that makes
+            // the start immediate, and every device would start late by its own
+            // cost of filling it again.
+            if (want != null && abs(exo.currentPosition - want) > START_TOLERANCE_MS) {
+                seekToParty(exo, want, track.durationMs)
+            }
             deferredPlayPending = false
             startJob?.cancel()
             exo.play()
@@ -595,10 +605,7 @@ class PartySync(
         // Only a settled player can be measured. While it is buffering,
         // `currentPosition` is where it will resume rather than where it is, so
         // the party runs on and this reads as drift that is not there.
-        if (exo.playbackState != Player.STATE_READY) {
-            driftStrikes = 0
-            return
-        }
+        if (exo.playbackState != Player.STATE_READY) return
 
         val drift = exo.currentPosition - want
         // A control this device has not yet put itself on. Everyone is meant to
@@ -623,32 +630,38 @@ class PartySync(
 
             if (isPlaybackAnchorChanged && abs(drift) > ALIGN_TOLERANCE_MS) {
                 Log.i(TAG, "aligning ${drift}ms onto party control ${target.seq}")
-                exo.seekTo(want)
+                seekToParty(exo, want, track.durationMs)
                 return
             }
         }
-        if (abs(drift) <= DRIFT_LIMIT_MS) {
-            driftStrikes = 0
+        // The party's position stops at the end of the song, so a gap read there
+        // is not one. The track change puts everybody together again.
+        if (track.durationMs?.let { want > it - END_GUARD_MS } == true) {
+            setSpeed(exo, 1f)
             return
         }
-        // Seeking is not free, and on a slow device it is not cheap either: the
-        // re-buffer it costs can be longer than the gap being closed, so the
-        // correction arrives already as far behind as the error it was fixing,
-        // and does it again, forever. That loop is real — it was measured here
-        // at a flat -1402ms every 1.4s, to the millisecond, for as long as it
-        // was left running.
-        //
-        // Two things keep it out. A correction has to be asked for twice in a
-        // row before it happens, so one reading taken while the pipeline was
-        // catching up cannot trigger anything; and after one, the player is left
-        // alone long enough to settle and show what it is really doing.
-        val now = SystemClock.elapsedRealtime()
-        if (now < driftCooldownUntilMs) return
-        if (++driftStrikes < DRIFT_STRIKES) return
-        Log.i(TAG, "correcting ${drift}ms of drift against the party")
-        driftStrikes = 0
-        driftCooldownUntilMs = now + DRIFT_COOLDOWN_MS
-        exo.seekTo(want)
+        when (val step = pace.step(drift, SystemClock.elapsedRealtime())) {
+            is PartyPace.Step.Play -> setSpeed(exo, step.speed)
+            PartyPace.Step.Seek -> {
+                Log.i(TAG, "correcting ${drift}ms of drift against the party")
+                seekToParty(exo, want, track.durationMs)
+            }
+        }
+    }
+
+    /** Seeks so as to come out on [want], allowing for what a seek costs on this device. */
+    private fun seekToParty(exo: Player, want: Long, durationMs: Long?) {
+        setSpeed(exo, 1f)
+        exo.seekTo(pace.seekTargetMs(want, durationMs))
+        pace.onSeek(SystemClock.elapsedRealtime())
+    }
+
+    /**
+     * The party's timeline runs at 1x for everybody, so this is relative to that
+     * and not to the listener's own speed setting, which [onLeftParty] restores.
+     */
+    private fun setSpeed(exo: Player, speed: Float) {
+        if (abs(exo.playbackParameters.speed - speed) > SPEED_EPSILON) exo.setPlaybackSpeed(speed)
     }
 
     /**
@@ -925,6 +938,14 @@ class PartySync(
         loadingVideoId = null
         focusLost = false
         rejoining = false
+        pace.rest()
+        player()?.let { setSpeed(it, AppSettings.playbackSpeed.value) }
+        // Left for the listener while they were listening: going back to what they
+        // had before the party would cut off a song they never asked to stop.
+        if (ListenTogether.consumeLeftAlone() && player()?.isPlaying == true) {
+            PartyPersonalQueueStash.clear()
+            return
+        }
         val stashed = PartyPersonalQueueStash.load()
         if (stashed != null) {
             val exo = player() ?: return
@@ -1039,29 +1060,13 @@ class PartySync(
          */
         const val TICK_MS = 700L
 
-        /**
-         * How far out of step is worth an audible seek.
-         *
-         * Above the jitter of two decoders on different hardware, and at the
-         * level of a real desync. Tightening this does not make a party more
-         * synchronised — it makes it seek more often, which is what people
-         * actually hear.
-         */
-        const val DRIFT_LIMIT_MS = 1_200L
+        /** Close enough to the party's position to start playing from without a seek. */
+        const val START_TOLERANCE_MS = 40L
 
-        /** Readings in a row above the limit before a correction is made. */
-        const val DRIFT_STRIKES = 2
+        const val SPEED_EPSILON = 0.001f
 
-        /**
-         * How long the player is left alone after a corrective seek.
-         *
-         * Long enough to cover the re-buffer a seek costs on a slow device
-         * plus room to show a settled position afterwards. This is the value
-         * that decides whether correction converges or oscillates, so it is
-         * deliberately generous: a party a second out for a few seconds is
-         * fine, a party seeking every 1.4s is not listenable.
-         */
-        const val DRIFT_COOLDOWN_MS = 6_000L
+        /** The last stretch of a song, where the party's position is about to stop. */
+        const val END_GUARD_MS = 1_500L
 
         /** While paused there is nothing to hear, so the playhead can be exact. */
         const val PAUSED_TOLERANCE_MS = 400L

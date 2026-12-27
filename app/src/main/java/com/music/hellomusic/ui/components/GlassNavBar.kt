@@ -62,12 +62,12 @@ import com.music.hellomusic.ui.components.floatingtabbar.FloatingTabBarDefaults
 import com.music.hellomusic.ui.components.floatingtabbar.FloatingTabBarScrollConnection
 import com.music.hellomusic.ui.haptics.Haptic
 import com.music.hellomusic.ui.haptics.rememberHaptics
-import com.music.hellomusic.playback.MusicOnlyPlayback
 import com.music.hellomusic.ui.player.PlayerDock
 import com.music.hellomusic.ui.player.rememberPlayerSkipMotion
 import com.music.hellomusic.ui.player.PlayerPlayPauseGlyph
 import com.music.hellomusic.ui.player.rememberPlayerPlayPauseMotion
 import com.music.hellomusic.ui.player.AndroidMusicVideo
+import com.music.hellomusic.ui.player.rememberShowsPicture
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.layout.fillMaxSize
 
@@ -400,7 +400,7 @@ private fun GlassNowPlaying(
         ) {
             // A music video plays in the cover's place at its own 16:9, as in
             // the floating mini player; the full player takes it over when up.
-            val showsPicture = song.isVideo && MusicOnlyPlayback.showsPicture(song.videoId)
+            val showsPicture = rememberShowsPicture(song)
             val artWidth by animateDpAsState(
                 targetValue = if (showsPicture && !VideoThumbnails.square) ACCESSORY_ART_SIZE * (16f / 9f) else ACCESSORY_ART_SIZE,
                 label = "glassMiniArtWidth",

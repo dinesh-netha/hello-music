@@ -262,7 +262,9 @@ fun Song.isSameTrackAs(other: Song?): Boolean {
  * same id, and the same playlist slot when the player knows it — only that
  * row lights. Only when none is does the name rule apply, for the
  * cross-catalogue case it exists for (a local file playing over a YouTube
- * album page), and then only the first row it matches.
+ * album page), and then only the first row it matches. In between comes the
+ * music video a playing song stands in for, whose row is the one tapped — see
+ * [PlayedAs].
  */
 fun playingRowMatcher(rows: List<Song>, current: Song?): (Song) -> Boolean {
     current ?: return { false }
@@ -275,6 +277,8 @@ fun playingRowMatcher(rows: List<Song>, current: Song?): (Song) -> Boolean {
         }
         return { it.videoId == current.videoId }
     }
+    val video = PlayedAs.videoOf(current.videoId)
+    if (video != null && rows.any { it.videoId == video }) return { it.videoId == video }
     val byName = rows.firstOrNull { it.isSameTrackAs(current) } ?: return { false }
     return { it == byName }
 }
@@ -317,6 +321,24 @@ fun String?.artworkAt(px: Int): String? {
         else -> sized
     }
 }
+
+/**
+ * An artist's own picture, large enough to run edge to edge across their page.
+ *
+ * The very picture their round photo is cut from, cut the same way: YouTube
+ * serves one upload at any size, and `-p` crops it around the person. It hands
+ * the address out differently in a search row, on a card and on the page
+ * itself, so all of them are brought to one here — or a page that opened with
+ * the first would load and tint itself again when the last arrived.
+ */
+fun String?.artistPhoto(): String? {
+    if (this == null) return null
+    if (!isGoogleImageHost(this)) return artworkAt(ARTIST_PHOTO_PX)
+    return replace(GOOGLE_IMAGE_OPTIONS, "") + "=w$ARTIST_PHOTO_PX-h$ARTIST_PHOTO_PX-p-l90-rj"
+}
+
+/** Everything after the picture itself in a Google image address: its size, crop and format. */
+private val GOOGLE_IMAGE_OPTIONS = Regex("""=[^/]*$""")
 
 private fun isGoogleImageHost(url: String): Boolean {
     val host = url.substringAfter("://", "")
@@ -399,6 +421,9 @@ const val CARD_ART_PX = 480
 
 /** Artwork for a page header, drawn near enough full width. */
 const val HEADER_ART_PX = 720
+
+/** An artist's photograph, which runs the full width of the screen: that of the sharpest phones. */
+const val ARTIST_PHOTO_PX = 1440
 
 /**
  * Artwork handed to the media session — the lock screen, the notification,
@@ -601,7 +626,12 @@ private fun HomeShelf.browseKeys(): Set<String> = items.mapNotNullTo(HashSet()) 
 data class HomeFeed(
     val shelves: List<HomeShelf>,
     val continuation: String?,
+    /** The mood buttons over the feed. Only a first page carries them. */
+    val chips: List<HomeChip> = emptyList(),
 )
+
+/** A mood button over Home — Romance, Sad, Feel good — and what asks for Home in that mood. */
+data class HomeChip(val title: String, val params: String)
 
 /** One server-defined group of the buttons shown on Explore. */
 data class MoodGenreSection(

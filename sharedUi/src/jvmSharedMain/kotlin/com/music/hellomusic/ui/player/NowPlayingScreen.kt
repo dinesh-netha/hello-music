@@ -1010,7 +1010,6 @@ fun NowPlayingScreen(
     val playerHaze = remember { HazeState() }
     // Only sibling backdrop/list sources: queue actions never capture themselves.
     val queueHaze = remember { HazeState() }
-    var showAudioPipeline by remember { mutableStateOf(false) }
     var showCast by remember { mutableStateOf(false) }
     var showAudioOutput by remember { mutableStateOf(false) }
     var showVideoQuality by remember { mutableStateOf(false) }
@@ -1064,6 +1063,11 @@ fun NowPlayingScreen(
         ?.nowPlayingRendition(fullCanvasWindow)
     val coverEntry = remember(song.videoId, song.queueEntryId, queue, queueIndex) {
         coverOccurrence(song, queue, queueIndex)
+    }
+    // The video settles in over the artwork rather than cutting to it.
+    val videoEntrance = remember(song.videoId, videoMode) { Animatable(if (videoMode) 0f else 1f) }
+    LaunchedEffect(videoEntrance) {
+        videoEntrance.animateTo(1f, spring(dampingRatio = 0.9f, stiffness = Spring.StiffnessLow))
     }
     // Whether the picture has a frame on screen; the still frame shows until then.
     var videoRendered by remember(song.videoId) { mutableStateOf(false) }
@@ -1344,7 +1348,7 @@ fun NowPlayingScreen(
     val currentLyricsOffsetOpen by rememberUpdatedState(lyricsOffsetOpen)
     val overlayOpen = remember {
         derivedStateOf {
-            currentMenuOpen() || showAudioPipeline || showCast || AudioInfoRequest.open || showAudioOutput || showVideoQuality ||
+            currentMenuOpen() || showCast || AudioInfoRequest.open || showAudioOutput || showVideoQuality ||
                 showSongInfo || showLyricsProviders || showListenTogetherMembers || lyricsShare != null || currentLyricsOffsetOpen
         }
     }
@@ -1443,8 +1447,6 @@ fun NowPlayingScreen(
     PlayerBackHandler(enabled = showLyricsProviders) { showLyricsProviders = false }
 
     PlayerBackHandler(enabled = showListenTogetherMembers) { showListenTogetherMembers = false }
-
-    PlayerBackHandler(enabled = showAudioPipeline) { showAudioPipeline = false }
 
     PlayerBackHandler(enabled = showCast) { showCast = false }
 
@@ -1897,8 +1899,8 @@ fun NowPlayingScreen(
             else -> infoTransition.cancelDrag()
         }
     }
-    val skipSwipeGesture = Modifier.pointerInput(showAudioPipeline, showCast, panelScrolling, controlsLocked, queueOpen) {
-        if (showAudioPipeline || showCast || panelScrolling || queueOpen) return@pointerInput
+    val skipSwipeGesture = Modifier.pointerInput(showCast, panelScrolling, controlsLocked, queueOpen) {
+        if (showCast || panelScrolling || queueOpen) return@pointerInput
         var total = 0f
         var acceptsDrag = false
         detectHorizontalDragGestures(
@@ -1996,7 +1998,6 @@ fun NowPlayingScreen(
                 hazeState = playerHaze,
                 accountName = accountName,
                 onDismiss = { showAudioOutput = false },
-                onOpenPipeline = { showAudioPipeline = true },
                 onOpenCast = { showCast = true },
             )
         }
@@ -2024,13 +2025,6 @@ fun NowPlayingScreen(
                 onAudioQualitySettings()
             },
         )
-        if (showAudioPipeline) {
-            AudioPipelineDialog(
-                hazeState = playerHaze,
-                isPlaying = isPlaying,
-                onDismiss = { showAudioPipeline = false },
-            )
-        }
         if (showCast) {
             PlayerPlatform.host.CastDialog(
                 hazeState = playerHaze,
@@ -2374,6 +2368,7 @@ fun NowPlayingScreen(
                         ) {
                             PlaybackQualityLabel(
                                 song = song,
+                                loading = isLoading || audioVersionSwitching,
                                 modifier = Modifier
                                     .align(Alignment.Center)
                                     .padding(horizontal = 8.dp),
@@ -2564,6 +2559,7 @@ fun NowPlayingScreen(
                                             .graphicsLayer {
                                                 shape = landscapeArtShape()
                                                 clip = true
+                                                alpha = videoEntrance.value.coerceIn(0f, 1f)
                                             }
                                             .background(Color.Black),
                                     ) {
@@ -2663,6 +2659,7 @@ fun NowPlayingScreen(
                                 ) {
                                     PlaybackQualityLabel(
                                         song = song,
+                                        loading = isLoading || audioVersionSwitching,
                                         modifier = Modifier
                                             .align(Alignment.Center)
                                             .padding(horizontal = 8.dp),
@@ -3088,7 +3085,7 @@ fun NowPlayingScreen(
                 // A subview replaces that hero with the blurred artwork backdrop, so it gets
                 // only a modest floor rather than an opaque status-bar surface.
                 val playerSubviewOpen = lyricsOpen || queueOpen || lyricsOffsetOpen ||
-                    showAudioPipeline || showCast || AudioInfoRequest.open || showAudioOutput || showVideoQuality || showSongInfo || showLyricsProviders ||
+                    showCast || AudioInfoRequest.open || showAudioOutput || showVideoQuality || showSongInfo || showLyricsProviders ||
                     lyricsShare != null
                 val topGradientAlpha = if (playerSubviewOpen) {
                     maxOf(artworkStatusScrimAlpha, SUBVIEW_STATUS_SCRIM_MIN_ALPHA)
@@ -3334,8 +3331,8 @@ fun NowPlayingScreen(
                             // half second lying across a list the finger was already
                             // scrolling.
                             .onGloballyPositioned { dismissBandSpace = it }
-                            .pointerInput(showAudioPipeline, showCast, panelScrolling) {
-                                if (showAudioPipeline || showCast || panelScrolling) return@pointerInput
+                            .pointerInput(showCast, panelScrolling) {
+                                if (showCast || panelScrolling) return@pointerInput
                                 awaitEachGesture {
                                     // Unconsumed on purpose, as the blanket version was:
                                     // the collapsed sleeve's own clickable — the way back
@@ -4192,7 +4189,10 @@ fun NowPlayingScreen(
                                             layout(width, height) { placeable.placeRelative(0, 0) }
                                         }
                                         .graphicsLayer {
-                                            alpha = (1f - p() * 2f).coerceIn(0f, 1f)
+                                            val entrance = videoEntrance.value.coerceIn(0f, 1f)
+                                            alpha = (1f - p() * 2f).coerceIn(0f, 1f) * entrance
+                                            scaleX = 0.94f + 0.06f * entrance
+                                            scaleY = scaleX
                                             translationX = swipeSettle.value * (1f - p())
                                         },
                                 ) {
@@ -4781,6 +4781,7 @@ fun NowPlayingScreen(
                     ) {
                         PlaybackQualityLabel(
                             song = song,
+                            loading = isLoading || audioVersionSwitching,
                             modifier = Modifier
                                 .align(Alignment.Center)
                                 .padding(horizontal = 8.dp),

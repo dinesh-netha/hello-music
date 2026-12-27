@@ -5,7 +5,6 @@
     <string name="analysis_refining">dianalisis, menyempurnakan…</string>
     <string name="audio_output">Audio output</string>
     <string name="audio_output_playing">Playing here</string>
-    <string name="audio_pipeline">Audio Pipeline</string>
     <string name="automix_analysis_status">Automix · lagu ini: %1$s · berikutnya: %2$s</string>
     <string name="automix_not_supported_video">Automix tidak didukung pada lagu video</string>
     <string name="automix_stopped_in_party">Automix: dihentikan saat Dengar bersama</string>
@@ -30,7 +29,9 @@
     <string name="drag_to_reorder">Seret untuk mengatur ulang urutan</string>
     <string name="failed">Gagal</string>
     <string name="audio_info">Info Audio</string>
+    <string name="upgrading_audio_quality">Meningkatkan kualitas</string>
     <string name="hi_res_lossless">Hi-Res Lossless</string>
+    <string name="high_efficiency">Efisiensi Tinggi</string>
     <string name="high_quality">Kualitas tinggi</string>
     <string name="high_quality_upgrading">Kualitas tinggi, meningkatkan</string>
     <string name="increase_lyrics_offset">Increase lyrics offset</string>

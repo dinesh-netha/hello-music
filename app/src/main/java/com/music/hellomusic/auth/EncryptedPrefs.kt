@@ -27,6 +27,9 @@ internal object EncryptedPrefs {
     private const val TAG = "HelloMusic"
     private const val KEYSTORE_RETRY_MS = 60L
 
+    /** Pauses between a strict store's attempts: giving up signs the listener out until the next launch. */
+    private val STRICT_RETRIES_MS = longArrayOf(60L, 200L, 400L)
+
     /** Tink's own entry inside the prefs file; its presence is what makes a failed open a stale keyset. */
     private const val KEYSET_ENTRY = "__androidx_security_crypto_encrypted_prefs_key_keyset__"
 
@@ -48,7 +51,8 @@ internal object EncryptedPrefs {
      * tokens, passwords). Never writes a plaintext copy to disk: migrates and
      * deletes any legacy [legacyPlainName] file when Keystore succeeds, and
      * falls back to an in-memory-only store (failing closed on persistence)
-     * when Keystore cannot be used.
+     * when Keystore cannot be used. That store starts from what an older build
+     * left in the legacy file, so updating doesn't sign the listener out.
      */
     @Synchronized
     fun openStrictOrMemory(context: Context, name: String, legacyPlainName: String): SharedPreferences =
@@ -63,15 +67,18 @@ internal object EncryptedPrefs {
         runCatching { create(context.applicationContext, name) }.getOrNull()
 
     private fun resolveStrict(context: Context, name: String, legacyPlainName: String): SharedPreferences {
+        fun inMemory(): SharedPreferences {
+            volatileStores.add(name)
+            return InMemorySharedPreferences(context.getSharedPreferences(legacyPlainName, Context.MODE_PRIVATE))
+        }
         val encrypted = try {
-            create(context, name)
+            createPatiently(context, name)
         } catch (e: Throwable) {
             val staleKeyset = isUnverifiable(e) &&
                 context.getSharedPreferences(name, Context.MODE_PRIVATE).contains(KEYSET_ENTRY)
             if (!staleKeyset) {
                 Log.w(TAG, "EncryptedSharedPreferences unavailable for $name; using in-memory store (no plaintext disk write): ${describe(e)}")
-                volatileStores.add(name)
-                return InMemorySharedPreferences()
+                return inMemory()
             }
             Log.w(TAG, "$name's keyset no longer matches this device's Keystore (${describe(e)}); recreating it")
             context.deleteSharedPreferences(name)
@@ -79,8 +86,7 @@ internal object EncryptedPrefs {
                 create(context, name)
             } catch (retry: Throwable) {
                 Log.w(TAG, "$name could not be recreated; using in-memory store (no plaintext disk write): ${describe(retry)}")
-                volatileStores.add(name)
-                return InMemorySharedPreferences()
+                return inMemory()
             }
         }
         moveIn(context, legacyPlainName, encrypted, name)
@@ -113,6 +119,23 @@ internal object EncryptedPrefs {
         }
         moveIn(context, plainName, encrypted, name)
         return encrypted
+    }
+
+    /**
+     * [create], riding out a Keystore that is briefly unavailable, as it can be
+     * right after a boot or an app update. A keyset that fails verification is
+     * not retried: no wait changes that.
+     */
+    private fun createPatiently(context: Context, name: String): SharedPreferences {
+        for (pause in STRICT_RETRIES_MS) {
+            try {
+                return create(context, name)
+            } catch (e: Throwable) {
+                if (isUnverifiable(e)) throw e
+                Thread.sleep(pause)
+            }
+        }
+        return create(context, name)
     }
 
     private fun create(context: Context, name: String): SharedPreferences =
@@ -179,9 +202,15 @@ internal object EncryptedPrefs {
     private fun causes(e: Throwable): List<Throwable> =
         generateSequence(e) { it.cause?.takeIf { cause -> cause !== it } }.take(8).toList()
 
-    /** Ephemeral in-memory [SharedPreferences] so broken-Keystore devices never persist secrets in plaintext. */
-    private class InMemorySharedPreferences : SharedPreferences {
-        private val data = LinkedHashMap<String, Any?>()
+    /**
+     * Ephemeral in-memory [SharedPreferences] so broken-Keystore devices never persist secrets in plaintext.
+     *
+     * Starts from [legacy], the plain file an older build may have left. Nothing
+     * is ever written there; an entry that is changed or removed here is only
+     * deleted from it, so signing out can't be undone by the next launch.
+     */
+    internal class InMemorySharedPreferences(private val legacy: SharedPreferences? = null) : SharedPreferences {
+        private val data = LinkedHashMap<String, Any?>(legacy?.all.orEmpty())
         private val listeners = LinkedHashSet<SharedPreferences.OnSharedPreferenceChangeListener>()
 
         @Synchronized override fun getAll(): MutableMap<String, *> = LinkedHashMap(data)
@@ -243,6 +272,9 @@ internal object EncryptedPrefs {
                         changed.add(key)
                     }
                     changedKeys = changed.toList()
+                    legacy?.all?.filter { (key, value) -> data[key] != value }?.keys
+                        ?.takeIf { it.isNotEmpty() }
+                        ?.let { stale -> legacy.edit().apply { stale.forEach(::remove) }.commit() }
                     snapshotListeners = listeners.toList()
                 }
                 for (listener in snapshotListeners) {

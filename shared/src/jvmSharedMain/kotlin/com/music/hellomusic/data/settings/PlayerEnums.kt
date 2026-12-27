@@ -1,7 +1,7 @@
 package com.music.hellomusic.data.settings
 
 /**
- * Stream bitrate ceiling on the YouTube fallback path — MEDIUM and everything
+ * Stream bitrate ceiling on the YouTube fallback path — HIGH and everything
  * above it all mean "whatever the best available Opus format is" there; what
  * actually tells them apart is which other sources are allowed to answer
  * *before* YouTube gets asked. That part is [permits], and the rungs read:
@@ -9,8 +9,11 @@ package com.music.hellomusic.data.settings
  * - [HI_RES_LOSSLESS] — every source asked, for the best copy it holds.
  * - [LOSSLESS] — the same sources, held to 24-bit/48 kHz.
  * - [HIGH] — the addons skipped, JioSaavn asked.
- * - [MEDIUM] and [LOW] — both skipped; YouTube's own Opus ladder is all there
- *   is, capped at [maxKbps].
+ * - [STANDARD] — the retired rung, for listeners who had picked it. Shown as
+ *   [HIGH] and never offered; it goes on asking YouTube alone, so the update
+ *   doesn't raise their data use. Picking any option replaces it for good.
+ * - [LOW] — both skipped; YouTube's own ladder is all there is, capped at
+ *   [maxKbps], its low-bitrate AAC first.
  *
  * [stored] is what a pick is saved as. The rung that used to be the top one was
  * called LOSSLESS and was never capped, so [HI_RES_LOSSLESS] keeps that name on
@@ -24,8 +27,8 @@ enum class AudioQuality(
     val typicalKbps: Int,
     val stored: String,
 ) {
-    LOW(64, "Data Saver", 64, "LOW"),
-    MEDIUM(Int.MAX_VALUE, "Standard", 171, "MEDIUM"),
+    LOW(HIGH_EFFICIENCY_KBPS, "High Efficiency", 64, "LOW"),
+    STANDARD(Int.MAX_VALUE, "High Quality", 171, "MEDIUM"),
     HIGH(Int.MAX_VALUE, "High Quality", 320, "HIGH"),
     LOSSLESS(Int.MAX_VALUE, "Lossless", losslessKbps(24, 48_000), "LOSSLESS_48"),
     HI_RES_LOSSLESS(Int.MAX_VALUE, "Hi-Res Lossless", losslessKbps(24, 192_000), "LOSSLESS"),
@@ -37,10 +40,19 @@ enum class AudioQuality(
     /** Roughly what [seconds] of listening costs at this rung, in megabytes. */
     fun estimatedMegabytes(seconds: Int): Int = megabytesFor(typicalKbps, seconds)
 
+    /** The option this is drawn as: [STANDARD] has none of its own any more. */
+    val shownAs: AudioQuality get() = if (this == STANDARD) HIGH else this
+
     companion object {
+        /** What a picker offers. */
+        val choices: List<AudioQuality> = entries - STANDARD
+
         fun fromStored(value: String?): AudioQuality? = entries.firstOrNull { it.stored == value }
     }
 }
+
+/** The ceiling of the High Efficiency rung: YouTube's 48 kbps HE-AAC fits, so does its 50 kbps Opus. */
+const val HIGH_EFFICIENCY_KBPS = 64
 
 /** Above this a lossless stream is Hi-Res rather than [AudioQuality.LOSSLESS]' business. */
 const val LOSSLESS_MAX_RATE_HZ = 48_000

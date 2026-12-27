@@ -381,4 +381,27 @@ class OutputNegotiatorTest {
         assertEquals("LDAC / 24-bit / 96000 Hz (High Quality (990 kbps nominal))", telemetry.formattedSummary())
         assertTrue(telemetry.isHighRes)
     }
+
+    /** A 24-bit DAC that never names PCM float still gets hi-res audio whole, and plain 16-bit audio as it is. */
+    @Test
+    fun `a 24-bit DAC left on automatic takes hi-res as float`() {
+        fun encodingFor(depth: Int) = OutputNegotiator.negotiate(
+            source = SourceDescriptor(encoding = "audio/alac", sampleRateHz = 96_000, channelCount = 2, bitDepth = depth),
+            decoderName = "test",
+            sampleRateHz = 96_000,
+            channelCount = 2,
+            routeKind = com.music.hellomusic.playback.AudioRouting.Kind.USB,
+            deviceName = "USB DAC",
+            advertisedEncodings = listOf(
+                android.media.AudioFormat.ENCODING_PCM_16BIT,
+                android.media.AudioFormat.ENCODING_PCM_24BIT_PACKED,
+            ),
+            advertisedSampleRates = listOf(96_000),
+            requestedMode = com.music.hellomusic.data.settings.OutputPcmMode.FLOAT_32,
+            delegateSupportsPcm24 = false,
+            automaticFloat = true,
+        ).output.encoding
+        org.junit.Assert.assertEquals(PcmEncoding.PCM_FLOAT, encodingFor(24))
+        org.junit.Assert.assertEquals(PcmEncoding.PCM_16BIT, encodingFor(16))
+    }
 }
