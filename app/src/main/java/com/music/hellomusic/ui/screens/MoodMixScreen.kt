@@ -70,6 +70,7 @@ import com.music.hellomusic.ui.MainViewModel
 import com.music.hellomusic.ui.components.MessageState
 import com.music.hellomusic.ui.components.PAGE_GUTTER
 import com.music.hellomusic.ui.components.SongRow
+import com.music.hellomusic.ui.components.SongSwipe
 import com.music.hellomusic.ui.components.liquidGlassRim
 import com.music.hellomusic.ui.components.songListSkeleton
 import com.music.hellomusic.ui.haptics.Haptic
@@ -114,7 +115,7 @@ fun MoodMixHost(
     isPlaying: Boolean,
     onPlay: (List<Song>, Int, QueueSource) -> Unit,
     onSongMenu: (Song) -> Unit,
-    onSongSwipe: (Song) -> Unit,
+    onSongSwipe: (Song, SongSwipe) -> Unit,
     contentPadding: PaddingValues,
 ) {
     val state by viewModel.moodMix.collectAsStateWithLifecycle()
@@ -165,7 +166,7 @@ fun MoodMixPage(
     onShuffle: (List<Song>) -> Unit,
     onSongClick: (List<Song>, Int) -> Unit,
     onSongMenu: (Song) -> Unit,
-    onSongSwipe: (Song) -> Unit,
+    onSongSwipe: (Song, SongSwipe) -> Unit,
     onRetry: () -> Unit,
     contentPadding: PaddingValues,
 ) {
@@ -212,7 +213,7 @@ fun MoodMixPage(
                         song = remember(song) { song.copy(thumbnailUrl = song.squareArt(), isVideo = false) },
                         onClick = { onSongClick(songs, index) },
                         onLongPress = { onSongMenu(song) },
-                        onSwipeToQueue = { onSongSwipe(song) },
+                        onSwipe = { onSongSwipe(song, it) },
                         isCurrent = isCurrent(song),
                         isPlaying = isCurrent(song) && isPlaying,
                         searchPlayingStyle = true,

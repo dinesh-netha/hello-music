@@ -175,6 +175,7 @@ import com.music.hellomusic.ui.components.AccountProfileSelector
 import com.music.hellomusic.ui.components.DacVolumeHud
 import com.music.hellomusic.ui.components.DacVolumeKeys
 import com.music.hellomusic.ui.components.LocalPlayingBarsMotion
+import com.music.hellomusic.ui.components.SongSwipe
 import com.music.hellomusic.ui.components.handleDacVolumeKey
 import com.music.hellomusic.ui.components.VolumeHud
 import com.music.hellomusic.ui.navigation.AppDestination
@@ -300,6 +301,7 @@ import com.music.hellomusic.ui.components.BottomTab
 import com.music.hellomusic.ui.components.FLOATING_BAR_MAX_WIDTH
 import com.music.hellomusic.ui.components.FloatingBottomBar
 import com.music.hellomusic.ui.components.GlassNavBar
+import com.music.hellomusic.ui.components.playerDockTabs
 import com.music.hellomusic.ui.components.floatingtabbar.rememberFloatingTabBarScrollConnection
 import com.music.hellomusic.ui.components.FrostedTopBar
 import com.music.hellomusic.ui.components.LastfmLoginAlert
@@ -417,7 +419,6 @@ import com.music.hellomusic.ui.theme.rememberArtworkPalette
 import com.music.hellomusic.data.canvas.AppleArtistArtRepository
 import com.music.hellomusic.data.canvas.clipColors
 import com.music.hellomusic.data.model.artistPhoto
-import com.music.hellomusic.ui.theme.DarkPage
 import com.music.hellomusic.ui.theme.SystemBarIcons
 import com.music.hellomusic.ui.utils.guardSheetFromContentTouches
 import com.music.hellomusic.ui.utils.rememberIosOverscrollFactory
@@ -921,11 +922,22 @@ private fun HelloMusicApp(
         if (reorderTarget?.browseId != detail?.browseId) reorderTarget = null
     }
 
-    // An artist's page is dark in either theme, and so is everything over it: see [DarkPage].
-    val artistOnTop = detail?.type == BrowseType.ARTIST
+    val detailListStates = remember { mutableMapOf<String, LazyListState>() }
+    // At the top of an artist's page the status bar lies on their photograph,
+    // so there it is the photograph its icons have to be read on.
+    val artistPhotoUnderBar = detail?.takeIf { it.type == BrowseType.ARTIST }
+        ?.let { com.music.hellomusic.ui.screens.ArtistOpenings.shownOn(it.browseId) }
+    val photoTopLuminance = com.music.hellomusic.ui.theme.rememberArtworkTopBandLuminance(artistPhotoUnderBar)
+    val artistScroll = detail?.takeIf { it.type == BrowseType.ARTIST }?.let { detailListStates[it.browseId] }
+    val overDarkPhoto by remember(artistScroll, photoTopLuminance) {
+        derivedStateOf {
+            photoTopLuminance != null && photoTopLuminance < 0.3f &&
+                (artistScroll == null || artistScroll.firstVisibleItemIndex == 0)
+        }
+    }
 
     SystemBarIcons(
-        dark = !darkTheme && !artistOnTop && !showNowPlaying && route != AppRoute.Replay && replayStory == null && !onboardingVisible,
+        dark = !darkTheme && !overDarkPhoto && !showNowPlaying && route != AppRoute.Replay && replayStory == null && !onboardingVisible,
     )
 
     val homeState by viewModel.home.collectAsStateWithLifecycle()
@@ -1335,7 +1347,6 @@ private fun HelloMusicApp(
     // can leave the incoming album attached to the disappearing artist/grid
     // layout and unable to consume scroll gestures. Keep one state per page
     // while it is on the navigation stack instead.
-    val detailListStates = remember { mutableMapOf<String, LazyListState>() }
     val detailListState = topDetail?.browseId?.let { browseId ->
         detailListStates.getOrPut(browseId) { LazyListState() }
     } ?: remember { LazyListState() }
@@ -1888,8 +1899,11 @@ private fun HelloMusicApp(
             }
         }
     }
-    val onSongSwipe: (Song) -> Unit = { song ->
-        if (AppSettings.swipeToPlayNext.value) playNext(song) else addToQueue(song)
+    val onSongSwipe: (Song, SongSwipe) -> Unit = { song, swipe ->
+        when (swipe) {
+            SongSwipe.PLAY_NEXT -> playNext(song)
+            SongSwipe.ADD_TO_QUEUE -> addToQueue(song)
+        }
     }
 
     /**
@@ -2573,8 +2587,8 @@ private fun HelloMusicApp(
         imageUrl = topDetail?.let { if (it.type == BrowseType.ARTIST) topArtistPhoto ?: it.thumbnailUrl.artistPhoto() else it.thumbnailUrl },
         keyColors = detailApple?.clipColors(detailClips),
         // The bars take an artist's colours as their picture goes up, with the page.
-        hold = topDetail?.type == BrowseType.ARTIST && topDetail.thumbnailUrl != null && topArtistPhoto == null,
-        dark = darkTheme || topDetail?.type == BrowseType.ARTIST,
+        hold = topDetail?.type == BrowseType.ARTIST && topArtistPhoto == null,
+        dark = darkTheme,
     )
 
     // One set of numbers for the page, the stories and the shared picture, so
@@ -3511,7 +3525,7 @@ private fun HelloMusicApp(
                             }
                             // This page's songs being rearranged, drawn in place of its list.
                             val reordering = reorderTarget?.takeIf { it.browseId == page.browseId }
-                            DarkPage(page.type == BrowseType.ARTIST) {
+                            run {
                                 DetailScreen(
                                     page = page,
                                     currentSong = player.song,
@@ -3526,7 +3540,7 @@ private fun HelloMusicApp(
                                     // the service, which then owns continuation loading.
                                     onSongClick = ::playDetailSongs,
                                     onSongLongPress = { openSongMenu(withAlbum(it)) },
-                                    onSongSwipe = { onSongSwipe(withAlbum(it)) },
+                                    onSongSwipe = { song, swipe -> onSongSwipe(withAlbum(song), swipe) },
                                     onPlay = { songs ->
                                         if (songs.isNotEmpty()) {
                                             // Play is the release in order, so a shuffle left on
@@ -4087,7 +4101,7 @@ private fun HelloMusicApp(
                         }
                     }
                 }
-                DarkPage(artistOnTop) {
+                run {
                     FrostedTopBar(
                         title = barTitle,
                         pinnedTitle = barTitle.takeIf { settingsPage },
@@ -4416,7 +4430,7 @@ private fun HelloMusicApp(
                 }
 
                 val miniArtwork = rememberMiniAutoMixArtwork(player.song, player.queue, player.queueIndex)
-                DarkPage(artistOnTop) {
+                run {
                     if (glassActive) Column(
                         modifier = Modifier
                             .align(Alignment.BottomCenter)
@@ -4502,6 +4516,7 @@ private fun HelloMusicApp(
                             selectedIndex = selectedTab,
                             hazeState = hazeState,
                             onTabSelected = onTabSelected,
+                            modifier = Modifier.playerDockTabs(activeDock),
                             onActiveTabTap = onActiveTabTap,
                         )
                     }
@@ -5053,10 +5068,10 @@ private fun HelloMusicApp(
                             }
                         }
                         .guardSheetFromContentTouches(nowPlayingSheetState)
-                        // The sheet fills the window, so its height is the
-                        // whole of its travel: hidden sits that far down.
+                        // The sheet fills the window. Its travel ends at the mini
+                        // player where there is one — see [PlayerDock.sheetTravel].
                         .onSizeChanged {
-                            playerDock.sheetTravel = it.height.toFloat()
+                            playerDock.sheetHeight = it.height.toFloat()
                             playerSheetMotion.laidOut = true
                         },
                 ) {
@@ -6655,8 +6670,8 @@ private val DETAIL_TITLE_DROP = 320.dp
  */
 private val PLAYER_PULL_FLING_VELOCITY = 400.dp
 
-/** M3's own scrim strength, which the player's dim stands in for. */
-private const val PLAYER_SCRIM_ALPHA = 0.32f
+/** The dim behind the player once it is all the way up: black, as Apple Music's. */
+private const val PLAYER_SCRIM_ALPHA = 1f
 
 /**
  * [content] in a recompose scope of its own, so state read inside it

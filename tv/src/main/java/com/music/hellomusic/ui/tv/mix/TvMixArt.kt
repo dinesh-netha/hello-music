@@ -1,8 +1,7 @@
 package com.music.hellomusic.ui.tv.mix
 
-import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
@@ -190,17 +189,16 @@ private fun figure(style: TvArtStyle, size: Size): List<Path> {
     }
 }
 
-/** The name at the foot and the mark in the corner, both sized from the art itself. */
+/** The name at the foot and the logo in the corner, both sized from the art itself. */
 @Composable
 private fun ArtText(title: String, modifier: Modifier) {
     Layout(
         modifier = modifier,
         content = {
-            Icon(
-                painter = painterResource(R.drawable.ic_logo),
+            Image(
+                painter = painterResource(R.drawable.ic_logo_small),
                 contentDescription = null,
-                tint = Color.White.copy(alpha = 0.92f),
-                modifier = Modifier.layoutId("mark").aspectRatio(730f / 484f),
+                modifier = Modifier.layoutId("mark"),
             )
             Text(
                 text = title,
@@ -217,8 +215,8 @@ private fun ArtText(title: String, modifier: Modifier) {
         val h = constraints.maxHeight
         val scale = w / 100.dpToPx(density)
         val inset = (w * 0.075f).toInt()
-        val mark = measurables.first { it.layoutId == "mark" }
-            .measure(Constraints.fixedHeight((h * 0.068f).toInt().coerceAtLeast(1)))
+        val markSize = (h * 0.1f).toInt().coerceAtLeast(1)
+        val mark = measurables.first { it.layoutId == "mark" }.measure(Constraints.fixed(markSize, markSize))
         val text = measurables.first { it.layoutId == "title" }
             .measure(Constraints(maxWidth = ((w - inset * 2) / scale).toInt().coerceAtLeast(1)))
         layout(w, h) {

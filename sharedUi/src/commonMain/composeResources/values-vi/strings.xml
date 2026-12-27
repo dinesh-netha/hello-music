@@ -84,6 +84,12 @@
     <string name="lyrics_offset">Lyrics offset</string>
     <string name="lyrics_offset_description">Positive values show lyrics later</string>
     <string name="lyrics_offset_reset">Reset</string>
+    <string name="lyrics_auto_timing">Căn thời gian tự động</string>
+    <string name="lyrics_timing_off">Độ lệch bên dưới áp dụng cho mọi bài hát</string>
+    <string name="lyrics_timing_listening">Đang nghe bài hát…</string>
+    <string name="lyrics_timing_matched">Đã khớp với bài hát này</string>
+    <string name="lyrics_timing_unsure">Không khớp rõ ràng. Chỉnh bên dưới nếu cần.</string>
+    <string name="lyrics_timing_by_hand">Bạn đã đặt cho bài hát này</string>
     <string name="lyrics_provider_current">Nguồn hiện tại</string>
     <string name="lyrics_provider_fetching">Đang tải lời bài hát…</string>
     <string name="lyrics_provider_found">Đã tìm thấy lời bài hát · Chạm để dùng</string>

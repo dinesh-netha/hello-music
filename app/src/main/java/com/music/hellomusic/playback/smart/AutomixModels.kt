@@ -128,18 +128,52 @@ object AutomixModels {
         throw FileNotFoundException("${model.fileName} has not been downloaded yet")
     }
 
+    /**
+     * Whether the vocal model is here, for lyrics timing, which needs it alone
+     * and with or without Automix. Starts fetching just that one when it is
+     * missing. [state] stays about Automix's pair, so it does not move for this.
+     */
+    fun vocalsReady(): Boolean {
+        if (isPresent(VOCALS)) return true
+        synchronized(lock) {
+            if (filesDir == null || job?.isActive == true) return false
+            if (failedAt != 0L && SystemClock.elapsedRealtime() - failedAt < RETRY_AFTER_MS) return false
+            job = scope.launch {
+                try {
+                    fetch(VOCALS) {}
+                    synchronized(lock) { failedAt = 0L }
+                } catch (e: Exception) {
+                    Log.w(TAG, "Vocal model download failed", e)
+                    synchronized(lock) { failedAt = SystemClock.elapsedRealtime() }
+                }
+            }.also { fetching ->
+                fetching.invokeOnCompletion {
+                    // Automix may have been switched on meanwhile, and turned
+                    // away because this was running; it still needs the other.
+                    if (ALL.all(::isPresent) || AppSettings.smartFadeEnabled.value) request(force = false)
+                }
+            }
+        }
+        return false
+    }
+
+    /** What Settings' Delete gives back: not the vocal model while lyrics timing uses it. */
+    private val deletable: List<Model>
+        get() = if (AppSettings.lyricsAutoTiming.value) ALL - VOCALS else ALL
+    val deletableBytes: Long get() = deletable.sumOf { it.bytes }
+
     /** Settings' Download / Retry: fetch whatever is missing now, whether or not Automix is on. */
     fun download() = request(force = true)
 
     /**
-     * Settings' Delete: removes both models (and any half-finished download)
-     * to free the space. Refused while a download is running. The caller turns
+     * Settings' Delete: removes the models in [deletable] (and any half-finished
+     * download) to free the space. Refused while a download is running. The caller turns
      * Automix off first, or the next analysis pass would fetch them straight back.
      */
     fun delete(): Boolean {
         synchronized(lock) {
             if (job?.isActive == true) return false
-            for (model in ALL) {
+            for (model in deletable) {
                 fileFor(model)?.let { file ->
                     file.delete()
                     File(file.parentFile, "${model.fileName}.part").delete()

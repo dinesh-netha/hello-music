@@ -233,7 +233,6 @@
     <string name="clear_song_cache_subtitle">Membebaskan ruang yang digunakan oleh audio yang diunduh</string>
     <string name="clear_image_cache">Bersihkan cache gambar</string>
     <string name="clear_image_cache_subtitle">Membebaskan ruang yang digunakan oleh sampul album</string>
-    <string name="play_next_on_swipe">Putar berikutnya saat digeser</string>
     <string name="dont_repeat_songs">Jangan ulangi lagu dalam sesi ini</string>
     <string name="stop_music_on_close">Hentikan musik saat ditutup dari aplikasi terbaru</string>
     <string name="stop_music_on_close_subtitle">Menghentikan pemutaran saat aplikasi digeser keluar dari aplikasi terbaru</string>
@@ -660,8 +659,6 @@
     <string name="song_cache_limit_subtitle">Menyimpan audio yang diunduh di disk untuk pencarian posisi dan pemutaran ulang instan</string>
     <string name="replay_genres_enabled_subtitle">Meminta genre artis dari Last.fm. Hanya nama artis yang dikirim.</string>
     <string name="replay_genres_disabled_subtitle">Grafik genre Replay tetap tersembunyi selama ini nonaktif</string>
-    <string name="swipe_plays_next">Menggeser lagu memutarnya berikutnya</string>
-    <string name="swipe_adds_to_queue">Saat dinonaktifkan, menggeser menambahkan lagu ke akhir antrean</string>
     <string name="import_backup_warning">Ini akan mengganti pengaturan dan riwayat mendengarkan perangkat ini dengan isi file tersebut. Ekspor data saat ini terlebih dahulu jika ingin menyimpannya.</string>
     <string name="youtube_music_account">Akun YouTube Music</string>
     <string name="tap_to_sign_in_google">Ketuk untuk masuk dengan Google</string>

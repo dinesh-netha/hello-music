@@ -263,7 +263,6 @@
     <string name="clear_song_cache_subtitle">İndirilen sesin kullandığı alanı boşaltır</string>
     <string name="clear_image_cache">Resim önbelleğini temizle</string>
     <string name="clear_image_cache_subtitle">Albüm kapaklarının kullandığı alanı boşaltır</string>
-    <string name="play_next_on_swipe">Kaydırmada sonra çal</string>
     <string name="dont_repeat_songs">Mevcut oturumda şarkıları tekrar etme</string>
     <string name="stop_music_on_close">Son kullanılanlardan kapatınca müziği durdur</string>
     <string name="stop_music_on_close_subtitle">Uygulama son kullanılanlardan kaydırılarak kapatıldığında çalmayı durdurur</string>
@@ -709,8 +708,6 @@
     <string name="song_cache_limit_subtitle">Anında atlama ve tekrar dinleme için indirilen sesi diskte tutar</string>
     <string name="replay_genres_enabled_subtitle">Last.fm\'den bir sanatçının türlerini ister. Yalnızca sanatçı adı gönderilir.</string>
     <string name="replay_genres_disabled_subtitle">Bu kapalıyken Replay tür grafiği gizli kalır</string>
-    <string name="swipe_plays_next">Bir şarkıyı kaydırmak onu sonraki olarak çalar</string>
-    <string name="swipe_adds_to_queue">Kapalıyken kaydırmak şarkıyı sıranın sonuna ekler</string>
     <string name="import_backup_warning">Bu, dosyanın içeriğiyle bu cihazın ayarlarını ve dinleme geçmişini değiştirir. Korumak istiyorsan önce mevcut verileri dışa aktar.</string>
     <string name="youtube_music_account">YouTube Music hesabı</string>
     <string name="tap_to_sign_in_google">Google ile giriş yapmak için dokun</string>

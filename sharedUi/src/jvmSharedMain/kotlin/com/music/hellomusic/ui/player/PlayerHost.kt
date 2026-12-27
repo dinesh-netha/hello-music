@@ -330,7 +330,11 @@ interface PlayerSettingsSource {
     val lastPlayerScreen: StateFlow<LastPlayerScreen>
     val playerTheme: StateFlow<PlayerTheme>
     val lyricsBlur: StateFlow<Boolean>
+    /** The offset in force for the lyrics on screen, measured or set by hand. */
     val lyricsOffsetMs: StateFlow<Int>
+    /** Whether lyrics are timed to each song by listening to it. */
+    val lyricsAutoTiming: StateFlow<Boolean>
+    val lyricsTimingStatus: StateFlow<LyricsTimingStatus>
     val lyricsSourceOrder: StateFlow<List<LyricsSource>>
     val meteredConnection: StateFlow<Boolean?>
     /** A temporary cap over both ceilings, null when none applies — the watch's, on the phone. */
@@ -374,6 +378,8 @@ interface PlayerSettingsSource {
 
     fun setLastPlayerScreen(value: LastPlayerScreen)
     fun setLyricsOffsetMs(value: Int)
+    fun resetLyricsOffset()
+    fun setLyricsAutoTiming(value: Boolean)
     /** Whether the mix popup is up, so the host lays out [smartMixPreview] for it. */
     fun setMixViewOpen(open: Boolean)
 }
@@ -383,6 +389,17 @@ internal val PlayerSettings: PlayerSettingsSource
     get() = PlayerPlatform.host.settings
 
 private val defaultAutoMixArtwork: StateFlow<AutoMixArtworkPreferences> = MutableStateFlow(AutoMixArtworkPreferences())
+
+/** Where automatic lyrics timing has got to with the song on screen. */
+enum class LyricsTimingStatus {
+    OFF,
+    LISTENING,
+    MATCHED,
+    /** Listened to, or not possible to, and no clear answer. */
+    UNSURE,
+    /** The listener corrected this song themselves. */
+    BY_HAND,
+}
 
 /** The lyric offset sheet's range, in milliseconds either way. */
 const val MIN_LYRICS_OFFSET_MS = -5_000

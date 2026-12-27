@@ -157,6 +157,7 @@ import com.music.hellomusic.data.sources.SourceStream
 import com.music.hellomusic.data.sources.StreamFormat
 import com.music.hellomusic.data.sources.TrackMatcher
 import com.music.hellomusic.playback.smart.AutomixAnalysisSource
+import com.music.hellomusic.playback.smart.LyricsAutoTiming
 import com.music.hellomusic.playback.smart.VersionAudioAligner
 import com.music.hellomusic.ui.player.discardBlockedAutoMixAmbient
 import com.music.hellomusic.ui.player.prefetchAutoMixArtwork
@@ -3397,7 +3398,7 @@ class PlaybackService : MediaLibraryService() {
         val insertion = QueueCoordinator.findUserQueueInsertionIndex(
             timeline = timeline,
             currentIndex = activePlayer.currentMediaItemIndex,
-            isNext = AppSettings.swipeToPlayNext.value,
+            isNext = true,
         )
         val target = if (from < insertion) insertion - 1 else insertion
         if (item.queueTier == QueueTier.USER_QUEUE && from == target) return false
@@ -8877,6 +8878,7 @@ class PlaybackService : MediaLibraryService() {
         }
 
         val trackDurationMs = (player?.duration ?: 0L).takeIf { it > 0 } ?: 0L
+        LyricsAutoTiming.nowPlaying(currentSong.videoId, currentItem.localConfiguration?.uri, trackDurationMs)
 
         serviceLyricsJob?.cancel()
         serviceLyricsJob = scope.launch(Dispatchers.IO) {
@@ -8900,6 +8902,7 @@ class PlaybackService : MediaLibraryService() {
             }
             withContext(Dispatchers.Main) {
                 serviceLyrics = lines
+                LyricsAutoTiming.followedByService(currentSong.videoId, lines)
                 if (player?.isPlaying == true) {
                     updateLyricSubtitle()
                 }
@@ -8929,7 +8932,8 @@ class PlaybackService : MediaLibraryService() {
         val lines = serviceLyrics
         val pos = crossfade?.loopPositionMs() ?: exoPlayer.currentPosition
         val subtitleText = if (lines != null && lines.isNotEmpty() && AppSettings.syncedLyrics.value) {
-            val idx = lines.indexOfLast { it.timeMs <= pos }
+            val lyricPos = pos - LyricsAutoTiming.offsetFor(currentSong.videoId, lines)
+            val idx = lines.indexOfLast { it.timeMs <= lyricPos }
             val currentLine = lines.getOrNull(idx)
             if (currentLine != null && !currentLine.isGap && currentLine.text.isNotBlank()) {
                 "♪ ${currentLine.text}"

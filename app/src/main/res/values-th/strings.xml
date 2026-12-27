@@ -257,7 +257,6 @@
     <string name="clear_song_cache_subtitle">คืนพื้นที่ที่ใช้โดยเสียงที่ดาวน์โหลดไว้</string>
     <string name="clear_image_cache">ล้างแคชรูปภาพ</string>
     <string name="clear_image_cache_subtitle">คืนพื้นที่ที่ใช้โดยปกอัลบั้ม</string>
-    <string name="play_next_on_swipe">ปัดเพื่อเล่นต่อไป</string>
     <string name="dont_repeat_songs">ไม่เล่นเพลงซ้ำในเซสชันปัจจุบัน</string>
     <string name="stop_music_on_close">หยุดเพลงเมื่อปิดจากหน้าแอปล่าสุด</string>
     <string name="stop_music_on_close_subtitle">หยุดการเล่นเมื่อปัดแอปออกจากหน้าแอปล่าสุด</string>
@@ -689,8 +688,6 @@
     <string name="song_cache_limit_subtitle">เก็บเสียงที่ดาวน์โหลดไว้บนดิสก์เพื่อการเลื่อนฟังและฟังซ้ำได้ทันที</string>
     <string name="replay_genres_enabled_subtitle">ขอข้อมูลแนวเพลงของศิลปินจาก Last.fm โดยส่งเฉพาะชื่อศิลปินเท่านั้น</string>
     <string name="replay_genres_disabled_subtitle">กราฟแนวเพลงใน Replay จะซ่อนอยู่ตราบใดที่ปิดอยู่</string>
-    <string name="swipe_plays_next">การปัดเพลงจะเล่นเพลงนั้นต่อไป</string>
-    <string name="swipe_adds_to_queue">เมื่อปิด การปัดจะเพิ่มเพลงไปที่ท้ายคิวแทน</string>
     <string name="import_backup_warning">การดำเนินการนี้จะแทนที่การตั้งค่าและประวัติการฟังของอุปกรณ์นี้ด้วยเนื้อหาในไฟล์ ส่งออกข้อมูลปัจจุบันก่อนหากต้องการเก็บไว้</string>
     <string name="youtube_music_account">บัญชี YouTube Music</string>
     <string name="tap_to_sign_in_google">แตะเพื่อลงชื่อเข้าใช้ด้วย Google</string>

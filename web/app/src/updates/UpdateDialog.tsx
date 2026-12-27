@@ -99,9 +99,7 @@ export function UpdateDialog() {
 
         <div className="relative overflow-y-auto px-6 pt-6 pb-5">
           <header className="flex items-center gap-3.5 pr-8">
-            <div className="grid size-[52px] shrink-0 place-items-center rounded-[16px] bg-[linear-gradient(145deg,#ff5a6e,#c4001a)] shadow-[0_8px_24px_rgba(250,35,59,0.35),inset_0_1px_0_rgba(255,255,255,0.45)]">
-              <LogoMark size={28} className="text-white" />
-            </div>
+            <LogoMark size={52} className="shrink-0 rounded-[12px] shadow-[0_8px_24px_rgba(95,40,230,0.35)]" />
             <div className="min-w-0">
               <p className="type-[700_11px/14px] tracking-[0.14em] text-[#d61a34] uppercase">
                 {mandatory ? 'Update required' : 'New update available'}

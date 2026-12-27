@@ -128,7 +128,11 @@ class HomeArranger(
             .sortedByDescending { it.second.plays }.take(POOL).map { it.first })
             .filter { it.videoId.length == 11 && it.artist.isNotBlank() && !taste.isDisliked(it) }
             .distinctBy { it.videoId }
-        return pool.sortedByDescending { random.nextFloat() * (0.3f + taste.artistAffinity(it)) }
+        // Drawn once for each song: a sort that sees a new number at every
+        // comparison contradicts itself, and throws.
+        return pool.map { it to random.nextFloat() * (0.3f + taste.artistAffinity(it)) }
+            .sortedByDescending { it.second }
+            .map { it.first }
             .distinctBy(SongIdentity::leadArtist)
             .take(count)
     }

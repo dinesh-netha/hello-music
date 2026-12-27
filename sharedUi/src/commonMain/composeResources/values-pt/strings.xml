@@ -84,6 +84,12 @@
     <string name="lyrics_offset">Lyrics offset</string>
     <string name="lyrics_offset_description">Positive values show lyrics later</string>
     <string name="lyrics_offset_reset">Reset</string>
+    <string name="lyrics_auto_timing">Ajuste automático</string>
+    <string name="lyrics_timing_off">O deslocamento abaixo vale para todas as músicas</string>
+    <string name="lyrics_timing_listening">Ouvindo a música…</string>
+    <string name="lyrics_timing_matched">Ajustada a esta música</string>
+    <string name="lyrics_timing_unsure">Sem correspondência clara. Ajuste abaixo se precisar.</string>
+    <string name="lyrics_timing_by_hand">Definido por você para esta música</string>
     <string name="lyrics_provider_current">Provedor atual</string>
     <string name="lyrics_provider_fetching">Buscando letra…</string>
     <string name="lyrics_provider_found">Letra encontrada · Toque para usar</string>

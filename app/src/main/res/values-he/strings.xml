@@ -239,7 +239,6 @@
     <string name="clear_song_cache_subtitle">משחרר שטח שתפוס על ידי אודיו שהורד</string>
     <string name="clear_image_cache">ניקוי מטמון תמונות</string>
     <string name="clear_image_cache_subtitle">משחרר שטח שתפוס על ידי עטיפות אלבומים</string>
-    <string name="play_next_on_swipe">נגן הבא בהחלקה</string>
     <string name="dont_repeat_songs">מניעת חזרה על שירים באותה הפעלה</string>
     <string name="stop_music_on_close">עצירת מוזיקה בסגירה מהאפליקציות האחרונות</string>
     <string name="stop_music_on_close_subtitle">עוצר את ההשמעה כשמחליקים את האפליקציה החוצה ממסך האפליקציות האחרונות</string>
@@ -631,8 +630,6 @@
     <string name="song_cache_limit_subtitle">שומר שמע שהורד בכונן לחיפוש מיידי ולהשמעות חוזרות</string>
     <string name="replay_genres_enabled_subtitle">מבקש מ-Last.fm את הז\'אנרים של האמן. רק שם האמן נשלח.</string>
     <string name="replay_genres_disabled_subtitle">תרשים הז\'אנרים של Replay נשאר מוסתר כל עוד זה כבוי</string>
-    <string name="swipe_plays_next">החלקה של שיר מנגנת אותו בהמשך</string>
-    <string name="swipe_adds_to_queue">כאשר מושבת, החלקה מוסיפה את השיר לסוף התור</string>
     <string name="import_backup_warning">זה מחליף את ההגדרות והיסטוריית ההאזנה של מכשיר זה בתוכן הקובץ. ייצא את הנתונים הנוכחיים תחילה אם תרצה לשמור אותם.</string>
     <string name="youtube_music_account">חשבון YouTube Music</string>
     <string name="tap_to_sign_in_google">הקש כדי להתחבר עם גוגל</string>

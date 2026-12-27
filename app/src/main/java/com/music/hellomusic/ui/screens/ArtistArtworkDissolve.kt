@@ -29,8 +29,8 @@ import coil3.request.CachePolicy
 import coil3.request.ImageRequest
 import coil3.request.SuccessResult
 import coil3.request.allowHardware
-import coil3.size.Scale
 import coil3.toBitmap
+import com.music.hellomusic.data.canvas.ArtistPosters
 import com.music.hellomusic.ui.graphics.smootherStep
 import com.music.hellomusic.ui.theme.readArtworkColors
 import kotlinx.coroutines.Dispatchers
@@ -307,7 +307,16 @@ internal class ArtistOpener(private val browseId: String, url: String?) {
     var opening by mutableStateOf(url?.let(openingCache::get))
         private set
 
-    suspend fun open(context: Context, url: String, size: IntSize, density: Float, backdrop: Int, blur: Boolean) {
+    suspend fun open(
+        context: Context,
+        url: String,
+        size: IntSize,
+        density: Float,
+        backdrop: Int,
+        blur: Boolean,
+        /** The bottom of the status bar and the front camera, which a face is kept clear of. */
+        safeTop: Int,
+    ) {
         if (size.width <= 0 || size.height <= 0) return
         val now = openingCache.get(url) ?: opening
         if (now?.url == url && now.size == size && now.photo != null && (now.levels != null || !blur)) {
@@ -317,17 +326,19 @@ internal class ArtistOpener(private val browseId: String, url: String?) {
         }
         val request = ImageRequest.Builder(context)
             .data(url)
-            .size(size.width, size.height)
-            .scale(Scale.FILL)
+            // All of it: a small face is enlarged, and wants the detail.
+            .size(coil3.size.Size.ORIGINAL)
             .allowHardware(false) // the blur and the colours read its pixels
             .memoryCachePolicy(CachePolicy.READ_ONLY)
             .build()
-        val source = (SingletonImageLoader.get(context).execute(request) as? SuccessResult)?.image?.toBitmap()
-        if (source == null) {
+        ArtistPosters.awaitFetch(url)
+        val picture = (SingletonImageLoader.get(context).execute(request) as? SuccessResult)?.image?.toBitmap()
+        if (picture == null) {
             // Offline, say. One that is up stays up.
             if (opening?.photo == null) show(ArtistOpening(url, size, null, null))
             return
         }
+        val source = withContext(Dispatchers.IO) { picture.framedOnFace(context, url, size, safeTop) }
         val photo = source.asImageBitmap()
         val levels = coroutineScope {
             val foot = async(Dispatchers.Default) { if (blur) openingFoot(source, size, backdrop) else null }

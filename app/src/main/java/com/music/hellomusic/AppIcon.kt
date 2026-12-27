@@ -5,39 +5,38 @@ import android.content.Context
 import android.content.pm.PackageManager
 
 /**
- * The home-screen icon choices. Each is an `<activity-alias>` in the manifest
- * carrying the launcher intent filter; exactly one is enabled at a time.
+ * The home-screen icons earlier versions let people choose between. Each is an
+ * `<activity-alias>` in the manifest carrying the launcher intent filter; exactly
+ * one is enabled at a time.
  *
- * The glass icons are adaptive icons whose foreground already holds the finished
- * icon in its own shape (Apple squircle, Samsung squircle or Pixel circle), so
- * [previewRes] — that foreground — shows the variant as designed rather than
- * through the device's launcher mask. The first two keep yesterday's alias
- * names so a choice made before the update stays enabled.
+ * Every one of them shows the same logo now. The names stay because a phone may
+ * still have one of the others enabled, and taking it away would take the app off
+ * that home screen; MainActivity moves everyone back to [Default].
  */
-enum class AppIcon(val alias: String, val iconRes: Int, val labelRes: Int, val previewRes: Int? = null) {
-    Default("LauncherDefault", R.mipmap.ic_launcher, R.string.app_icon_default),
-    Monochrome("LauncherMonochrome", R.mipmap.ic_monochrome, R.string.app_icon_monochrome),
-    LiquidGlass("LauncherGlassLight", R.mipmap.ic_liquid_glass, R.string.app_icon_liquid_glass, R.mipmap.ic_liquid_glass_foreground),
-    LiquidGlassDark("LauncherGlassDark", R.mipmap.ic_liquid_glass_dark, R.string.app_icon_liquid_glass_dark, R.mipmap.ic_liquid_glass_dark_foreground),
-    LiquidGlassClear("LauncherGlassClear", R.mipmap.ic_liquid_glass_clear, R.string.app_icon_liquid_glass_clear, R.mipmap.ic_liquid_glass_clear_foreground),
-    LiquidGlassClearDark("LauncherGlassClearDark", R.mipmap.ic_liquid_glass_clear_dark, R.string.app_icon_liquid_glass_clear_dark, R.mipmap.ic_liquid_glass_clear_dark_foreground),
-    SamsungGlass("LauncherSamsungGlass", R.mipmap.ic_samsung_glass, R.string.app_icon_samsung_glass, R.mipmap.ic_samsung_glass_foreground),
-    SamsungGlassDark("LauncherSamsungGlassDark", R.mipmap.ic_samsung_glass_dark, R.string.app_icon_samsung_glass_dark, R.mipmap.ic_samsung_glass_dark_foreground),
-    SamsungGlassClear("LauncherSamsungGlassClear", R.mipmap.ic_samsung_glass_clear, R.string.app_icon_samsung_glass_clear, R.mipmap.ic_samsung_glass_clear_foreground),
-    SamsungGlassClearDark("LauncherSamsungGlassClearDark", R.mipmap.ic_samsung_glass_clear_dark, R.string.app_icon_samsung_glass_clear_dark, R.mipmap.ic_samsung_glass_clear_dark_foreground),
-    PixelGlass("LauncherPixelGlass", R.mipmap.ic_pixel_glass, R.string.app_icon_pixel_glass, R.mipmap.ic_pixel_glass_foreground),
-    PixelGlassDark("LauncherPixelGlassDark", R.mipmap.ic_pixel_glass_dark, R.string.app_icon_pixel_glass_dark, R.mipmap.ic_pixel_glass_dark_foreground),
-    PixelGlassClear("LauncherPixelGlassClear", R.mipmap.ic_pixel_glass_clear, R.string.app_icon_pixel_glass_clear, R.mipmap.ic_pixel_glass_clear_foreground),
-    PixelGlassClearDark("LauncherPixelGlassClearDark", R.mipmap.ic_pixel_glass_clear_dark, R.string.app_icon_pixel_glass_clear_dark, R.mipmap.ic_pixel_glass_clear_dark_foreground),
-    NeonSilver("LauncherNeonSilver", R.mipmap.ic_neon_silver, R.string.app_icon_neon_silver, R.mipmap.ic_neon_silver_foreground),
-    NeonCyan("LauncherNeonCyan", R.mipmap.ic_neon_cyan, R.string.app_icon_neon_cyan, R.mipmap.ic_neon_cyan_foreground),
-    NeonViolet("LauncherNeonViolet", R.mipmap.ic_neon_violet, R.string.app_icon_neon_violet, R.mipmap.ic_neon_violet_foreground),
-    SamsungNeonSilver("LauncherSamsungNeonSilver", R.mipmap.ic_samsung_neon_silver, R.string.app_icon_samsung_neon_silver, R.mipmap.ic_samsung_neon_silver_foreground),
-    SamsungNeonCyan("LauncherSamsungNeonCyan", R.mipmap.ic_samsung_neon_cyan, R.string.app_icon_samsung_neon_cyan, R.mipmap.ic_samsung_neon_cyan_foreground),
-    SamsungNeonViolet("LauncherSamsungNeonViolet", R.mipmap.ic_samsung_neon_violet, R.string.app_icon_samsung_neon_violet, R.mipmap.ic_samsung_neon_violet_foreground),
-    PixelNeonSilver("LauncherPixelNeonSilver", R.mipmap.ic_pixel_neon_silver, R.string.app_icon_pixel_neon_silver, R.mipmap.ic_pixel_neon_silver_foreground),
-    PixelNeonCyan("LauncherPixelNeonCyan", R.mipmap.ic_pixel_neon_cyan, R.string.app_icon_pixel_neon_cyan, R.mipmap.ic_pixel_neon_cyan_foreground),
-    PixelNeonViolet("LauncherPixelNeonViolet", R.mipmap.ic_pixel_neon_violet, R.string.app_icon_pixel_neon_violet, R.mipmap.ic_pixel_neon_violet_foreground);
+enum class AppIcon(val alias: String, val labelRes: Int) {
+    Default("LauncherDefault", R.string.app_icon_default),
+    Monochrome("LauncherMonochrome", R.string.app_icon_monochrome),
+    LiquidGlass("LauncherGlassLight", R.string.app_icon_liquid_glass),
+    LiquidGlassDark("LauncherGlassDark", R.string.app_icon_liquid_glass_dark),
+    LiquidGlassClear("LauncherGlassClear", R.string.app_icon_liquid_glass_clear),
+    LiquidGlassClearDark("LauncherGlassClearDark", R.string.app_icon_liquid_glass_clear_dark),
+    SamsungGlass("LauncherSamsungGlass", R.string.app_icon_samsung_glass),
+    SamsungGlassDark("LauncherSamsungGlassDark", R.string.app_icon_samsung_glass_dark),
+    SamsungGlassClear("LauncherSamsungGlassClear", R.string.app_icon_samsung_glass_clear),
+    SamsungGlassClearDark("LauncherSamsungGlassClearDark", R.string.app_icon_samsung_glass_clear_dark),
+    PixelGlass("LauncherPixelGlass", R.string.app_icon_pixel_glass),
+    PixelGlassDark("LauncherPixelGlassDark", R.string.app_icon_pixel_glass_dark),
+    PixelGlassClear("LauncherPixelGlassClear", R.string.app_icon_pixel_glass_clear),
+    PixelGlassClearDark("LauncherPixelGlassClearDark", R.string.app_icon_pixel_glass_clear_dark),
+    NeonSilver("LauncherNeonSilver", R.string.app_icon_neon_silver),
+    NeonCyan("LauncherNeonCyan", R.string.app_icon_neon_cyan),
+    NeonViolet("LauncherNeonViolet", R.string.app_icon_neon_violet),
+    SamsungNeonSilver("LauncherSamsungNeonSilver", R.string.app_icon_samsung_neon_silver),
+    SamsungNeonCyan("LauncherSamsungNeonCyan", R.string.app_icon_samsung_neon_cyan),
+    SamsungNeonViolet("LauncherSamsungNeonViolet", R.string.app_icon_samsung_neon_violet),
+    PixelNeonSilver("LauncherPixelNeonSilver", R.string.app_icon_pixel_neon_silver),
+    PixelNeonCyan("LauncherPixelNeonCyan", R.string.app_icon_pixel_neon_cyan),
+    PixelNeonViolet("LauncherPixelNeonViolet", R.string.app_icon_pixel_neon_violet);
 
     private fun component(context: Context) =
         ComponentName(context.packageName, "com.music.hellomusic.$alias")

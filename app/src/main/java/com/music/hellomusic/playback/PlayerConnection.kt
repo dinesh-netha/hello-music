@@ -336,7 +336,7 @@ fun MediaController.setQueueDragActive(active: Boolean) {
     )
 }
 
-/** A queue-screen swipe moves this occurrence rather than adding a second copy. */
+/** A queue-screen swipe moves this occurrence to play next rather than adding a second copy. */
 suspend fun MediaController.moveQueueEntryToUser(index: Int, song: Song): Boolean =
     try {
         sendCustomCommand(

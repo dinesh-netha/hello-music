@@ -84,6 +84,12 @@
     <string name="lyrics_offset">Lyrics offset</string>
     <string name="lyrics_offset_description">Positive values show lyrics later</string>
     <string name="lyrics_offset_reset">Reset</string>
+    <string name="lyrics_auto_timing">自动对时</string>
+    <string name="lyrics_timing_off">下方偏移适用于所有歌曲</string>
+    <string name="lyrics_timing_listening">正在聆听歌曲…</string>
+    <string name="lyrics_timing_matched">已与这首歌对齐</string>
+    <string name="lyrics_timing_unsure">未找到明确匹配，可在下方调整。</string>
+    <string name="lyrics_timing_by_hand">你已为这首歌手动设置</string>
     <string name="lyrics_provider_current">当前来源</string>
     <string name="lyrics_provider_fetching">正在获取歌词…</string>
     <string name="lyrics_provider_found">已找到歌词 · 点按以使用</string>

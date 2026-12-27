@@ -140,7 +140,7 @@ internal fun AndroidLyricsShareSheet(
         exported?.takeIf { it.first == look && it.second.exists() }?.let { return it.second }
         exporting = true
         return try {
-            val overlay = lyricsCardPainter(context, request, story, showLogo, transparent = true)
+            val overlay = lyricsCardPainter(context, request, story, showLogo, transparent = true, simple = simple)
             exportLyricsVideo(context, request, clip = null, painter = overlay, portrait = story, simple = simple)
                 ?.also { exported = look to it }
         } finally {

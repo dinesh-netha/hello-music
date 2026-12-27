@@ -38,6 +38,7 @@ import com.music.hellomusic.data.lyrics.EmbeddedLyrics
 import com.music.hellomusic.data.lyrics.LyricLine
 import com.music.hellomusic.data.lyrics.LyricsRepository
 import com.music.hellomusic.data.lyrics.LyricsSource
+import com.music.hellomusic.playback.smart.LyricsAutoTiming
 import com.music.hellomusic.data.flow.HelloFlowContext
 import com.music.hellomusic.data.flow.HelloFlowEngine
 import com.music.hellomusic.data.flow.HelloScene
@@ -383,6 +384,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** Synced lyrics for whatever is playing; null while unknown or absent. */
     private val _lyrics = MutableStateFlow<List<LyricLine>?>(null)
     val lyrics: StateFlow<List<LyricLine>?> = _lyrics.asStateFlow()
+
+    init {
+        // Whatever ends up shown, however it was chosen, is what gets timed.
+        viewModelScope.launch {
+            _lyrics.collect { lines -> LyricsAutoTiming.showing(currentLyricsRequest?.videoId, lines) }
+        }
+    }
 
     /** Which of the four databases [lyrics] came from, for the panel's credit. */
     private val _lyricsSource = MutableStateFlow<LyricsSource?>(null)

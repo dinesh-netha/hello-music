@@ -36,6 +36,7 @@ import com.music.hellomusic.data.YtMusicRepository
 import com.music.hellomusic.data.settings.AppSettings
 import com.music.hellomusic.playback.PlayerDeepLink
 import com.music.hellomusic.playback.audio.LevelMeter
+import com.music.hellomusic.playback.smart.LyricsAutoTiming
 import com.music.hellomusic.playback.toSong
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -332,7 +333,8 @@ internal class IslandController(
             if (!s.config.showLyrics) s.setLyric("")
             return
         }
-        val pos = max(0L, player.currentPosition)
+        val offset = lyricSongId?.let { LyricsAutoTiming.offsetFor(it, lyricLines) } ?: 0
+        val pos = max(0L, player.currentPosition - offset)
         var current = ""
         for (i in lyricLines.indices) {
             if (lyricLines[i].timeMs <= pos) {

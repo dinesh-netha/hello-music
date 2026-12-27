@@ -50,22 +50,28 @@ object AppleCatalogue {
 
     /**
      * Whether Apple artist [artistId] has a song or release whose [titleKey] is
-     * in [keys]. One lookup covers both: each track row carries its album's
-     * name. A failed request counts as no — not borrowing is the safe answer.
+     * in [keys]. A failed request counts as no — not borrowing is the safe answer.
      */
-    fun sharesTitles(artistId: Long, keys: Set<String>): Boolean {
-        if (keys.isEmpty()) return false
+    fun sharesTitles(artistId: Long, keys: Set<String>): Boolean =
+        keys.isNotEmpty() && keysOf(artistId)?.any { it in keys } == true
+
+    /**
+     * The [titleKey]s of Apple artist [artistId]'s songs and releases, or null
+     * when the request failed. One lookup covers both: each track row carries
+     * its album's name.
+     */
+    fun keysOf(artistId: Long, songs: Int = 200): Set<String>? {
         val request = Request.Builder()
-            .url("https://itunes.apple.com/lookup?id=$artistId&entity=song&limit=200")
+            .url("https://itunes.apple.com/lookup?id=$artistId&entity=song&limit=$songs")
             .header("User-Agent", USER_AGENT)
             .build()
         val body = Http.client.newCall(request).execute()
-            .use { if (it.isSuccessful) it.body?.string() else null } ?: return false
-        val rows = json.parseToJsonElement(body).jsonObject["results"]?.jsonArray ?: return false
-        return rows.any { row ->
+            .use { if (it.isSuccessful) it.body?.string() else null } ?: return null
+        val rows = json.parseToJsonElement(body).jsonObject["results"]?.jsonArray ?: return null
+        return rows.flatMapTo(HashSet()) { row ->
             val o = row.jsonObject
-            listOf("trackName", "collectionName").any { field ->
-                o[field]?.jsonPrimitive?.content?.let(::titleKey) in keys
+            listOf("trackName", "collectionName").mapNotNull { field ->
+                o[field]?.jsonPrimitive?.content?.let(::titleKey)
             }
         }
     }

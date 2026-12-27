@@ -225,7 +225,7 @@ class ArtistPageScrollTest {
                         isPlaying = false,
                         onSongClick = { _, _ -> },
                         onSongLongPress = {},
-                        onSongSwipe = {},
+                        onSongSwipe = { _, _ -> },
                         onShuffle = {},
                         onPlay = {},
                         onSectionItemClick = {},

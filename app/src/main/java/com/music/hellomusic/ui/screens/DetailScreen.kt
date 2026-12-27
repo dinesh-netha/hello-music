@@ -1,5 +1,7 @@
 package com.music.hellomusic.ui.screens
 
+import com.music.hellomusic.ui.components.SongSwipe
+import com.music.hellomusic.ui.components.SwipeToQueueBox
 import com.music.hellomusic.ui.components.trackArtSize
 import android.os.Build
 import com.music.hellomusic.R
@@ -170,6 +172,10 @@ import com.music.hellomusic.data.settings.SongSort
 import com.music.hellomusic.data.model.Song
 import com.music.hellomusic.data.model.SubscriptionState
 import com.music.hellomusic.data.model.UiState
+import com.music.hellomusic.data.canvas.ArtistPoster
+import com.music.hellomusic.data.canvas.ArtistPosters
+import androidx.compose.runtime.snapshotFlow
+import kotlinx.coroutines.flow.first
 import com.music.hellomusic.data.model.artistPhoto
 import com.music.hellomusic.data.model.artworkAt
 import com.music.hellomusic.data.model.durationMillis
@@ -203,6 +209,7 @@ import com.music.hellomusic.ui.player.CanvasArtworkPlayer
 import com.music.hellomusic.ui.theme.ArtworkPalette
 import com.music.hellomusic.ui.utils.rememberStretchOverscroll
 import com.music.hellomusic.ui.theme.rememberArtworkPalette
+import com.music.hellomusic.ui.theme.stableStatusBarInsets
 import kotlin.math.roundToInt
 import java.util.Locale
 
@@ -324,7 +331,7 @@ fun DetailScreen(
     isPlaying: Boolean,
     onSongClick: (List<Song>, Int) -> Unit,
     onSongLongPress: (Song) -> Unit,
-    onSongSwipe: (Song) -> Unit,
+    onSongSwipe: (Song, SongSwipe) -> Unit,
     onShuffle: (List<Song>) -> Unit,
     /** The Play button: the songs from the top, in order. */
     onPlay: (List<Song>) -> Unit,
@@ -413,8 +420,8 @@ fun DetailScreen(
     LaunchedEffect(topReleaseId) { topReleaseId?.let { onLoadReleaseLibrary?.invoke(it) } }
     // Apple Music's title logo and moving picture for this artist, found by
     // name and confirmed by a shared title in both catalogues — so it waits for
-    // the page's songs. Not their photograph: the page shows the artist's own
-    // profile picture, the one they were tapped on.
+    // the page's songs. Their photograph is looked up apart from these, being
+    // wanted sooner: see [ArtistPosters].
     var appleArt by remember(page.browseId) {
         mutableStateOf(if (isArtist) AppleArtistArtRepository.cached(page.browseId) else null)
     }
@@ -461,14 +468,30 @@ fun DetailScreen(
     val canvasEnabled by AppSettings.animatedCanvas.collectAsStateWithLifecycle()
     // An artist's photograph, its melted foot and the page's colours go up in
     // the same frame: see [ArtistOpening].
-    val artistPhoto = if (isArtist) page.thumbnailUrl.artistPhoto() else null
+    //
+    // The photograph is Apple Music's where it has one that is surely them, and
+    // their profile picture where not. Which of the two is settled before
+    // either goes up, so that a page never changes its picture while it is read.
+    var poster by remember(page.browseId) { mutableStateOf(if (isArtist) ArtistPosters.cached(page.browseId) else null) }
+    val latestPage by rememberUpdatedState(page)
+    LaunchedEffect(page.browseId, page.title, nameSettled) {
+        // Opened from a link, the page has no name to ask by until it has loaded.
+        if (page.title.isBlank()) return@LaunchedEffect
+        if (!isArtist || !nameSettled || !ArtistPosters.isStale(page.browseId)) return@LaunchedEffect
+        val found = ArtistPosters.find(page.browseId, page.title) {
+            snapshotFlow { latestPage }.first { it.songs !is UiState.Loading }.appleCatalogue()
+        }
+        if (poster == null) poster = found ?: ArtistPoster(null)
+    }
+    val artistPhoto = if (isArtist) poster?.let { it.url ?: page.thumbnailUrl.artistPhoto() } else null
+    val photoComing = isArtist && (poster == null || artistPhoto != null)
     val opener = rememberArtistOpener(page.browseId, artistPhoto)
     val opened = opener.opening
     val palette = rememberArtworkPalette(
         imageUrl = if (isArtist) opened?.url ?: artistPhoto else page.thumbnailUrl,
         // Apple's colours are those of its clip, so only for a page playing it.
         keyColors = appleArt?.clipColors(canvasEnabled),
-        hold = artistPhoto != null && opened == null,
+        hold = photoComing && opened == null,
     )
     // What came for the page before its photograph waits for it, so that the
     // page opens all at once; but not for long, on a slow connection.
@@ -478,9 +501,11 @@ fun DetailScreen(
         if (landed) {
             delay(PHOTO_WAIT_MS)
             waitedForPhoto = true
+            delay(POSTER_WAIT_MS)
+            if (poster == null) poster = ArtistPoster(null)
         }
     }
-    val awaitingPhoto = artistPhoto != null && opened == null && landed && !waitedForPhoto
+    val awaitingPhoto = photoComing && opened == null && landed && !waitedForPhoto
 
     // Narrowing the running order in place — the release equivalent of the
     // filter box on the Local Music tab, and the one thing a long track list
@@ -860,7 +885,7 @@ fun DetailScreen(
                                 onSongClick(queue, position)
                             },
                             onLongPress = { onSongLongPress(song) },
-                            onSwipeToQueue = { onSongSwipe(song) },
+                            onSwipe = { onSongSwipe(song, it) },
                             rowBackground = Color.Transparent,
                             // The track's place on the release, not its place in
                             // what the filter — or a sort — left standing.
@@ -902,6 +927,7 @@ fun DetailScreen(
                         onClick = { onSongClick(suggested, index) },
                         onLongPress = { onSongLongPress(song) },
                         onAdd = { onAddSuggested(song) },
+                        onSwipe = { onSongSwipe(song, it) },
                         downloadedTint = downloadedTint,
                         isCurrent = isSuggestedCurrent(song),
                         isPlaying = isSuggestedCurrent(song) && isPlaying,
@@ -1587,8 +1613,8 @@ private fun ArtistHeader(
  * there the picture is gone by its own edge.
  *
  * Nothing is laid between the name and the picture to read it by, so that every
- * artist's picture dissolves alike. The page is dark for that instead, in
- * either theme, and the name white: see where it is opened.
+ * artist's picture dissolves alike. The page's own colour has come halfway in
+ * by the name, light or dark as the theme is, and the name is read on that.
  */
 @Composable
 private fun PageBackground(
@@ -1617,9 +1643,12 @@ private fun PageBackground(
     val context = LocalPlatformContext.current
     val photoSize = with(density) { IntSize(artWidth.roundToPx(), photoHeight.roundToPx()) }
     val backdrop by rememberUpdatedState(palette.elevated)
+    val safeTop = stableStatusBarInsets().getTop(density)
     val blurStill = !reduceDynamicBlur && !blurClip
     LaunchedEffect(opener, photoUrl, photoSize, blurStill) {
-        if (photoUrl != null) opener.open(context, photoUrl, photoSize, density.density, backdrop.toArgb(), blurStill)
+        if (photoUrl != null) {
+            opener.open(context, photoUrl, photoSize, density.density, backdrop.toArgb(), blurStill, safeTop)
+        }
     }
     val opening = opener.opening
     val levels = opening?.levels.takeIf { blurStill }
@@ -1742,6 +1771,9 @@ private fun PageBackground(
 
 /** The longest a page that has loaded is held back for its photograph. */
 private const val PHOTO_WAIT_MS = 1_500L
+
+/** How much longer Apple Music has to answer before the profile picture goes up instead. */
+private const val POSTER_WAIT_MS = 2_500L
 
 /** Enough stops that the page's colour comes in over a photograph's foot without a facet. */
 private const val SCRIM_STOPS = 32
@@ -2274,68 +2306,71 @@ private fun SuggestedSongRow(
     onClick: () -> Unit,
     onLongPress: () -> Unit,
     onAdd: () -> Unit,
+    onSwipe: (SongSwipe) -> Unit,
     downloadedTint: Color? = null,
     isCurrent: Boolean = false,
     isPlaying: Boolean = false,
 ) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .longPressMenuClickable(
-                onClick = onClick,
-                onLongClick = onLongPress,
-                liftPadding = PaddingValues(horizontal = PAGE_GUTTER),
-            )
-            .padding(horizontal = PAGE_GUTTER, vertical = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(Modifier.trackArtSize(52.dp, song.isVideo)) {
-            AsyncImage(
-                model = song.artworkAt(ROW_ART_PX),
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier
-                    .matchParentSize()
-                    .clip(RoundedCornerShape(8.dp))
-                    .thumbnailBorder(RoundedCornerShape(8.dp))
-                    .background(palette.elevated),
-            )
-            if (isCurrent && isPlaying) SearchPlayingBars(Modifier.align(Alignment.Center))
-        }
-        Spacer(Modifier.width(14.dp))
-        Column(Modifier.weight(1f)) {
-            ExplicitSongTitle(
-                song = song,
-                style = MaterialTheme.typography.titleMedium,
-                color = if (isCurrent) palette.accent else palette.onBackground,
-            )
-            Spacer(Modifier.height(2.dp))
-            Text(
-                text = song.artist,
-                style = MaterialTheme.typography.bodyMedium,
-                color = palette.onBackgroundVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-        if (downloadedTint != null) {
-            DownloadedBadge(song.videoId, downloadedTint)
-        }
-        Spacer(Modifier.width(8.dp))
-        Box(
+    SwipeToQueueBox(onSwipe = onSwipe, modifier = Modifier.fillMaxWidth()) {
+        Row(
             modifier = Modifier
-                .size(36.dp)
-                .clip(CircleShape)
-                .background(palette.accent.copy(alpha = 0.16f))
-                .clickable(onClick = onAdd),
-            contentAlignment = Alignment.Center,
+                .fillMaxWidth()
+                .longPressMenuClickable(
+                    onClick = onClick,
+                    onLongClick = onLongPress,
+                    liftPadding = PaddingValues(horizontal = PAGE_GUTTER),
+                )
+                .padding(horizontal = PAGE_GUTTER, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(
-                Icons.Rounded.Add,
-                contentDescription = stringResource(R.string.add_to_playlist),
-                tint = palette.accent,
-                modifier = Modifier.size(20.dp),
-            )
+            Box(Modifier.trackArtSize(52.dp, song.isVideo)) {
+                AsyncImage(
+                    model = song.artworkAt(ROW_ART_PX),
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .matchParentSize()
+                        .clip(RoundedCornerShape(8.dp))
+                        .thumbnailBorder(RoundedCornerShape(8.dp))
+                        .background(palette.elevated),
+                )
+                if (isCurrent && isPlaying) SearchPlayingBars(Modifier.align(Alignment.Center))
+            }
+            Spacer(Modifier.width(14.dp))
+            Column(Modifier.weight(1f)) {
+                ExplicitSongTitle(
+                    song = song,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = if (isCurrent) palette.accent else palette.onBackground,
+                )
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = song.artist,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = palette.onBackgroundVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            if (downloadedTint != null) {
+                DownloadedBadge(song.videoId, downloadedTint)
+            }
+            Spacer(Modifier.width(8.dp))
+            Box(
+                modifier = Modifier
+                    .size(36.dp)
+                    .clip(CircleShape)
+                    .background(palette.accent.copy(alpha = 0.16f))
+                    .clickable(onClick = onAdd),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    Icons.Rounded.Add,
+                    contentDescription = stringResource(R.string.add_to_playlist),
+                    tint = palette.accent,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
         }
     }
 }

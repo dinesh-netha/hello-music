@@ -17,8 +17,6 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import com.music.hellomusic.R
-import androidx.compose.material3.LocalContentColor
-import androidx.compose.runtime.CompositionLocalProvider
 import com.music.hellomusic.data.settings.AppFont
 
 // Apple Music's signature red. No longer the primary accent, but kept for the
@@ -154,23 +152,6 @@ fun HelloMusicTheme(
         },
         content = content,
     )
-}
-
-/**
- * [content] in the dark theme whichever one the app is in, while [enabled].
- *
- * For an artist's page and the bars over it, as Apple Music has them: the page
- * takes its colour from their photograph and their name stands on it, and white
- * on a dark page is the only pair that reads over any photograph without
- * covering it.
- */
-@Composable
-fun DarkPage(enabled: Boolean, content: @Composable () -> Unit) {
-    // One shape either way, so that turning it on or off keeps what [content] holds.
-    MaterialTheme(colorScheme = if (enabled) DarkColors else MaterialTheme.colorScheme) {
-        val color = if (enabled) DarkColors.onBackground else LocalContentColor.current
-        CompositionLocalProvider(LocalContentColor provides color, content = content)
-    }
 }
 
 /**

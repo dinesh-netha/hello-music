@@ -88,6 +88,12 @@
     <string name="lyrics_offset">Lyrics offset</string>
     <string name="lyrics_offset_description">Positive values show lyrics later</string>
     <string name="lyrics_offset_reset">Reset</string>
+    <string name="lyrics_auto_timing">Automatic timing</string>
+    <string name="lyrics_timing_off">Lyrics use the offset below for every song</string>
+    <string name="lyrics_timing_listening">Listening to the song…</string>
+    <string name="lyrics_timing_matched">Matched to this song</string>
+    <string name="lyrics_timing_unsure">No clear match for this song. Adjust it below if needed.</string>
+    <string name="lyrics_timing_by_hand">Set by you for this song</string>
     <string name="lyrics_provider_current">Current provider</string>
     <string name="lyrics_provider_fetching">Fetching lyrics…</string>
     <string name="lyrics_provider_found">Lyrics found · Tap to use</string>

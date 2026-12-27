@@ -5,6 +5,10 @@
 
   ; Create Desktop shortcut on install if not already present.
   CreateShortCut "$DESKTOP\Hello Music.lnk" "$INSTDIR\hello-music.exe" "" "$INSTDIR\hello-music.exe" 0
+
+  ; Windows keeps each program's icon in a cache. Tell it to read them again (SHCNE_ASSOCCHANGED), or an update that
+  ; changes the logo would leave the old one on the desktop, the taskbar and the Start menu.
+  System::Call 'shell32::SHChangeNotify(i 0x08000000, i 0, p 0, p 0)'
 !macroend
 
 !macro NSIS_HOOK_PREUNINSTALL

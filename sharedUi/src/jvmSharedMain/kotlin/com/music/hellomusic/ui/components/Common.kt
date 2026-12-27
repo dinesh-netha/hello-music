@@ -54,7 +54,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.music.hellomusic.ui.haptics.Haptic
 import com.music.hellomusic.ui.haptics.rememberHaptics
 import kotlin.math.abs
@@ -259,10 +258,9 @@ fun libraryGrid(available: Dp): LibraryGridSpec {
 /**
  * One track row, used by search, library and detail pages.
  *
- * Swiping it either way queues the track or plays it next, per
- * [AppSettings.swipeToPlayNext] — the row springs back rather than
- * dismissing, since nothing is being removed. Long-press opens the actions
- * menu.
+ * Swiping it right plays the track next and swiping it left adds it to the end
+ * of the queue — the row springs back rather than dismissing, since nothing is
+ * being removed. Long-press opens the actions menu.
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
@@ -280,7 +278,7 @@ fun SongRow(
      * silently tick a checkbox.
      */
     onMore: (() -> Unit)? = null,
-    onSwipeToQueue: (() -> Unit)? = null,
+    onSwipe: ((SongSwipe) -> Unit)? = null,
     /**
      * What the row paints over the swipe reveal as it slides back.
      *
@@ -336,7 +334,7 @@ fun SongRow(
     trailing: (@Composable () -> Unit)? = null,
 ) {
     SwipeToQueueBox(
-        onSwipeToQueue = onSwipeToQueue,
+        onSwipe = onSwipe,
         modifier = modifier,
     ) {
         SongRowContent(
@@ -344,7 +342,7 @@ fun SongRow(
             onClick = onClick,
             onLongPress = onLongPress,
             onMore = onMore ?: onLongPress,
-            modifier = if (onSwipeToQueue != null) Modifier.background(rowBackground) else modifier,
+            modifier = if (onSwipe != null) Modifier.background(rowBackground) else modifier,
             trackNumber = trackNumber,
             subtitleColor = subtitleColor,
             downloadedTint = downloadedTint,
@@ -359,19 +357,22 @@ fun SongRow(
     }
 }
 
+/** What swiping a song row does: right plays it next, left adds it to the end of the queue. */
+enum class SongSwipe { PLAY_NEXT, ADD_TO_QUEUE }
+
 /**
  * Wraps content with a swipe gesture revealing [QueueSwipeBackground] that
- * triggers [onSwipeToQueue] when swiped past 45% of width and snaps back.
- * If [onSwipeToQueue] is null, renders [content] directly.
+ * triggers [onSwipe] when swiped past 45% of width and snaps back.
+ * If [onSwipe] is null, renders [content] directly.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SwipeToQueueBox(
-    onSwipeToQueue: (() -> Unit)?,
+    onSwipe: ((SongSwipe) -> Unit)?,
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
-    if (onSwipeToQueue == null) {
+    if (onSwipe == null) {
         content()
         return
     }
@@ -380,16 +381,16 @@ fun SwipeToQueueBox(
     val swipeStateHolder = remember { mutableStateOf<SwipeToDismissBoxState?>(null) }
     var boxWidth by remember { mutableFloatStateOf(0f) }
 
-    val currentOnSwipeToQueue by rememberUpdatedState(onSwipeToQueue)
+    val currentOnSwipe by rememberUpdatedState(onSwipe)
 
     val swipeState = rememberSwipeToDismissBoxState(
         confirmValueChange = { value ->
-            if (value != SwipeToDismissBoxValue.Settled && currentOnSwipeToQueue != null) {
+            if (value != SwipeToDismissBoxValue.Settled && currentOnSwipe != null) {
                 val offset = try { swipeStateHolder.value?.requireOffset() ?: 0f } catch (e: Exception) { 0f }
-                // Only queue if the physical drag reached half the box width, ignoring short accidental flings.
+                // Only act if the physical drag reached half the box width, ignoring short accidental flings.
                 if (abs(offset) >= boxWidth * 0.45f) {
                     haptics.play(Haptic.Select)
-                    currentOnSwipeToQueue?.invoke()
+                    currentOnSwipe?.invoke(if (offset > 0f) SongSwipe.PLAY_NEXT else SongSwipe.ADD_TO_QUEUE)
                 }
             }
             false // never actually dismiss; snap back
@@ -398,10 +399,10 @@ fun SwipeToQueueBox(
     )
     swipeStateHolder.value = swipeState
 
-    // The row reveals "Queue" from the first pixel of the drag, but it only
+    // The row reveals its action from the first pixel of the drag, but it only
     // *commits* past 45% of the width — so without this the label is a promise
     // the finger can't check. One light tick at the crossing is the whole point:
-    // let go now and it queues.
+    // let go now and it happens.
     LaunchedEffect(swipeState, boxWidth) {
         if (boxWidth <= 0f) return@LaunchedEffect
         val armAt = boxWidth * 0.45f
@@ -434,7 +435,6 @@ fun SwipeToQueueBox(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun QueueSwipeBackground(swipeState: SwipeToDismissBoxState) {
-    val playNext by AppUi.host.swipeToPlayNext.collectAsStateWithLifecycle()
     Row(
         modifier = Modifier
             .fillMaxSize()
@@ -455,8 +455,9 @@ private fun QueueSwipeBackground(swipeState: SwipeToDismissBoxState) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
-        QueueSwipeLabel(playNext)
-        QueueSwipeLabel(playNext)
+        // A right swipe uncovers the start of the row, a left one its end.
+        QueueSwipeLabel(playNext = true)
+        QueueSwipeLabel(playNext = false)
     }
 }
 

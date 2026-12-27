@@ -115,7 +115,18 @@ object HomeFreshener {
      * one after the other, because YouTube Music turns away quick ones.
      * Whatever isn't answered leaves the earlier finds in place.
      */
-    suspend fun find(arranger: HomeArranger) = withContext(Dispatchers.IO) {
+    suspend fun find(arranger: HomeArranger) {
+        try {
+            look(arranger)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // Home does without; it is never worth the app.
+            Log.w(TAG, "Nothing new found: ${e.message}")
+        }
+    }
+
+    private suspend fun look(arranger: HomeArranger) = withContext(Dispatchers.IO) {
         coroutineScope {
             val old = arranger.finds
             val taste = arranger.taste

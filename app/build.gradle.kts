@@ -455,6 +455,9 @@ dependencies {
     // client: Drive itself is three REST calls over OkHttp, which is far
     // lighter than the google-api-services-drive client and its HTTP stack.
     implementation("com.google.android.gms:play-services-auth:21.3.0")
+    // Finds the face in an artist's photograph. The model is Play services' own,
+    // so the app grows by next to nothing.
+    implementation("com.google.android.gms:play-services-mlkit-face-detection:17.1.0")
     implementation("org.bouncycastle:bcpkix-jdk18on:1.85")
 
     testImplementation("junit:junit:4.13.2")

@@ -159,6 +159,7 @@ class HelloMusicApplication : Application(), SingletonImageLoader.Factory, Confi
         // After AppSettings: fetches Automix's models as soon as Automix is on,
         // rather than waiting for the first song it would mix.
         com.music.hellomusic.playback.smart.AutomixModels.install(this)
+        com.music.hellomusic.playback.smart.LyricsAutoTiming.install(this)
         // Restores the addon token, so the first search after a process restart
         // doesn't have to attest the device again.
         com.music.hellomusic.data.sources.addon.AddonAuth.init(this)
@@ -201,6 +202,7 @@ class HelloMusicApplication : Application(), SingletonImageLoader.Factory, Confi
         // Reads both of those, and keeps what they don't: skips, and the hour and
         // mood a song was heard in.
         com.music.hellomusic.data.mood.MoodMixes.init(this)
+        com.music.hellomusic.data.canvas.ArtistPosters.init(this)
         // One cache directory can only be opened once per process, and
         // PlaybackService shares this one — so it's opened here, not there.
         AudioCache.init(this)

@@ -200,6 +200,8 @@ fun FloatingTabBar(
  * @param inlineAccessory the accessory composable that appears in inline state (e.g., compact media player)
  * @param expandedAccessory the accessory composable that appears in expanded state (e.g., full media player)
  * @param contentKey optional key that when changed retriggers the content lambda
+ * @param tabsModifier modifier applied around each tab section whole — shadow, background and all — and not to
+ * the accessory between or above them.
  * @param mergeStandaloneWhenExpanded draw the standalone tab as the last tab of the
  * expanded pill instead of a circle beside it. The inline state is unaffected.
  * @param content the content defining the tabs
@@ -218,6 +220,7 @@ fun FloatingTabBar(
     elevations: FloatingTabBarElevations = FloatingTabBarDefaults.elevations(),
     contentKey: Any? = null,
     mergeStandaloneWhenExpanded: Boolean = false,
+    tabsModifier: Modifier = Modifier,
     content: FloatingTabBarScope.() -> Unit
 ) {
     val scope = remember(contentKey) { FloatingTabBarScopeImpl().apply { content() } }
@@ -242,6 +245,7 @@ fun FloatingTabBar(
                     sizes = sizes,
                     elevations = elevations,
                     tabBarContentModifier = tabBarContentModifier,
+                    tabsModifier = tabsModifier,
                     animatedVisibilityScope = this@AnimatedContent
                 )
             } else {
@@ -256,6 +260,7 @@ fun FloatingTabBar(
                     sizes = sizes,
                     elevations = elevations,
                     tabBarContentModifier = tabBarContentModifier,
+                    tabsModifier = tabsModifier,
                     animatedVisibilityScope = this@AnimatedContent
                 )
             }
@@ -426,6 +431,7 @@ private fun SharedTransitionScope.InlineBar(
     sizes: FloatingTabBarSizes,
     elevations: FloatingTabBarElevations,
     tabBarContentModifier: @Composable () -> Modifier,
+    tabsModifier: Modifier,
     animatedVisibilityScope: AnimatedVisibilityScope
 ) {
     val inlineTab = scope.getInlineTab(selectedTabKey)
@@ -453,7 +459,7 @@ private fun SharedTransitionScope.InlineBar(
                 elevations = elevations,
                 animatedVisibilityScope = animatedVisibilityScope,
                 tabBarContentModifier = tabBarContentModifier,
-                modifier = Modifier
+                modifier = tabsModifier
             )
         }
 
@@ -479,7 +485,7 @@ private fun SharedTransitionScope.InlineBar(
                 elevations = elevations,
                 animatedVisibilityScope = animatedVisibilityScope,
                 tabBarContentModifier = tabBarContentModifier,
-                modifier = Modifier
+                modifier = tabsModifier
                     .fillMaxHeight()
                     .aspectRatio(1f)
             )
@@ -637,6 +643,7 @@ private fun SharedTransitionScope.ExpandedBar(
     sizes: FloatingTabBarSizes,
     elevations: FloatingTabBarElevations,
     tabBarContentModifier: @Composable () -> Modifier,
+    tabsModifier: Modifier,
     animatedVisibilityScope: AnimatedVisibilityScope
 ) {
     val standaloneTab = scope.standaloneTab.takeUnless { mergeStandalone }
@@ -688,7 +695,7 @@ private fun SharedTransitionScope.ExpandedBar(
                     elevations = elevations,
                     animatedVisibilityScope = animatedVisibilityScope,
                     tabBarContentModifier = tabBarContentModifier,
-                    modifier = Modifier.weight(1f)
+                    modifier = tabsModifier.weight(1f)
                 )
             }
 
@@ -700,7 +707,7 @@ private fun SharedTransitionScope.ExpandedBar(
                     elevations = elevations,
                     animatedVisibilityScope = animatedVisibilityScope,
                     tabBarContentModifier = tabBarContentModifier,
-                    modifier = Modifier
+                    modifier = tabsModifier
                         .fillMaxHeight()
                         .aspectRatio(1f)
                 )
