@@ -9,7 +9,7 @@
 [![Latest release](https://img.shields.io/github/v/release/dinesh-netha/hello-music?style=for-the-badge&labelColor=0d1117)](https://github.com/dinesh-netha/hello-music/releases/latest)
 [![Downloads](https://img.shields.io/github/downloads/dinesh-netha/hello-music/total?style=for-the-badge&labelColor=0d1117)](https://github.com/dinesh-netha/hello-music/releases)
 [![License](https://img.shields.io/github/license/dinesh-netha/hello-music?style=for-the-badge&labelColor=0d1117)](LICENSE)
-
+![Downloads](https://img.shields.io/github/downloads/dinesh-netha/hello-music/total)
 [**What's new**](#whats-new) · [**Features**](#features) · [**Download**](#download) · [**Contributing**](#contributing) · [**Credits**](#credits) · [**Disclaimer**](#disclaimer)
 
 </div>
