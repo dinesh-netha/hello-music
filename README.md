@@ -18,7 +18,7 @@
 > Hello Music is not affiliated with, endorsed by, or connected to YouTube or Google in any way. Use it at your own discretion.
 
 <h2 id="whats-new">What's new</h2>
-
+<img width="3840" height="2160" alt="fd917d55-52ca-4b82-97ae-674e5297e894" src="https://github.com/user-attachments/assets/f96d0763-a677-4f30-876d-822397d43dcd" />
 ### Version 1.3.1
 
 <table>
@@ -43,7 +43,7 @@
 <summary><b>Added in 1.3.0 and 1.2.0</b></summary>
 
 <br/>
-<img width="3840" height="2160" alt="fd917d55-52ca-4b82-97ae-674e5297e894" src="https://github.com/user-attachments/assets/f96d0763-a677-4f30-876d-822397d43dcd" />
+
 
 | Feature | What it does |
 | :--- | :--- |
