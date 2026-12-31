@@ -19,7 +19,7 @@
 
 <h2 id="whats-new">What's new</h2>
 <img width="3840" height="2160" alt="fd917d55-52ca-4b82-97ae-674e5297e894" src="https://github.com/user-attachments/assets/f96d0763-a677-4f30-876d-822397d43dcd" />
-### Version 1.3.1
+### Version 1.3.2
 
 <table>
   <tr>
@@ -40,25 +40,6 @@
 </table>
 
 <details>
-<summary><b>Added in 1.3.0 and 1.2.0</b></summary>
-
-<br/>
-
-
-| Feature | What it does |
-| :--- | :--- |
-| **New Library** | Pins, categories and Recently Added |
-| **Lyrics sharing** | A new design, with sharing to Instagram Stories |
-| **Audio quality badge** | Shows audio info for what's playing |
-| **High Efficiency** | A quality option that uses less data |
-| **Listen Together with QR codes** | Join a listening party by scanning the host's code |
-| **Hello Cinema** | Browse music by language, actor, composer and independent artist |
-| **Hello Karaoke** | Sing along to synced lyrics with vocal reduction |
-| **Music Moments** (Beta) | Save your favorite segments of a song |
-| **Hello DJ & Per-Device Smart EQ** (Beta) | Transition styles, and a separate EQ profile for each output device |
-| **Spatial audio** | 7.1 surround with a binaural spatializer |
-| **Hello Connect** | Hand playback off between devices |
-| **Smart Offline Music** | Storage limits, Wi-Fi-only downloads and battery-aware offline management |
 
 </details>
 
