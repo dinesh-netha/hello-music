@@ -39,10 +39,6 @@
   </tr>
 </table>
 
-<details>
-
-</details>
-
 <h2 id="features">Features</h2>
 
 ### Playback
