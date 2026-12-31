@@ -59,12 +59,13 @@ val listenTogetherServer: String = setting("LISTEN_TOGETHER_SERVER", "https://he
 val addonAuthServer: String = setting("ADDON_AUTH_SERVER").trimEnd('/')
 
 /*
- * Hello Music's update channel: the backend that serves /api/releases (the Go
- * server in backend/). Set UPDATE_SERVER in local.properties or the
- * environment, e.g. https://hello-music.onrender.com. Empty turns the in-app
+ * Hello Music's update channel: the public GitHub repository ("owner/name")
+ * whose releases the app offers as updates. Set UPDATE_GITHUB_REPO in
+ * local.properties or the environment to use another; "none" turns the in-app
  * update check off.
  */
-val updateServer: String = setting("UPDATE_SERVER").trimEnd('/')
+val updateGithubRepo: String = setting("UPDATE_GITHUB_REPO", "dinesh-netha/hello-music")
+    .takeIf { Regex("[\\w.-]+/[\\w.-]+").matches(it) }.orEmpty()
 
 /** Hours "Remind Me Later" waits before the same update pops up again. */
 val remindLaterHours: Int = (localProps.getProperty("UPDATE_REMIND_HOURS") ?: System.getenv("UPDATE_REMIND_HOURS"))
@@ -111,10 +112,8 @@ android {
             "ADDON_AUTH_URL",
             "\"${addonAuthServer.replace("\\", "\\\\").replace("\"", "\\\"")}\"",
         )
-        // The update channel (see AppUpdateChecker): which server, which
-        // platform's releases this app installs, and the snooze length.
-        buildConfigField("String", "UPDATE_SERVER_URL", "\"${updateServer.replace("\\", "\\\\").replace("\"", "\\\"")}\"")
-        buildConfigField("String", "UPDATE_PLATFORM", "\"android\"")
+        // The update channel (see AppUpdateChecker): whose releases, and the snooze length.
+        buildConfigField("String", "UPDATE_GITHUB_REPO", "\"$updateGithubRepo\"")
         buildConfigField("int", "UPDATE_REMIND_HOURS", "$remindLaterHours")
     }
 

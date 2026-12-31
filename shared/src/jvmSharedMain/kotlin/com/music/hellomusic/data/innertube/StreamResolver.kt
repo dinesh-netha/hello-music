@@ -82,6 +82,11 @@ object StreamResolver {
         innerTubeXConsecutiveFailures.set(0)
     }
 
+    /** Drops the remembered URL for [videoId] alone, so the next ask picks a stream again. */
+    fun forget(videoId: String) {
+        recent.remove(videoId)
+    }
+
     private const val INNERTUBEX_TIMEOUT_MS = 8_000L
     private const val INNERTUBEX_COOLDOWN_MS = 5 * 60_000L
 

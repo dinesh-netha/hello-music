@@ -29,6 +29,7 @@ import coil3.asImage
 import coil3.decode.DataSource
 import coil3.fetch.Fetcher
 import coil3.fetch.ImageFetchResult
+import com.music.hellomusic.data.canvas.ArtistPosters
 import com.music.hellomusic.data.model.BrowseType
 import com.music.hellomusic.data.model.DetailPage
 import com.music.hellomusic.data.model.UiState
@@ -216,6 +217,8 @@ class ArtistPageScrollTest {
             songs = UiState.Loading,
             type = BrowseType.ARTIST,
         )
+        // Already known to have no better one: the page waits for that answer.
+        ArtistPosters.keep(page.browseId, "")
         controller = Robolectric.buildActivity(ComponentActivity::class.java).setup().also {
             it.get().setContent(parent = recomposer) {
                 MaterialTheme(lightColorScheme()) {

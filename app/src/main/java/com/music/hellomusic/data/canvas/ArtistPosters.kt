@@ -81,13 +81,16 @@ object ArtistPosters {
     suspend fun find(browseId: String, name: String, catalogue: suspend () -> Collection<String>): ArtistPoster? {
         val url = AppleArtistPhotos.posterFor(name, ARTIST_PHOTO_PX, ::fetchAhead, catalogue) ?: return null
         Log.d(TAG, "$name: ${url.ifEmpty { "none, profile picture" }}")
-        synchronized(known) {
-            known.remove(browseId)
-            known[browseId] = Entry(System.currentTimeMillis(), url)
-            while (known.size > MAX_ARTISTS) known.remove(known.keys.first())
-        }
+        keep(browseId, url)
         scope.launch { save() }
         return ArtistPoster(url.ifEmpty { null })
+    }
+
+    /** Settles [browseId]'s answer: Apple Music's [url], or "" for their own profile picture. */
+    internal fun keep(browseId: String, url: String) = synchronized(known) {
+        known.remove(browseId)
+        known[browseId] = Entry(System.currentTimeMillis(), url)
+        while (known.size > MAX_ARTISTS) known.remove(known.keys.first())
     }
 
     /** Pictures on their way to the disk cache before anybody has asked to see them. */

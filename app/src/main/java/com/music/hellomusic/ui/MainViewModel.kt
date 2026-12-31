@@ -2999,7 +2999,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 // in the results list looking like YouTube's and then behaved
                 // nothing like them. Every track found here takes the ordinary
                 // YouTube path and is handed to the module at playback time —
-                // see [SourceResolver.substituteForYouTube] — which upgrades
+                // see [SourceResolver.bestForStart] — which upgrades
                 // the ones it holds without any of them having to be a
                 // separate row to pick between.
                 // Signed in whenever there is an account: YouTube ranks a
@@ -3210,13 +3210,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 // and never takes the YouTube path — warming either half of
                 // this for one would be work nothing asks for.
                 if (SourceRegistry.parseTrackKey(audio.videoId) != null) return@runCatching
-                // JioSaavn first, on the same reasoning as the queue's
-                // read-ahead: it is the copy that will actually be played if it
-                // has the track, so warming YouTube's URL instead warms the one
-                // that loses. Pinned through [StreamChoice] so playback opens
-                // this very stream rather than racing for it again — see
-                // [SourceResolver.prefetchSubstitute], which requires it.
-                val warmed = SourceResolver.prefetchSubstitute(
+                // The same search playback makes, so a tap finds it answered or
+                // joins it part-way. The first quick copy is not pinned here:
+                // the song would then play in it with a better one on offer.
+                AudioCache.chooseBest(
+                    audio.videoId,
                     TrackMatcher.Target(
                         title = audio.title,
                         artist = audio.artist,
@@ -3226,10 +3224,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                         isVideo = audio.isVideo,
                     ),
                 )
-                if (warmed != null) {
-                    StreamChoice.remember(audio.videoId, warmed, substituted = true)
-                    return@runCatching
-                }
+                if (StreamChoice.of(audio.videoId) != null) return@runCatching
                 // Disabled, or hasn't got it: the tap path falls back to
                 // YouTube, so that is what is worth having ready.
                 StreamResolver.resolve(audio.videoId)

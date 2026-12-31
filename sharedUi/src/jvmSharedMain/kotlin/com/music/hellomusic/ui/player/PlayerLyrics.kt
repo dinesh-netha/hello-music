@@ -536,23 +536,27 @@ private data class TranslationParticle(
 )
 
 /**
- * Source/status caption, with the provider chooser hung off the caption itself.
+ * Status caption, with the provider chooser hung off the caption itself.
  *
- * The provider's name is the one line here that names something the reader can
- * act on — it is a choice, not a fact — so it is the line that opens the
- * chooser, underlined the way the other actions are.
- *
- * The link is absent where it has nothing to open: a line that only says the
- * lookup is still running is a fact, and one that says there are no lyrics is a
- * finding rather than a choice.
+ * A blank [status] keeps the line's height, so the controls around it don't
+ * move as messages come and go, but draws nothing and takes no taps.
  */
 @Composable
 internal fun LyricsStatusWithChange(
     status: String,
-    /** Present when [status] names something the reader can switch away from. */
+    /** Opens the provider chooser; ignored while [status] is blank. */
     onStatusClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
+    if (status.isBlank()) {
+        Text(
+            text = "\u00A0",
+            style = MaterialTheme.typography.titleMedium,
+            maxLines = 1,
+            modifier = modifier,
+        )
+        return
+    }
     val haptics = rememberHaptics()
     Row(
         modifier = modifier.additiveChrome(LocalPlayerChrome.current),
@@ -3400,8 +3404,8 @@ internal fun rememberLyricsTranslation(
             }
         }
     }
-    // The one line that sits above the scrubber while the lyrics are open: which
-    // of the providers the timings came from, or what the translation is doing.
+    // The one line that sits above the scrubber while the lyrics are open: what
+    // the lookup or the translation is doing, and blank once lyrics are showing.
     // Worked out once for both layouts — the portrait player puts it over its
     // half-player, the landscape one under its lyric column — so the two can
     // never disagree about what it says.
@@ -3418,7 +3422,8 @@ internal fun rememberLyricsTranslation(
             stringResource(Res.string.lyrics_already_in_language, translationLanguageName)
         romanizationState is LyricsTranslationUiState.SameLanguage ->
             stringResource(Res.string.lyrics_already_romanized)
-        lyricsSource != null -> stringResource(Res.string.lyrics_by, lyricsSource.label)
+        // Found lyrics speak for themselves: the provider is not credited here.
+        lyricsSource != null -> ""
         lyricsUnavailable -> stringResource(Res.string.no_lyrics_found)
         lyrics.isNullOrEmpty() -> loadingText
         else -> stringResource(Res.string.lyrics_saved_with_download)

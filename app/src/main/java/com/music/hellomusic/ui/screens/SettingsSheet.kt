@@ -10,6 +10,7 @@ import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import android.widget.Toast
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -679,6 +680,7 @@ fun SettingsScreen(
                     onBadgeClick = triggerUpdateCheck,
                     modifier = Modifier.padding(horizontal = GROUP_INSET, vertical = 24.dp),
                 )
+                AboutLine()
             }
         }
 
@@ -2520,6 +2522,42 @@ internal fun SettingsGroup(
                 top = 9.dp,
             ),
         )
+    }
+}
+
+/** Where the app's source and releases are, and who makes it. */
+private const val PROJECT_PAGE = "https://github.com/dinesh-netha/hello-music"
+private const val DEVELOPER_PAGE = "https://github.com/dinesh-netha"
+
+/** The last line of Settings: the app, its version, and the two pages about it. */
+@Composable
+private fun AboutLine() {
+    val browser = LocalUriHandler.current
+    val style = MaterialTheme.typography.bodyMedium
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = GROUP_INSET),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = "Hello Music ${BuildConfig.VERSION_NAME}",
+            style = style,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(end = 4.dp),
+        )
+        listOf("GitHub" to PROJECT_PAGE, "Developer" to DEVELOPER_PAGE).forEach { (name, page) ->
+            Text(
+                text = name,
+                style = style,
+                color = MaterialTheme.colorScheme.onBackground,
+                textDecoration = TextDecoration.Underline,
+                modifier = Modifier
+                    // Throws on a phone with nothing to open a web page in.
+                    .clickable(role = Role.Button) { runCatching { browser.openUri(page) } }
+                    // Room for a finger around a small word.
+                    .padding(horizontal = 6.dp, vertical = 12.dp),
+            )
+        }
     }
 }
 

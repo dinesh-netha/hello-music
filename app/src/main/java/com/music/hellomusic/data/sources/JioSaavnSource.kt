@@ -2,6 +2,7 @@ package com.music.hellomusic.data.sources
 
 import com.music.hellomusic.data.TrackLog
 import com.music.hellomusic.data.jiosaavn.JioSaavnService
+import com.music.hellomusic.data.jiosaavn.decodeSaavnText
 import com.music.hellomusic.data.jiosaavn.prioritizeExplicit
 import com.music.hellomusic.data.model.Song
 
@@ -27,14 +28,14 @@ class JioSaavnSource(
         target: TrackMatcher.Target?,
     ): List<Song> {
         TrackLog.d(TAG, "▶ JioSaavn searchSongs() query=\"$query\" limit=$limit")
-        val results = prioritizeExplicit(JioSaavnService.searchSongs(query))
+        val results = prioritizeExplicit(JioSaavnService.searchSongs(query, target?.album))
         TrackLog.d(TAG, "  ✓ JioSaavn returned ${results.size} tracks" + results.take(5)
             .joinToString(prefix = ": ", separator = "; ") { "'${it.title}' by '${
                 it.moreInfo.artistMap.primaryArtists.joinToString(", ") { a -> a.name }
             }' ${it.moreInfo.duration}s id=${it.id} album='${it.moreInfo.album}' " +
                 "explicit=${it.explicitContent}" }.takeIf { results.isNotEmpty() }.orEmpty())
         return results.take(limit).map { raw ->
-            val primaryArtists = raw.moreInfo.artistMap.primaryArtists.joinToString(", ") { it.name }
+            val primaryArtists = raw.moreInfo.artistMap.primaryArtists.joinToString(", ") { decodeSaavnText(it.name) }
             val artistName = primaryArtists.ifBlank { "Unknown Artist" }
             
             // Generate higher quality thumbnail link (e.g. 500x500)
@@ -44,13 +45,13 @@ class JioSaavnSource(
 
             Song(
                 videoId = SourceRegistry.trackKey(config.id, raw.id),
-                title = raw.title,
+                title = decodeSaavnText(raw.title),
                 artist = artistName,
                 // Keep the release identity JioSaavn already gave us. Its
                 // catalogue contains different recordings under the same
                 // title and artist (notably the two "Brown Rang" rows), so
                 // dropping this left duration to choose between them.
-                albumName = raw.moreInfo.album.ifBlank { null },
+                albumName = decodeSaavnText(raw.moreInfo.album).ifBlank { null },
                 thumbnailUrl = thumbnail,
                 // JioSaavn provides duration in seconds, but Song expects durationText ("M:SS")
                 // Alternatively, Song.durationMillis() will parse durationText. Let's just 

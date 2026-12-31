@@ -168,8 +168,6 @@ import com.music.hellomusic.data.library.PinnedItem
 import com.music.hellomusic.data.library.toSong
 import com.music.hellomusic.data.settings.BitPerfectMode
 import com.music.hellomusic.ui.AddonBlockedAlert
-import com.music.hellomusic.island.IslandPermission
-import com.music.hellomusic.ui.IslandPermissionAlert
 import com.music.hellomusic.data.settings.ThemeMode
 import com.music.hellomusic.ui.components.AccountProfileSelector
 import com.music.hellomusic.ui.components.DacVolumeHud
@@ -1098,20 +1096,25 @@ private fun HelloMusicApp(
     var detailSearching by rememberSaveable(topDetail?.browseId) { mutableStateOf(false) }
     val likeStatuses by viewModel.likeStatuses.collectAsStateWithLifecycle()
     // A device file's heart is the device's Liked playlist, not a YouTube
-    // rating: the file has no identity there to rate. One rule for every
+    // rating: the file has no identity there to rate. Signed out, a streamed
+    // song's is too, there being no account to rate it with. One rule for every
     // surface that draws a heart — the player and the track menu alike.
     val offlineLiked by OfflinePlaylists.liked.collectAsStateWithLifecycle()
     val offlinePlaylists by OfflinePlaylists.playlists.collectAsStateWithLifecycle()
     val offlinePlaylistGroups = remember(offlinePlaylists) { offlinePlaylists.map { it.toGroup() } }
     val likeStatusOf: (Song) -> LikeStatus = { song ->
-        val uri = song.localUri
         when {
-            uri != null -> if (uri in offlineLiked) LikeStatus.LIKE else LikeStatus.INDIFFERENT
+            song.localUri != null || !signedIn ->
+                if (OfflinePlaylists.isLiked(song, offlineLiked)) LikeStatus.LIKE else LikeStatus.INDIFFERENT
             else -> likeStatuses[song.videoId] ?: LikeStatus.INDIFFERENT
         }
     }
     val toggleLikeOf: (Song) -> Unit = { song ->
-        if (song.localUri != null) OfflinePlaylists.toggleLike(song) else viewModel.toggleLike(song.videoId)
+        if (song.localUri != null || !signedIn) {
+            OfflinePlaylists.toggleLike(song)
+        } else {
+            viewModel.toggleLike(song.videoId)
+        }
     }
     // Which tracks are being held on YouTube's own upload, so the player's menu
     // offers the way back out of a revert rather than the revert again.
@@ -2747,7 +2750,6 @@ private fun HelloMusicApp(
             repeatMode = player.repeatMode,
             shuffleEnabled = shuffleEnabled,
             autoplayEnabled = autoplayEnabled,
-            signedIn = signedIn,
             likeStatus = likeStatusOf(song),
             onToggleLike = { toggleLikeOf(song) },
             // The service owns both the queue and the Shuffle state. Keeping
@@ -4799,7 +4801,7 @@ private fun HelloMusicApp(
                         viewModel.removeFromPlaylist(it.browseId, song)
                     }
                 } ?: detail?.browseId
-                    ?.takeIf { !fromPlayer && song.localUri != null && OfflinePlaylists.isOfflinePlaylist(it) }
+                    ?.takeIf { !fromPlayer && OfflinePlaylists.isOfflinePlaylist(it) }
                     ?.let { id ->
                         {
                             songActions = null
@@ -6212,8 +6214,6 @@ private fun HelloMusicApp(
                 onDismiss = { confirmFixedVolume = false },
             )
         }
-
-        IslandPermissionAlert(hazeState)
 
         StartupPermissionsPrompt(hazeState)
 

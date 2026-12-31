@@ -99,10 +99,9 @@ android {
         // The phone's lyrics share compiles here too, but a TV has no Instagram.
         buildConfigField("String", "FACEBOOK_APP_ID", "\"\"")
         // The TV app compiles the phone's AppUpdateChecker but has no release
-        // channel of its own yet: an empty platform keeps it from offering
+        // channel of its own yet: an empty repository keeps it from offering
         // the phone APK, which would fail to install over the TV app anyway.
-        buildConfigField("String", "UPDATE_SERVER_URL", "\"\"")
-        buildConfigField("String", "UPDATE_PLATFORM", "\"\"")
+        buildConfigField("String", "UPDATE_GITHUB_REPO", "\"\"")
         buildConfigField("int", "UPDATE_REMIND_HOURS", "24")
     }
 

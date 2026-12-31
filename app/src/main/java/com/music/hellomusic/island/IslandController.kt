@@ -229,7 +229,6 @@ internal class IslandController(
 
         val wanted = live && AppSettings.dynamicIsland.value
         val allowed = wanted && (IslandPermission.granted.value || IslandPermission.refresh(context))
-        if (wanted && !allowed && appOpen) IslandPermission.offerOnce()
         if (!allowed || (appOpen && !AppSettings.dynamicIslandInApp.value)) return hide()
 
         val overlay = ready() ?: return

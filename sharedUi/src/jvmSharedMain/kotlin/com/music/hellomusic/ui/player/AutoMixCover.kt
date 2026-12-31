@@ -13,6 +13,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.BiasAbsoluteAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.graphics.ImageBitmap
@@ -32,6 +34,12 @@ import com.music.hellomusic.data.model.Song
 import com.music.hellomusic.playback.AutoMixArtworkTuning
 import com.music.hellomusic.playback.AutoMixVisualPhase
 import com.music.hellomusic.playback.AutoMixVisualState
+
+/**
+ * Where the player crops a cover too wide for its frame: a little left of centre.
+ * Only full-screen art has width to spare; a square cover in a square is unmoved.
+ */
+internal val PlayerCoverAlignment: Alignment = BiasAbsoluteAlignment(0.155f, 0f)
 
 /** Hold pixels and hold-over key without retaining a request's platform context. */
 internal class DecodedAutoMixCover(
@@ -322,12 +330,14 @@ internal fun AutoMixCover(
     }
     val base = frames.base
     val incoming = frames.incoming
+    // The mini player's cover is the one that isn't blurred, and it stays centred.
+    val alignment = if (blur) PlayerCoverAlignment else Alignment.Center
     Box(modifier) {
         if (incoming == null) {
-            DecodedCover(base, Modifier.fillMaxSize())
+            DecodedCover(base, Modifier.fillMaxSize(), alignment)
         } else {
             val eased = { AutoMixArtworkTuning.revealProgress(frames.progress()) }
-            DecodedCover(base, Modifier.fillMaxSize())
+            DecodedCover(base, Modifier.fillMaxSize(), alignment)
             AutoMixIncomingStill(incoming, eased, frames.generation, blur = blur)
         }
     }
@@ -342,7 +352,11 @@ internal fun AutoMixIncomingStill(
     polish: Boolean = true,
     blur: Boolean = true,
 ) {
-    DecodedCover(result, Modifier.fillMaxSize().then(autoMixIncomingMask(eased, generation, polish, blur)))
+    DecodedCover(
+        result,
+        Modifier.fillMaxSize().then(autoMixIncomingMask(eased, generation, polish, blur)),
+        if (blur) PlayerCoverAlignment else Alignment.Center,
+    )
 }
 
 @Composable
@@ -379,10 +393,14 @@ internal fun AutoMixGestureCover(
 }
 
 @Composable
-internal fun DecodedCover(result: DecodedAutoMixCover, modifier: Modifier) {
+internal fun DecodedCover(
+    result: DecodedAutoMixCover,
+    modifier: Modifier,
+    alignment: Alignment = PlayerCoverAlignment,
+) {
     val context = LocalPlatformContext.current
     val painter = result.painter ?: remember(result.image, context) { result.image.asPainter(context) }
-    Image(painter, contentDescription = null, modifier = modifier, contentScale = ContentScale.Crop)
+    Image(painter, contentDescription = null, modifier = modifier, alignment = alignment, contentScale = ContentScale.Crop)
 }
 
 @Composable
@@ -391,6 +409,7 @@ internal fun AutoMixPlayerCover(art: PlayerArtwork, frames: AutoMixCoverFrames?,
         AsyncImage(
             model = art.request,
             contentDescription = null,
+            alignment = PlayerCoverAlignment,
             contentScale = ContentScale.Crop,
             onState = art::onState,
             modifier = artworkModifier,

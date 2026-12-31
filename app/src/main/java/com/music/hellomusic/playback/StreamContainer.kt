@@ -167,6 +167,6 @@ object StreamContainer {
      */
     fun manifestServing(mediaId: String): String? = serving[mediaId]?.let(::manifestMimeOf)
 
-    private const val REOPEN_PARAMETER = "manifest_reopen"
+    internal const val REOPEN_PARAMETER = "manifest_reopen"
     private const val MAX_REMEMBERED = 64
 }

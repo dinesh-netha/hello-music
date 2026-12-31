@@ -1,13 +1,12 @@
 package com.music.hellomusic.playback
 
-import com.music.hellomusic.data.NerdStats
 import com.music.hellomusic.data.TrackLog
 import com.music.hellomusic.data.YtMusicRepository
 import com.music.hellomusic.data.listentogether.ListenTogether
 import com.music.hellomusic.data.settings.AppSettings
+import com.music.hellomusic.data.settings.AudioQuality
 import com.music.hellomusic.data.sources.SourceResolver
 import com.music.hellomusic.data.sources.SourceStream
-import com.music.hellomusic.data.sources.StreamFormat
 import com.music.hellomusic.data.sources.TrackMatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -15,6 +14,7 @@ import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
@@ -22,30 +22,21 @@ import kotlinx.coroutines.withTimeoutOrNull
 import java.util.concurrent.ConcurrentHashMap
 
 /**
- * Direct Source Stream: a YouTube-queued track plays from an addon ranked
- * above YouTube from its first note, and nothing is fetched for a track until
- * it is about to play.
+ * The search for a song's best copy, and Direct Source Stream's hold on when
+ * it may run.
  *
- * Without it, a track starts on whichever of YouTube and the addons answers
- * first. That is nearly always YouTube, because read-ahead warmed its URL, and
- * then [QualityUpgrade] swaps the addon's copy in mid-song. That is two
- * resolves, two streams and a seam for every track. Read-ahead adds load on
- * top: it runs on every play, skip and seek, for tracks that may never be
- * reached.
+ * [lookup] is how every YouTube-queued track is chosen, whatever the setting:
+ * the sources above YouTube are asked, the caller waits for the answer, and
+ * the song plays to its end on it.
  *
- * With it on, three things change:
+ * Direct Source Stream adds that nothing is fetched early:
  *
- *  1. **One resolve, one stream, when an addon answers.** [lookup] asks the
- *     addons and the caller waits for the answer, which then plays to the end.
- *     YouTube is only the fallback when no addon answered in time, and then
- *     the track is left to [QualityUpgrade] exactly as it is with this off —
- *     see [startedOnYouTube].
- *  2. **Nothing is fetched early.** A track that is neither playing nor next
- *     within [WINDOW_MS] of its transition is held at the resolver — see
- *     [awaitOpen]. That covers ExoPlayer's own gapless preparation of the next
- *     item as well as read-ahead, because both open through the same resolver.
- *     A skip interrupts the loader thread, which cancels the wait.
- *  3. **The window opens on playback alone.** [PlaybackService] opens it from
+ *  1. A track that is neither playing nor next within [WINDOW_MS] of its
+ *     transition is held at the resolver — see [awaitOpen]. That covers
+ *     ExoPlayer's own gapless preparation of the next item as well as
+ *     read-ahead, because both open through the same resolver. A skip
+ *     interrupts the loader thread, which cancels the wait.
+ *  2. **The window opens on playback alone.** [PlaybackService] opens it from
  *     a tick, only while playing and only once the playhead has run on its own
  *     past the last seek. Skipping or scrubbing never triggers a fetch for the
  *     track after.
@@ -62,15 +53,12 @@ object DirectSourceGate {
     const val WINDOW_MS = 25_000L
 
     /**
-     * How long playback waits for the addons before falling back to YouTube.
+     * How long a song waits for its best copy to be found before it starts.
      *
      * Shorter than [WINDOW_MS] on purpose: a lookup started when the window
      * opens is answered or given up on with ten seconds still to go, which is
-     * time for the YouTube fallback to resolve and buffer before the blend.
-     *
-     * A limit on the wait, not on the lookup, which runs on until the addon
-     * client answers or gives up: a cold FLAC can take an addon longer than
-     * this to produce.
+     * time for the fallback to resolve and buffer before the blend. At the
+     * limit the best copy found so far is taken.
      */
     const val LOOKUP_TIMEOUT_MS = 15_000L
 
@@ -109,6 +97,11 @@ object DirectSourceGate {
         if (now.next == mediaId || mediaId in now.playing) return false
         open.value = now.copy(next = mediaId)
         return true
+    }
+
+    /** Shuts the window, so the next track is opened, and read ahead, again. */
+    fun closeNext() {
+        open.value = open.value.copy(next = null)
     }
 
     private fun Open.admits(mediaId: String) = mediaId in playing || mediaId == next
@@ -190,32 +183,79 @@ object DirectSourceGate {
     private val lookups = ConcurrentHashMap<String, Lookup>()
 
     /**
-     * The addon stream for [videoId], shared between whoever asks for it at
-     * once. Read-ahead opening the window and the player's own resolve arrive
-     * together, and should cost one search, not two.
+     * The best copy of [videoId] any source above YouTube has, with Direct
+     * Source Stream on or off — see [SourceResolver.bestForStart]. Shared
+     * between whoever asks for it at once: read-ahead and the player's own
+     * resolve arrive together, and should cost one search, not two.
      *
      * The wait is bounded by [LOOKUP_TIMEOUT_MS] from when the lookup started,
-     * however late the caller joined it. Null means no addon had it in time,
-     * and the caller falls back to YouTube and says so with [startedOnYouTube].
+     * however late the caller joined it. Null means nothing above YouTube has
+     * the song, and the caller plays YouTube's best audio.
      */
     suspend fun lookup(videoId: String, target: TrackMatcher.Target): SourceStream? {
+        val quality = QualityLock.hold(videoId)
+        // The quality is part of the key: a search begun under the old setting
+        // must not answer for the new one.
+        val key = "$videoId@${quality.name}"
+        // Whoever asked a moment ago waited for this already. Settling the
+        // cache and opening the stream both ask, and one song should not be
+        // searched for twice over.
+        emptyAt[key]?.let { at ->
+            if (android.os.SystemClock.elapsedRealtime() - at < EMPTY_ANSWER_MS) return null
+            emptyAt.remove(key, at)
+        }
         val fresh = Lookup(
-            work = scope.async(TrackLog.about(videoId), start = CoroutineStart.LAZY) {
-                SourceResolver.directStream(target, lengthOf = { youTubeLength(videoId) })
-            },
+            work = scope.async(TrackLog.about(videoId), start = CoroutineStart.LAZY) { search(videoId, target, quality) },
             startedAtMs = android.os.SystemClock.elapsedRealtime(),
         )
-        val running = lookups.putIfAbsent(videoId, fresh)
+        val running = lookups.putIfAbsent(key, fresh)
         if (running != null) {
             fresh.work.cancel()
         } else {
-            fresh.work.invokeOnCompletion { lookups.remove(videoId, fresh) }
+            fresh.work.invokeOnCompletion { lookups.remove(key, fresh) }
             fresh.work.start()
         }
         val lookup = running ?: fresh
         val waited = android.os.SystemClock.elapsedRealtime() - lookup.startedAtMs
-        return withTimeoutOrNull(LOOKUP_TIMEOUT_MS - waited) { lookup.work.await() }
+        val found = withTimeoutOrNull(LOOKUP_TIMEOUT_MS + ANSWER_MARGIN_MS - waited) { lookup.work.await() }
+        if (found == null && !AudioCache.isOffline()) {
+            if (emptyAt.size > LENGTHS_KEPT) emptyAt.clear()
+            emptyAt[key] = android.os.SystemClock.elapsedRealtime()
+        }
+        return found
     }
+
+    /** When a search last ended with nothing, by the same key as [lookups]. */
+    private val emptyAt = ConcurrentHashMap<String, Long>()
+
+    /** How long nothing found is taken as the answer. A later play asks again. */
+    private const val EMPTY_ANSWER_MS = 60_000L
+
+    /**
+     * One search, and a second when the first came back with nothing quickly: a
+     * dropped request and a catalogue without the song look the same from here.
+     */
+    private suspend fun search(videoId: String, target: TrackMatcher.Target, quality: AudioQuality): SourceStream? {
+        if (!SourceResolver.canSubstituteForYouTube(quality) || target.title.isBlank() || target.isVideo) return null
+        val started = android.os.SystemClock.elapsedRealtime()
+        suspend fun ask(budgetMs: Long) = SourceResolver.bestForStart(
+            target = target,
+            quality = quality,
+            timeoutMs = budgetMs,
+            lengthOf = { youTubeLength(videoId) },
+        )
+        ask(LOOKUP_TIMEOUT_MS)?.let { return it }
+        val left = LOOKUP_TIMEOUT_MS - (android.os.SystemClock.elapsedRealtime() - started) - RETRY_DELAY_MS
+        if (left < RETRY_MIN_MS) return null
+        delay(RETRY_DELAY_MS)
+        return ask(minOf(left, RETRY_MAX_MS))
+    }
+
+    /** Lets a search that ended on its own limit hand its answer over. */
+    private const val ANSWER_MARGIN_MS = 500L
+    private const val RETRY_DELAY_MS = 400L
+    private const val RETRY_MIN_MS = 2_000L
+    private const val RETRY_MAX_MS = 5_000L
 
     /**
      * YouTube's runtimes for tracks queued without one, looked up for the
@@ -234,7 +274,7 @@ object DirectSourceGate {
      * only, one `next` call, no audio. Asked only for a track whose queue row
      * carried no duration — nearly every row in the app shows one, and that
      * figure rides in the playback URI already — and only alongside the addon
-     * search, so it costs no time of its own. See [SourceResolver.directStream].
+     * search, so it costs no time of its own. See [SourceResolver.bestForStart].
      */
     private suspend fun youTubeLength(videoId: String): Int? {
         knownLength(videoId)?.let { return it }
@@ -256,27 +296,4 @@ object DirectSourceGate {
 
     /** Well inside an addon search's time, which is what it runs beside. */
     private const val LENGTH_TIMEOUT_MS = 5_000L
-
-    /** The lookup for [videoId] if it is still going, past the point anyone waits for it. */
-    fun stillLooking(videoId: String): Deferred<SourceStream?>? = lookups[videoId]?.work
-
-    /**
-     * [videoId] is about to play from YouTube because the addons did not
-     * answer in time, so it gets the second look it would get with Direct
-     * Source Stream off. A lookup still running is handed over and swaps in
-     * when it lands; one that came back empty leaves the second look to search
-     * for itself.
-     *
-     * Called only once the YouTube URL is in hand, because that walk is what
-     * sets the bitrate a candidate has to beat.
-     */
-    fun startedOnYouTube(videoId: String, target: TrackMatcher.Target) {
-        val pending = QualityUpgrade.settledForLess(
-            mediaId = videoId,
-            target = target,
-            inFlight = stillLooking(videoId),
-            playing = NerdStats.pickedBitrateKbps(videoId)?.let { StreamFormat(kbps = it) },
-        )
-        if (!pending) NerdStats.onLosslessRaceEnd(videoId)
-    }
 }

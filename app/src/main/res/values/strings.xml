@@ -1603,6 +1603,7 @@
     <string name="quality_data_header">Estimated data for a 3-minute song</string>
     <string name="quality_data_note">Lossless streaming uses significantly more data. The real size varies from song to song.</string>
     <string name="quality_fallback_note">Each option is a maximum. If a song isn\'t available at that quality, the best one below it plays, and the player shows what you are really hearing.</string>
+    <string name="quality_only_low">\u201C%1$s\u201D was only found in low quality, so it wasn\'t played.</string>
     <string name="quality_kbps" translatable="false">%1$s %2$d kbps</string>
     <string name="quality_sources_note">AAC and ALAC play when your sources have them. When they don\'t, the closest format plays instead, such as Opus or FLAC, and nothing is converted to look better.</string>
     <string name="quality_standard_note">You had Standard before, so your songs still use about the same data. Tap High Quality to use more data for better sound.</string>

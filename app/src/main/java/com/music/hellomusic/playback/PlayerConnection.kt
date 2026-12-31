@@ -833,7 +833,7 @@ private fun Song.buildPlaybackItem(allowBridge: Boolean): MediaItem {
         OriginalVersion.isPinned(videoId) -> directYouTubeUri()
         // The same three fields, for the same reason, on the YouTube path: a
         // source ranked above YouTube gets offered this track before YouTube
-        // resolves it — see [SourceResolver.substituteForYouTube] — and that
+        // resolves it — see [SourceResolver.bestForStart] — and that
         // match is made on them, which the loader thread has no other way to
         // reach.
         else -> "hellomusic://watch?v=$videoId${matchQuery()}"
@@ -948,7 +948,7 @@ private fun Song.directYouTubeUri(): String =
  * Offered for any track that has one rather than only for a track a quality
  * upgrade has visibly swapped, because the swap is not the only way to end up
  * on a copy that is wrong. A source ranked above YouTube gets first refusal on
- * every track — see [SourceResolver.substituteForYouTube] — so a song can be
+ * every track — see [SourceResolver.bestForStart] — so a song can be
  * playing JioSaavn's or a module's idea of it from its very first second, with
  * nothing on screen having changed and nothing to undo. Those are precisely the
  * ones worth doubting: the match is made on title, artist and runtime, and a

@@ -21,7 +21,8 @@ import org.json.JSONObject
  * account. [LIKED_ID] is always there and always first.
  *
  * Tracks are held by [Song.localUri], the one thing about a file that the
- * folder, the player and a download all agree on. A track's row is kept whole
+ * folder, the player and a download all agree on. [LIKED_ID] also takes streamed
+ * songs liked while signed out, which have no file and go by their video id. A track's row is kept whole
  * so the page can be drawn without listing the device first; whether the file
  * is still there is asked when the page is read (see
  * [LocalMediaRepository.present]), not by rewriting the record.
@@ -67,7 +68,7 @@ object OfflinePlaylists {
 
     private val _liked = MutableStateFlow<Set<String>>(emptySet())
 
-    /** The [Song.localUri]s in [LIKED_ID], for a heart to be drawn without a scan. */
+    /** The keys of the songs in [LIKED_ID] — see [isLiked] — for a heart to be drawn without a scan. */
     val liked: StateFlow<Set<String>> = _liked.asStateFlow()
 
     fun init(context: Context, likedTitle: String) {
@@ -92,17 +93,22 @@ object OfflinePlaylists {
         return _playlists.value.firstOrNull { it.id == id }
     }
 
-    fun isLiked(song: Song): Boolean = song.localUri?.let { it in _liked.value } == true
+    /**
+     * Whether [song] is in [liked]. A file also answers for its streamed self,
+     * so a song liked while streaming stays liked once it is downloaded.
+     */
+    fun isLiked(song: Song, liked: Set<String> = _liked.value): Boolean =
+        song.key in liked || song.streamKey in liked
 
-    /** Likes or unlikes a device file; returns whether it is liked now. */
+    /** Likes or unlikes a song on this device; returns whether it is liked now. */
     fun toggleLike(song: Song): Boolean {
-        val key = song.localUri ?: return false
+        val keys = setOf(song.key, song.streamKey)
         var nowLiked = false
         mutate { list ->
-            nowLiked = key !in _liked.value
+            nowLiked = !isLiked(song)
             list.map { playlist ->
                 if (!playlist.isLiked) return@map playlist
-                val rest = playlist.songs.filterNot { it.localUri == key }
+                val rest = playlist.songs.filterNot { it.key in keys }
                 playlist.copy(songs = if (nowLiked) listOf(song.stored()) + rest else rest)
             }
         }
@@ -149,9 +155,9 @@ object OfflinePlaylists {
 
     fun remove(browseId: String, song: Song) {
         val id = browseId.removePrefix(PREFIX)
-        val key = song.localUri ?: return
+        val key = song.key
         mutate { list ->
-            list.map { if (it.id == id) it.copy(songs = it.songs.filterNot { s -> s.localUri == key }) else it }
+            list.map { if (it.id == id) it.copy(songs = it.songs.filterNot { s -> s.key == key }) else it }
         }
     }
 
@@ -177,8 +183,13 @@ object OfflinePlaylists {
         val liked = list.firstOrNull { it.isLiked } ?: OfflinePlaylist(LIKED_ID, likedTitle, emptyList())
         val ordered = listOf(liked.copy(title = likedTitle)) + list.filterNot { it.isLiked }
         _playlists.value = ordered
-        _liked.value = liked.songs.mapNotNullTo(HashSet()) { it.localUri }
+        _liked.value = liked.songs.mapTo(HashSet()) { it.key }
     }
+
+    private val Song.streamKey: String get() = "stream:$videoId"
+
+    /** What a song is held by: its file, or its video id when it has none. */
+    private val Song.key: String get() = localUri ?: streamKey
 
     /**
      * Only what playing and drawing a row needs. The queue fields a song picks
@@ -255,9 +266,9 @@ object OfflinePlaylists {
 
     private fun songFrom(obj: JSONObject): Song? {
         fun JSONObject.text(key: String): String? = if (isNull(key)) null else optString(key).takeIf { it.isNotEmpty() }
-        val uri = obj.text("localUri") ?: return null
+        val uri = obj.text("localUri")
         return Song(
-            videoId = obj.text("videoId") ?: uri,
+            videoId = obj.text("videoId") ?: uri ?: return null,
             title = obj.optString("title"),
             artist = obj.optString("artist"),
             thumbnailUrl = obj.text("thumbnailUrl"),
