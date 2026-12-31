@@ -1,0 +1,11 @@
+{
+  "id": "new-year-2027",
+  "startAt": "2027-01-01T00:00",
+  "endAt": "2027-01-03T00:00",
+  "title": "Happy New Year 2027!",
+  "message": "May your 2027 be full of music.",
+  "videoUrl": "https://raw.githubusercontent.com/dinesh-netha/hello-music/main/wishes/new-year-2027.mp4",
+  "imageUrl": null,
+  "notificationTitle": "Happy New Year 2027! 🎉",
+  "notificationText": "Hello Music has a wish for you. Tap to see it."
+}
