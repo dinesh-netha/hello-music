@@ -1314,7 +1314,20 @@ object SourceResolver {
         sameLengthSec: Int = SAME_RECORDING_SEC,
     ): List<Song> {
         val sameLength = matches.filter { TrackMatcher.withinSeconds(it, target, sameLengthSec) }
-        val eligible = sameLength.ifEmpty { matches }
+        val baseEligible = sameLength.ifEmpty { matches }
+        // Official release first (unless the user intentionally asked for an
+        // unofficial/alternate take such as slowed+reverb, bass-boosted, remix, or cover).
+        val intent = com.music.hellomusic.data.OfficialReleaseVerifier.detectUserIntent(target.title)
+        val eligible = if (intent.allowsUnofficial) {
+            baseEligible
+        } else {
+            val verifiedOrClean = baseEligible.filterNot { candidate ->
+                com.music.hellomusic.data.OfficialReleaseVerifier
+                    .evaluate(com.music.hellomusic.data.OfficialReleaseVerifier.ReleaseCandidate(song = candidate))
+                    .verdict == com.music.hellomusic.data.OfficialReleaseVerifier.VerificationVerdict.UNOFFICIAL_DETECTED
+            }
+            verifiedOrClean.ifEmpty { baseEligible }
+        }
         // The immersive mix goes first when the listener asked for immersive
         // audio and the device can decode it. This is not a quality rung and
         // is not competing with one: a catalogue may publish the Atmos mix as
