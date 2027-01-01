@@ -111,6 +111,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
@@ -220,6 +221,9 @@ private const val ARTIST_ROW_MAX_ITEMS = 5
 /** The room an artist's header takes, very slightly taller than it is wide. The photo itself is square. */
 private const val ARTIST_PHOTO_RATIO = 0.95f
 
+/** How tall the artist photo is against the room the header leaves for it. Set by hand on a phone. */
+private const val ARTIST_PHOTO_HEIGHT = ARTIST_PHOTO_RATIO * 738f / 720f
+
 /** The framed sleeve on a release page, as a fraction of the page width. */
 private const val SLEEVE_FRACTION = 0.76f
 
@@ -278,7 +282,11 @@ private val ARTIST_CONTENT_GUTTER = PAGE_GUTTER
 private val HEADER_DROP = 44.dp
 
 /** How far the artist name/logo and everything under it sit above the usual [HEADER_DROP]. */
-private val ARTIST_HEADER_LIFT = 64.dp
+private val ARTIST_HEADER_LIFT = 62.3.dp
+
+/** The room between the artist name/logo and the action row, and under that row. Set by hand on a phone. */
+private val ARTIST_ACTIONS_TOP = 8.dp
+private val ARTIST_ACTIONS_BOTTOM = 18.dp
 
 /** The artist action row: a large Play flanked by two smaller glass circles. */
 private val ARTIST_PLAY_BUTTON = 70.dp
@@ -489,6 +497,9 @@ fun DetailScreen(
     val opened = opener.opening
     val palette = rememberArtworkPalette(
         imageUrl = if (isArtist) opened?.url ?: artistPhoto else page.thumbnailUrl,
+        // Apple Music always grades artist pages on a deep dark cinematic canvas
+        // so the hero portrait dissolves seamlessly without a white or pastel seam.
+        dark = isArtist || MaterialTheme.colorScheme.background.luminance() < 0.5f,
         // Apple's colours are those of its clip, so only for a page playing it.
         keyColors = appleArt?.clipColors(canvasEnabled),
         hold = photoComing && opened == null,
@@ -618,11 +629,15 @@ fun DetailScreen(
                 page
             }
             val songs = if (awaitingPhoto) emptyList() else songs
-            // An artist's photograph dissolves into [ArtworkPalette.wash]; a
+            // An artist's photograph dissolves into [artistPageColor]; a
             // release's sleeve sits framed on one flat colour with nothing to
             // dissolve, so it takes the same [ArtworkPalette.background] the
             // bars at either end of the screen are already fading into.
-            val pageColor = if (isArtist) palette.wash else palette.background
+            val pageColor = if (isArtist) {
+                opened?.atmosphere?.background ?: artistPageColor(palette.wash)
+            } else {
+                palette.background
+            }
             BoxWithConstraints(Modifier.fillMaxSize().background(pageColor)) {
                 // Measured rather than read off the window. The player runs
                 // full-screen at every window size, so this page's own width in
@@ -653,7 +668,7 @@ fun DetailScreen(
                         palette = palette,
                         canvas = visibleCanvas,
                         artWidth = maxWidth,
-                        photoHeight = artHeight * ARTIST_PHOTO_RATIO,
+                        photoHeight = artHeight * ARTIST_PHOTO_HEIGHT,
                         motion = artworkMotion,
                         pullPx = { stretch.pullPx },
                         modifier = Modifier.matchParentSize(),
@@ -722,7 +737,8 @@ fun DetailScreen(
                         onShuffle = { onShuffle(songs) },
                         subscription = page.subscription?.takeIf { onToggleSubscription != null },
                         onToggleSubscription = onToggleSubscription,
-                        bottomSpace = 22.dp,
+                        topSpace = ARTIST_ACTIONS_TOP,
+                        bottomSpace = ARTIST_ACTIONS_BOTTOM,
                         // Apple's fill goes with its logo or its clip; beside
                         // the artist's own photograph alone it matches nothing.
                         playColor = appleArt
@@ -1588,7 +1604,7 @@ private fun ArtistHeader(
 
 /**
  * Everything on an artist page that is colour rather than words: the photo,
- * with its foot dissolved into the solid [ArtworkPalette.wash] the page is
+ * with its foot dissolved into the solid [artistPageColor] the page is
  * painted in. A release page has no such layer — its sleeve is framed.
  *
  * A layer of its own so the list can be scrolled over it rather than carry it.
@@ -1606,7 +1622,7 @@ private fun ArtistHeader(
  * where the device can. "Reduce dynamic blur" leaves only the fade.
  *
  * Towards its foot the picture melts: it goes out of focus and, below its own
- * edge, runs on as its reflection, behind the name, the buttons and the top of
+ * edge, its last row runs on, behind the name, the buttons and the top of
  * what follows, while the page's colour comes in evenly over it
  * ([DissolveLevels.drawFoot], [artistScrim]). All of that is blurred ahead of
  * time too. A clip has no such foot, nor has a page with blur turned off:
@@ -1652,10 +1668,27 @@ private fun PageBackground(
     }
     val opening = opener.opening
     val levels = opening?.levels.takeIf { blurStill }
+    val blurTuning by ArtistBlurTunerState.tuning.collectAsStateWithLifecycle()
+    var tunedLevels by remember(opening?.url, opening?.size) { mutableStateOf<DissolveLevels?>(null) }
+    var tunedTopBlur by remember(opening?.url, opening?.size) {
+        mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null)
+    }
+    LaunchedEffect(opening?.photo, opening?.size, blurStill, blurTuning) {
+        val photo = opening?.photo ?: return@LaunchedEffect
+        if (!blurStill || blurTuning == ArtistBlurTuning.DEFAULT) {
+            tunedLevels = null
+            tunedTopBlur = null
+            return@LaunchedEffect
+        }
+        delay(55)
+        tunedLevels = rebuildFootOverlay(photo, photoSize, backdrop.toArgb(), blurTuning)
+        tunedTopBlur = rebuildTopBlurOverlay(photo, photoSize, backdrop.toArgb(), blurTuning)
+    }
+    val activeFootLevels = tunedLevels ?: levels
     val firstLevel = if (canvas != null) CLIP_FIRST_LEVEL else 0
     // Not under a clip: a still blurred over the foot of a moving picture would
     // freeze the bottom of it into the wrong one.
-    val foot = levels.takeIf { canvas == null }
+    val foot = activeFootLevels.takeIf { canvas == null }
     // The picture, its melted foot and the page's colours come in over the same
     // moment, on the same curve. A picture that was there from the start is up
     // from the first frame, as its colours are.
@@ -1742,26 +1775,37 @@ private fun PageBackground(
                     .matchParentSize()
                     .drawWithCache {
                         val shown = melted.value
+                        val pageColor = opening?.atmosphere?.background ?: artistPageColor(palette.wash)
+                        val light = false
                         val scrim = Brush.verticalGradient(
                             colorStops = Array(SCRIM_STOPS + 1) { i ->
                                 val at = i / SCRIM_STOPS.toFloat()
-                                at to palette.wash.copy(alpha = artistScrim(at * ARTIST_FOOT_END, shown))
+                                at to pageColor.copy(alpha = artistScrim(at * ARTIST_FOOT_END, shown, light, blurTuning))
                             },
                         )
                         onDrawBehind {
                             val blur = motion.blurDp
                             if (levels != null) {
-                                if (foot != null && !levels.covers(blur)) levels.drawFoot(this, shown)
+                                if (foot != null && !levels.covers(blur)) foot.drawFoot(this, shown)
+                                tunedTopBlur?.let { topImg ->
+                                    if (!levels.covers(blur)) {
+                                        val topH = size.height * blurTuning.topBlurEndFrac.coerceIn(0.06f, 0.45f)
+                                        drawImage(
+                                            image = topImg,
+                                            dstSize = androidx.compose.ui.unit.IntSize(size.width.toInt(), topH.toInt().coerceAtLeast(1)),
+                                        )
+                                    }
+                                }
                                 levels.draw(this, blur, firstLevel)
                             }
                             drawRect(scrim)
                             // The picture moves by fractions of a pixel, and a last row
                             // only partly covered shows as a hairline across the page.
                             // This reaches just past it.
-                            drawRect(palette.wash, topLeft = Offset(0f, size.height - 1f), size = Size(size.width, 2f))
+                            drawRect(pageColor, topLeft = Offset(0f, size.height - 1f), size = Size(size.width, 2f))
                             // And the whole picture goes the same way as the page scrolls.
                             val covered = 1f - motion.opacity
-                            if (covered > 0f) drawRect(palette.wash, alpha = covered)
+                            if (covered > 0f) drawRect(pageColor, alpha = covered)
                         }
                     },
             )
@@ -1792,6 +1836,7 @@ private val MIN_DISSOLVE_TRAVEL = 96.dp
 private fun ActionRow(
     onPlay: () -> Unit,
     onShuffle: () -> Unit,
+    topSpace: Dp = 0.dp,
     bottomSpace: Dp = 22.dp,
     /** The artist header's subscribe state, or null where it isn't offered. */
     subscription: SubscriptionState? = null,
@@ -1802,6 +1847,7 @@ private fun ActionRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .padding(top = topSpace)
             .padding(horizontal = HEADER_GUTTER),
         horizontalArrangement = Arrangement.spacedBy(ARTIST_ACTION_GAP, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,
@@ -1812,6 +1858,7 @@ private fun ActionRow(
             onClick = onShuffle,
             haptic = Haptic.Resume,
             size = ARTIST_SIDE_BUTTON,
+            iconTint = Color.White,
         )
 
         PlayCircle(
@@ -1830,6 +1877,7 @@ private fun ActionRow(
                 onClick = { onToggleSubscription?.invoke() },
                 haptic = if (subscription.subscribed) Haptic.ToggleOff else Haptic.ToggleOn,
                 size = ARTIST_SIDE_BUTTON,
+                iconTint = Color.White,
             )
         } else {
             CircleIconButton(
@@ -1838,6 +1886,8 @@ private fun ActionRow(
                 onClick = {},
                 size = ARTIST_SIDE_BUTTON,
                 enabled = false,
+                preserveGlass = true,
+                iconTint = Color.White,
             )
         }
     }
@@ -1971,12 +2021,15 @@ private fun CircleIconButton(
      * Dimmed rather than dropped, so the row keeps its shape.
      */
     enabled: Boolean = true,
+    /** Keeps the full glass fill, rim, and icon contrast even when non-clickable. */
+    preserveGlass: Boolean = false,
+    iconTint: Color = MaterialTheme.colorScheme.onSurface,
 ) {
     val haptics = rememberHaptics()
     Box(
         modifier = Modifier
             .size(size)
-            .alpha(if (enabled) 1f else DISABLED_ACTION_ALPHA)
+            .alpha(if (enabled || preserveGlass) 1f else DISABLED_ACTION_ALPHA)
             .clip(CircleShape)
             .background(Color.White.copy(alpha = LIGHT_FILL_ALPHA), CircleShape)
             // The glass rim the floating bars wear, with Liquid Glass on. Rim
@@ -1992,7 +2045,7 @@ private fun CircleIconButton(
         Icon(
             imageVector = icon,
             contentDescription = contentDescription,
-            tint = MaterialTheme.colorScheme.onSurface,
+            tint = iconTint,
             modifier = Modifier.size(size * 0.44f),
         )
     }

@@ -79,6 +79,7 @@ import com.composables.sfsymbols.monochrome.SFPerson2BadgeGearshape
 import com.composables.sfsymbols.monochrome.SFPersonCropCircle
 import com.composables.sfsymbols.monochrome.SFPersonCropCircleBadgePlus
 import com.composables.sfsymbols.monochrome.SFPersonCropCircleFill
+import com.composables.sfsymbols.monochrome.SFPhoto
 import com.composables.sfsymbols.monochrome.SFPin
 import com.composables.sfsymbols.monochrome.SFPinFill
 import com.composables.sfsymbols.monochrome.SFPinSlash
@@ -193,6 +194,7 @@ object SfIcons {
     val Notes: ImageVector by lazy { bold(SfSymbols.Monochrome.SFTextAlignleft) }
     val Performance: ImageVector by lazy { bold(SfSymbols.Monochrome.SFGaugeWithDotsNeedle67percent) }
     val Person: ImageVector by lazy { bold(SfSymbols.Monochrome.SFPerson) }
+    val Photo: ImageVector by lazy { bold(SfSymbols.Monochrome.SFPhoto) }
     val PlayCircle: ImageVector by lazy { bold(SfSymbols.Monochrome.SFPlayCircle) }
     val PlaylistPlay: ImageVector by lazy { bold(SfSymbols.Monochrome.SFMusicNoteList) }
     val RadioButtonChecked: ImageVector by lazy { bold(SfSymbols.Monochrome.SFRecordCircle) }

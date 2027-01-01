@@ -320,8 +320,7 @@ object SourceRegistry {
      * question, and when it may be fetched is
      * [AppSettings.wifiOnlyDownloads][com.music.hellomusic.data.settings.AppSettings.wifiOnlyDownloads]'s.
      */
-    fun activeForPlayback(): List<MusicSource> {
-        val ceiling = AppSettings.effectiveAudioQuality
+    fun activeForPlayback(ceiling: AudioQuality = AppSettings.effectiveAudioQuality): List<MusicSource> {
         return active().filter { ceiling.permits(it.kind) }
     }
 

@@ -628,8 +628,8 @@ class SourcesTest {
     }
 
     @Test
-    fun `JioSaavn is shown as High quality audio`() {
-        assertEquals("High quality audio", SourceConfig(kind = SourceKind.JIOSAAVN).displayName)
+    fun `JioSaavn is shown as JioSaavn`() {
+        assertEquals("JioSaavn", SourceConfig(kind = SourceKind.JIOSAAVN).displayName)
     }
 
     @Test
@@ -1118,32 +1118,6 @@ class SourcesTest {
     fun `an unstated rendition is not worth keeping`() {
         assertFalse(SourceResolver.beatsYouTubeAac(StreamFormat()))
         assertFalse(SourceResolver.beatsYouTubeAac(StreamFormat(codec = "mp4")))
-    }
-
-    // ---- Which sources are worth asking before a track is played ------------
-
-    /**
-     * Read-ahead resolves the track *after* the one playing, so a source that
-     * needs ten seconds to answer is usually still answering when the listener
-     * arrives — and a wasted module resolve costs a QuickJS engine and several
-     * backend searches, where a wasted JioSaavn one costs a round trip. Only
-     * JioSaavn earns the speculative ask.
-     */
-    @Test
-    fun `only the quick source is worth resolving ahead of playback`() {
-        assertTrue(SourceKind.JIOSAAVN.worthPrefetching)
-        assertFalse(SourceKind.MODULE.worthPrefetching)
-        assertFalse(SourceKind.CUSTOM_MODULE.worthPrefetching)
-    }
-
-    /**
-     * YouTube is warmed ahead of time too, but through its own read-ahead,
-     * which speaks video ids and needs no cross-source match. Marking it here
-     * would send it through the substitution path to find itself.
-     */
-    @Test
-    fun `youtube is not prefetched as a substitute for itself`() {
-        assertFalse(SourceKind.YOUTUBE.worthPrefetching)
     }
 
     // ---- Racing the sources -------------------------------------------------

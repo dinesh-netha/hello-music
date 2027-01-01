@@ -13,6 +13,10 @@ import io.ktor.client.statement.bodyAsText
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.serialization.kotlinx.json.json
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -115,6 +119,57 @@ data class RawSongsResponse(
 internal fun prioritizeExplicit(songs: List<RawSongItem>): List<RawSongItem> =
     songs.sortedByDescending { it.isExplicit }
 
+@Serializable
+data class RawAlbumItem(
+    val id: String = "",
+    val title: String = "",
+)
+
+@Serializable
+data class RawAlbumSearchResponse(
+    val results: List<RawAlbumItem> = emptyList()
+)
+
+@Serializable
+data class RawAlbumDetails(
+    val list: List<RawSongItem> = emptyList()
+)
+
+/** JioSaavn writes `&quot;` and friends into its titles and credits. */
+internal fun decodeSaavnText(text: String): String =
+    if ('&' !in text) text
+    else text.replace("&quot;", "\"").replace("&#039;", "'").replace("&#39;", "'")
+        .replace("&lt;", "<").replace("&gt;", ">").replace("&amp;", "&")
+
+private val SAAVN_BRACKETS = Regex("[(\\[].*?[)\\]]")
+private val SAAVN_SPLIT = Regex("[^\\p{L}\\p{M}\\p{N}]+")
+
+internal fun saavnWords(text: String): List<String> =
+    decodeSaavnText(text).lowercase().replace(SAAVN_BRACKETS, " ").split(SAAVN_SPLIT).filter { it.isNotBlank() }
+
+/**
+ * Puts the songs of several albums in the order a song search for [query] would
+ * have: those whose whole title was asked for first, longest title first, then
+ * the rest as listed. Ordering only; which one is the right recording is the
+ * caller's question.
+ */
+internal fun orderAlbumSongs(songs: List<RawSongItem>, query: String): List<RawSongItem> {
+    val asked = saavnWords(query).toSet()
+    return songs.distinctBy { it.id }.sortedByDescending { song ->
+        // "Hukum - Tamil": the language is the listing's, not the song's.
+        val words = saavnWords(song.title.substringBefore(" - "))
+        if (words.isNotEmpty() && asked.containsAll(words)) words.size else 0
+    }
+}
+
+/** Albums named exactly [album] first, then the order they were found in. */
+internal fun orderAlbums(found: List<RawAlbumItem>, album: String?): List<RawAlbumItem> {
+    val wanted = album?.let(::saavnWords).orEmpty()
+    val distinct = found.filter { it.id.isNotBlank() }.distinctBy { it.id }
+    if (wanted.isEmpty()) return distinct
+    return distinct.sortedByDescending { saavnWords(it.title.substringBefore(" - ")) == wanted }
+}
+
 object JioSaavnService {
     private const val TAG = "HelloMusic"
     
@@ -182,7 +237,90 @@ object JioSaavnService {
         return selectBestSaavnStream(decryptedUrl, supports320)
     }
 
-    suspend fun searchSongs(query: String): List<RawSongItem> = runCatching {
+    /**
+     * Songs matching [query], from the song search or, when that has nothing,
+     * out of the albums that match.
+     *
+     * The song search has been seen to answer every query with an empty list
+     * while the album search and the albums themselves went on working
+     * (2026-12-31), which read as JioSaavn holding no song at all.
+     *
+     * @param album the release the song is on, where the caller knows it. A film
+     *   song's album rarely carries the song's name, so it is asked for as well.
+     */
+    suspend fun searchSongs(query: String, album: String? = null): List<RawSongItem> =
+        directSongs(query).ifEmpty { songsFromAlbums(query, album) }
+
+    private suspend fun songsFromAlbums(query: String, album: String?): List<RawSongItem> = coroutineScope {
+        val albumQuery = album?.let(::saavnWords)?.joinToString(" ")?.takeIf { it.isNotBlank() }
+        val found = listOfNotNull(albumQuery, query).distinct()
+            .map { async { albumsFor(it) } }
+            .awaitAll()
+        // Alternated, so neither search's list pushes the other's best out.
+        val mixed = (0 until ALBUM_RESULTS).flatMap { i -> found.mapNotNull { it.getOrNull(i) } }
+        val songs = orderAlbums(mixed, album).take(ALBUMS_OPENED)
+            .map { async { albumSongs(it.id) } }
+            .awaitAll()
+            .flatten()
+        TrackLog.d(TAG, "Saavn song search was empty; ${songs.size} songs found through albums")
+        orderAlbumSongs(songs, query)
+    }
+
+    private suspend fun albumsFor(query: String): List<RawAlbumItem> = guarded("album search") {
+        val response = client.get("") {
+            parameter("__call", "search.getAlbumResults")
+            parameter("_format", "json")
+            parameter("_marker", "0")
+            parameter("api_version", "4")
+            parameter("ctx", "web6dot0")
+            parameter("q", query)
+            parameter("p", "1")
+            parameter("n", ALBUM_RESULTS.toString())
+        }
+        if (response.status != HttpStatusCode.OK) return@guarded emptyList()
+        json.decodeFromString<RawAlbumSearchResponse>(response.bodyAsText()).results
+    }
+
+    /** Albums already opened: a queue playing one album asks for it once a song. */
+    private val openedAlbums = java.util.Collections.synchronizedMap(
+        object : LinkedHashMap<String, List<RawSongItem>>(16, 0.75f, true) {
+            override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, List<RawSongItem>>?) =
+                size > ALBUMS_KEPT
+        },
+    )
+
+    private suspend fun albumSongs(albumId: String): List<RawSongItem> {
+        openedAlbums[albumId]?.let { return it }
+        val songs = guarded("album $albumId") {
+            val response = client.get("") {
+                parameter("__call", "content.getAlbumDetails")
+                parameter("_format", "json")
+                parameter("_marker", "0")
+                parameter("api_version", "4")
+                parameter("ctx", "web6dot0")
+                parameter("albumid", albumId)
+            }
+            if (response.status != HttpStatusCode.OK) return@guarded emptyList()
+            json.decodeFromString<RawAlbumDetails>(response.bodyAsText()).list
+        }
+        if (songs.isNotEmpty()) openedAlbums[albumId] = songs
+        return songs
+    }
+
+    private suspend fun <T> guarded(what: String, block: suspend () -> List<T>): List<T> = try {
+        block()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        TrackLog.w(TAG, "Saavn $what error: ${e.message}")
+        emptyList()
+    }
+
+    private const val ALBUM_RESULTS = 10
+    private const val ALBUMS_OPENED = 5
+    private const val ALBUMS_KEPT = 40
+
+    private suspend fun directSongs(query: String): List<RawSongItem> = runCatching {
         val response = client.get("") {
             parameter("__call", "search.getResults")
             parameter("_format", "json")
@@ -202,6 +340,7 @@ object JioSaavnService {
         val body = json.decodeFromString<RawSearchResponse>(response.bodyAsText())
         body.results
     }.getOrElse {
+        if (it is CancellationException) throw it
         TrackLog.w(TAG, "Saavn search error: ${it.message}")
         emptyList()
     }

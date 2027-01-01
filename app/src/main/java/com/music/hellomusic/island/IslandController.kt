@@ -34,6 +34,7 @@ import com.music.hellomusic.data.model.LikeStatus
 import com.music.hellomusic.data.model.Song
 import com.music.hellomusic.data.YtMusicRepository
 import com.music.hellomusic.data.settings.AppSettings
+import com.music.hellomusic.ui.lockscreen.LockScreenController
 import com.music.hellomusic.playback.PlayerDeepLink
 import com.music.hellomusic.playback.audio.LevelMeter
 import com.music.hellomusic.playback.smart.LyricsAutoTiming
@@ -184,6 +185,7 @@ internal class IslandController(
                 AppSettings.reduceDynamicBlur,
                 AppSettings.reduceAnimation,
                 LikeState.overrides,
+                LockScreenController.visible,
             ).collect { refresh() }
         }
         refresh()
@@ -229,8 +231,7 @@ internal class IslandController(
 
         val wanted = live && AppSettings.dynamicIsland.value
         val allowed = wanted && (IslandPermission.granted.value || IslandPermission.refresh(context))
-        if (wanted && !allowed && appOpen) IslandPermission.offerOnce()
-        if (!allowed || (appOpen && !AppSettings.dynamicIslandInApp.value)) return hide()
+        if (!allowed || LockScreenController.isVisible || (appOpen && !AppSettings.dynamicIslandInApp.value)) return hide()
 
         val overlay = ready() ?: return
         val screen = screen ?: return

@@ -16,13 +16,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.core.content.ContextCompat
-import com.music.hellomusic.island.IslandPermission
 import com.music.hellomusic.ui.components.ConfirmationAlert
 import dev.chrisbanes.haze.HazeState
 
 /**
  * Prompts once per app session when opening the app if runtime permissions
- * (Notifications, Audio/Storage, Bluetooth) or "Display over other apps" are missing.
+ * (Notifications, Audio/Storage, Bluetooth) are missing.
  */
 @Composable
 internal fun StartupPermissionsPrompt(hazeState: HazeState) {
@@ -35,7 +34,6 @@ internal fun StartupPermissionsPrompt(hazeState: HazeState) {
         ActivityResultContracts.RequestMultiplePermissions(),
     ) {
         showRuntimeDialog = false
-        IslandPermission.offerOnLaunch(context)
     }
 
     LaunchedEffect(Unit) {
@@ -45,8 +43,6 @@ internal fun StartupPermissionsPrompt(hazeState: HazeState) {
         if (missing.isNotEmpty()) {
             missingPermissions = missing
             showRuntimeDialog = true
-        } else {
-            IslandPermission.offerOnLaunch(context)
         }
     }
 
@@ -62,7 +58,6 @@ internal fun StartupPermissionsPrompt(hazeState: HazeState) {
             },
             onDismiss = {
                 showRuntimeDialog = false
-                IslandPermission.offerOnLaunch(context)
             },
         )
     }

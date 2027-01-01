@@ -14,19 +14,14 @@ import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.foundation.shape.GenericShape
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.animation.shrinkVertically
-import androidx.compose.animation.expandVertically
 import dev.chrisbanes.haze.HazeState
 import androidx.compose.runtime.CompositionLocalProvider
 import com.music.hellomusic.ui.components.LocalMenuAnchorId
 import com.music.hellomusic.ui.components.MenuAnchor
 import com.music.hellomusic.ui.components.liveMenuFrost
 import com.music.hellomusic.ui.components.MenuFrostDark
-import com.music.hellomusic.playback.PlaybackPosition
 import androidx.compose.ui.semantics.Role
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
-import androidx.compose.animation.AnimatedVisibility
 
 import org.jetbrains.compose.resources.DrawableResource
 import androidx.compose.animation.animateContentSize
@@ -63,6 +58,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.ui.draw.alpha
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.delay
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -95,6 +91,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
@@ -640,10 +637,8 @@ private fun NerdStatsLines(song: Song) {
  * "Best Part": a glass pill on the artwork that skips to the part of the song
  * people replay most, or failing that to its chorus.
  *
- * Offered only while it is still ahead: once the playhead has reached the best
- * part, by the button or by just listening, it goes for the rest of the track.
- * A track with no best part known (no replay curve, no synced lyrics to find a
- * chorus in) never shows it, rather than guessing.
+ * Always there, wherever the playhead is, so it can be pressed again and again.
+ * Pressed before the best part is known, it skips as soon as the answer is in.
  *
  * The same material as the ⋯ menu: its frost, blurring the player under it,
  * with a light rim to read as glass over the artwork.
@@ -651,7 +646,6 @@ private fun NerdStatsLines(song: Song) {
 @Composable
 internal fun BestPartPill(
     song: Song,
-    position: PlaybackPosition,
     /** Blurred under the pill: the player's own haze. Null draws it flat. */
     hazeState: HazeState?,
     onSeek: (Long) -> Unit,
@@ -664,99 +658,67 @@ internal fun BestPartPill(
     overlayOpen: () -> Boolean = { false },
 ) {
     val enabled by PlayerSettings.showBestPart.collectAsStateWithLifecycle()
-    if (!enabled) return
-    val start by produceState<Long?>(null, song.videoId) {
-        value = runCatching { PlayerPlatform.host.bestPartMs(song) }.getOrNull()
+    if (!enabled || !PlayerPlatform.host.offersBestPart) return
+    // Keyed by the track, so a press can never use the last song's answer.
+    var start by remember(song.videoId) { mutableStateOf<Long?>(null) }
+    var pressedEarly by remember(song.videoId) { mutableStateOf(false) }
+    val seek by rememberUpdatedState(onSeek)
+    LaunchedEffect(song.videoId) {
+        val at = runCatching { PlayerPlatform.host.bestPartMs(song) }.getOrNull()
+        ensureActive()
+        start = at
+        if (at != null && pressedEarly) seek(at)
+        pressedEarly = false
     }
-    // Remembered per track: having been heard is what puts the button away.
-    var heard by remember(song.videoId) { mutableStateOf(false) }
-    val at = start
-    // Read through derivedStateOf, so the pill recomposes as the playhead
-    // crosses the best part, not on every tick of it.
-    val ahead by remember(at, position) {
-        derivedStateOf { at != null && position.positionMs < at - AHEAD_SLACK_MS }
-    }
-    val reaching by remember(at, position) {
-        // Only a playhead inside the best part counts as hearing it. Further on
-        // is a reading left over from the last track, or a skip past it, and
-        // the button should come back for a seek to before it.
-        derivedStateOf { at != null && position.positionMs in (at - AHEAD_SLACK_MS)..(at + HEARD_WINDOW_MS) }
-    }
-    LaunchedEffect(reaching) { if (reaching) heard = true }
-
-    // Not while Automix is mixing into the next track: what is ahead then is
-    // the next song, not this one's best part.
-    val mixing by PlayerSettings.smartMixInProgress.collectAsStateWithLifecycle()
 
     val haptics = rememberHaptics()
     val reduceDynamicBlur by PlayerSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
     val autoMixHold = rememberAutoMixFrostHold()
-    AnimatedVisibility(
-        visible = at != null && ahead && !heard && !mixing,
-        // A fade either way. The room it takes opens and closes around the
-        // fade, so the stats over it glide instead of jumping.
-        enter = expandVertically(tween(BEST_PART_FADE_MS)) +
-            fadeIn(tween(BEST_PART_FADE_MS, delayMillis = BEST_PART_FADE_MS / 2)),
-        exit = fadeOut(tween(BEST_PART_FADE_MS)) +
-            shrinkVertically(tween(BEST_PART_FADE_MS, delayMillis = BEST_PART_FADE_MS / 2)),
-        modifier = modifier,
-    ) {
-        val shape = CircleShape
-        val label = stringResource(Res.string.best_part)
-        val description = stringResource(Res.string.best_part_description)
-        val chrome = LocalPlayerChrome.current
-        Box(
-            modifier = Modifier
-                .padding(top = 8.dp)
-                .clip(shape)
-                .glassFrost(hazeState, flat = reduceDynamicBlur || overlayOpen() || autoMixHold())
-                .clickable(role = Role.Button) {
-                    val target = at ?: return@clickable
-                    haptics.play(Haptic.Tap)
-                    heard = true
-                    onSeek(target)
-                }
-                .semantics { contentDescription = description },
-        ) {
-            // The star and ⋯ discs' own fill over the frost, so the three
-            // read as one material, then the rim over both.
-            Box(
-                Modifier
-                    .matchParentSize()
-                    .vibrantChrome(chrome)
-                    .background(discFill(chrome)),
-            )
-            Box(Modifier.matchParentSize().glassRim(shape))
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.padding(start = 12.dp, end = 15.dp, top = 7.dp, bottom = 7.dp),
-            ) {
-                Icon(
-                    imageVector = HelloMusicIcons.MusicNote,
-                    contentDescription = null,
-                    tint = Color.White,
-                    modifier = Modifier.size(15.dp),
-                )
-                Spacer(Modifier.width(6.dp))
-                Text(
-                    text = label,
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.W700,
-                    color = Color.White,
-                    maxLines = 1,
-                )
+    val shape = CircleShape
+    val label = stringResource(Res.string.best_part)
+    val description = stringResource(Res.string.best_part_description)
+    val chrome = LocalPlayerChrome.current
+    Box(
+        modifier = modifier
+            .padding(top = 8.dp)
+            .clip(shape)
+            .glassFrost(hazeState, flat = reduceDynamicBlur || overlayOpen() || autoMixHold())
+            .clickable(role = Role.Button) {
+                haptics.play(Haptic.Tap)
+                start?.let(onSeek) ?: run { pressedEarly = true }
             }
+            .semantics { contentDescription = description },
+    ) {
+        // The star and ⋯ discs' own fill over the frost, so the three
+        // read as one material, then the rim over both.
+        Box(
+            Modifier
+                .matchParentSize()
+                .vibrantChrome(chrome)
+                .background(discFill(chrome)),
+        )
+        Box(Modifier.matchParentSize().glassRim(shape))
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.padding(start = 12.dp, end = 15.dp, top = 7.dp, bottom = 7.dp),
+        ) {
+            Icon(
+                imageVector = HelloMusicIcons.MusicNote,
+                contentDescription = null,
+                tint = Color.White,
+                modifier = Modifier.size(15.dp),
+            )
+            Spacer(Modifier.width(6.dp))
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.W700,
+                color = Color.White,
+                maxLines = 1,
+            )
         }
     }
 }
-
-/** Just short of the best part already counts as there, so the pill doesn't flash back on a late reading. */
-private const val AHEAD_SLACK_MS = 400L
-
-/** How far into the best part a playhead still counts as having heard it. */
-private const val HEARD_WINDOW_MS = 20_000L
-
-private const val BEST_PART_FADE_MS = 280
 
 /** Thinner than the menu's slab, so the glass reads as glass over the artwork. */
 private const val GLASS_SLAB_ALPHA = 0.38f
@@ -1083,7 +1045,7 @@ private const val SCRUBBER_LABELS_DODGED = true
 /** The volume bar's two speakers, drawn as the bottom row's glyphs are. */
 @Composable
 @ReadOnlyComposable
-private fun brightRowInk(): Color = when {
+internal fun brightRowInk(): Color = when {
     !BOTTOM_ROW_BRIGHT -> VibrantChromeInk
     LocalChromeSoftened.current -> SoftenedChromeInk
     else -> BrightChromeInk
@@ -1092,7 +1054,7 @@ private fun brightRowInk(): Color = when {
 /** [BrightChromeInk] a touch down, about 2.75x, for [LocalChromeSoftened]. */
 private val SoftenedChromeInk = Color(0xFFA2A2A2)
 
-private fun Modifier.brightRowChrome(chrome: Boolean): Modifier = vibrantChrome(chrome)
+internal fun Modifier.brightRowChrome(chrome: Boolean): Modifier = vibrantChrome(chrome)
 
 /**
  * The seek and volume bars dodged as the bottom row's glyphs are, rather than
@@ -1118,11 +1080,11 @@ private fun sliderChromeInk(): Color =
 private const val SLIDER_TRACK_ALPHA = 0.6f
 
 /** Played, unplayed and the Automix window, in the bars' ink. */
-private data class SliderInk(val active: Color, val inactive: Color, val marker: Color)
+internal data class SliderInk(val active: Color, val inactive: Color, val marker: Color)
 
 /** Null where the bars are drawn as they always were. */
 @Composable
-private fun sliderInk(): SliderInk? =
+internal fun sliderInk(): SliderInk? =
     if (LocalPlayerChrome.current && SLIDERS_DODGED) {
         SliderInk(
             active = sliderChromeInk(),
@@ -1307,7 +1269,7 @@ internal fun Modifier.glassRim(shape: Shape): Modifier = border(
  * glyphs like fast-forward and the queue list.
  */
 @Composable
-private fun TransportGlyph(
+internal fun TransportGlyph(
     icon: DrawableResource,
     contentDescription: String,
     size: androidx.compose.ui.unit.Dp,
@@ -1403,7 +1365,7 @@ private val PLAYER_PRESS_CIRCLE_DIAMETER = 60.dp
  * The skip glyphs are drawn a little flatter than they are wide, so the pair
  * reads lower and longer next to the play button without losing any width.
  */
-private const val PLAYER_SKIP_HEIGHT_SCALE = 0.85f
+internal const val PLAYER_SKIP_HEIGHT_SCALE = 0.85f
 
 private val BOTTOM_ACTION_SIZE = 44.dp
 
@@ -1832,7 +1794,7 @@ private fun rememberPartyBadge(): PartyBadge {
 }
 
 @Composable
-private fun BottomGlyph(
+internal fun BottomGlyph(
     icon: ImageVector?,
     contentDescription: String,
     onClick: () -> Unit,

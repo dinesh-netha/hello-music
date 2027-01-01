@@ -17,31 +17,64 @@ import java.util.concurrent.TimeUnit
  * file's size can, because a file has to be big enough to hold the audio it
  * claims to.
  *
- * Only Direct Source Stream asks — see [SourceResolver.directStream]. Every
- * other path that puts an addon's copy under the listener auditions it first,
- * and the audition reads the decoded runtime, which is the better evidence and
- * makes this unnecessary there.
+ * Asked before a song starts — see [SourceResolver.bestForStart]. An upgrade
+ * the listener asks for by hand is auditioned instead, and the audition reads
+ * the decoded runtime, which is the better evidence.
  */
 internal object StreamLengthProbe {
 
     /**
      * The file's total size in bytes, or null when the server will not say.
      *
-     * One ranged GET for a single byte, which every server that streams audio
+     * One ranged GET for the first few bytes, which every server that streams audio
      * has to support for seeking, and which answers the total in
      * `Content-Range`. A server that ignores the range answers 200 with the
      * whole file's `Content-Length`; the body is closed unread.
      */
-    suspend fun bytesOf(stream: SourceStream): Long? = withContext(Dispatchers.IO) {
+    suspend fun bytesOf(stream: SourceStream): Long? = probe(stream)?.bytes
+
+    /** What a stream's server said when asked for its opening bytes. */
+    class Probe(val code: Int, val bytes: Long?, val head: ByteArray) {
+        /** The server has the request and will not serve the file, so neither will playback. */
+        val refused: Boolean get() = code == 401 || code == 403 || code == 404 || code == 410
+    }
+
+    /** The last few answers, so the size check and the codec check cost one request between them. */
+    private val recent = object : LinkedHashMap<String, Probe>(16, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Probe>?) = size > RECENT_KEPT
+    }
+
+    /** Opens [stream] for its first bytes, or null when the server could not be asked. */
+    suspend fun probe(stream: SourceStream): Probe? {
+        synchronized(recent) { recent[stream.url] }?.let { return it }
+        return ask(stream)?.also { synchronized(recent) { recent[stream.url] = it } }
+    }
+
+    /**
+     * The lossy codec [head] plainly belongs to, or null when it could be
+     * lossless. MP4, Ogg, Matroska and an ID3 tag can each hold either, so
+     * only bare MP3 and AAC frames are called.
+     */
+    fun lossyCodecOf(head: ByteArray): String? {
+        if (head.size < 2 || head[0].toInt() and 0xFF != 0xFF) return null
+        val second = head[1].toInt() and 0xFF
+        return when {
+            second and 0xF6 == 0xF0 -> "aac"
+            second and 0xE0 == 0xE0 && second and 0x06 != 0 -> "mp3"
+            else -> null
+        }
+    }
+
+    private suspend fun ask(stream: SourceStream): Probe? = withContext(Dispatchers.IO) {
         try {
             val request = Request.Builder()
                 .url(stream.url)
                 .apply { stream.headers.forEach { (name, value) -> header(name, value) } }
-                .header("Range", "bytes=0-0")
+                .header("Range", "bytes=0-${HEAD_BYTES - 1}")
                 .get()
                 .build()
             client.newCall(request).execute().use { response ->
-                when (response.code) {
+                val total = when (response.code) {
                     206 -> response.header("Content-Range")
                         ?.substringAfterLast('/')
                         ?.trim()
@@ -49,6 +82,8 @@ internal object StreamLengthProbe {
                     200 -> response.header("Content-Length")?.toLongOrNull()
                     else -> null
                 }?.takeIf { it > 0 }
+                val head = if (response.isSuccessful) response.peekBody(HEAD_BYTES).bytes() else ByteArray(0)
+                Probe(response.code, total, head)
             }
         } catch (e: Exception) {
             // Unmeasured is not short. Cancellation included: the caller's
@@ -99,4 +134,6 @@ internal object StreamLengthProbe {
     }
 
     private const val PROBE_TIMEOUT_SEC = 4L
+    private const val HEAD_BYTES = 16L
+    private const val RECENT_KEPT = 32
 }

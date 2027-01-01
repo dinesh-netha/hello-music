@@ -125,7 +125,10 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.music.hellomusic.auth.DiscordLoginScreen
 import com.music.hellomusic.auth.SpotifyLoginScreen
@@ -168,8 +171,6 @@ import com.music.hellomusic.data.library.PinnedItem
 import com.music.hellomusic.data.library.toSong
 import com.music.hellomusic.data.settings.BitPerfectMode
 import com.music.hellomusic.ui.AddonBlockedAlert
-import com.music.hellomusic.island.IslandPermission
-import com.music.hellomusic.ui.IslandPermissionAlert
 import com.music.hellomusic.data.settings.ThemeMode
 import com.music.hellomusic.ui.components.AccountProfileSelector
 import com.music.hellomusic.ui.components.DacVolumeHud
@@ -480,6 +481,15 @@ class MainActivity : AppCompatActivity() {
             runCatching {
                 if (AppIcon.current(applicationContext) != AppIcon.Default) {
                     AppIcon.apply(applicationContext, AppIcon.Default)
+                }
+            }
+        }
+        // Here as well as at boot: the phone may have refused it then, and the
+        // access it needs may have been granted only now.
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                com.music.hellomusic.data.wallpaper.LockWallpaper.config.collect {
+                    if (it.active) com.music.hellomusic.ui.lockscreen.LockWallpaperService.startIfWanted(this@MainActivity)
                 }
             }
         }
@@ -1098,20 +1108,25 @@ private fun HelloMusicApp(
     var detailSearching by rememberSaveable(topDetail?.browseId) { mutableStateOf(false) }
     val likeStatuses by viewModel.likeStatuses.collectAsStateWithLifecycle()
     // A device file's heart is the device's Liked playlist, not a YouTube
-    // rating: the file has no identity there to rate. One rule for every
+    // rating: the file has no identity there to rate. Signed out, a streamed
+    // song's is too, there being no account to rate it with. One rule for every
     // surface that draws a heart — the player and the track menu alike.
     val offlineLiked by OfflinePlaylists.liked.collectAsStateWithLifecycle()
     val offlinePlaylists by OfflinePlaylists.playlists.collectAsStateWithLifecycle()
     val offlinePlaylistGroups = remember(offlinePlaylists) { offlinePlaylists.map { it.toGroup() } }
     val likeStatusOf: (Song) -> LikeStatus = { song ->
-        val uri = song.localUri
         when {
-            uri != null -> if (uri in offlineLiked) LikeStatus.LIKE else LikeStatus.INDIFFERENT
+            song.localUri != null || !signedIn ->
+                if (OfflinePlaylists.isLiked(song, offlineLiked)) LikeStatus.LIKE else LikeStatus.INDIFFERENT
             else -> likeStatuses[song.videoId] ?: LikeStatus.INDIFFERENT
         }
     }
     val toggleLikeOf: (Song) -> Unit = { song ->
-        if (song.localUri != null) OfflinePlaylists.toggleLike(song) else viewModel.toggleLike(song.videoId)
+        if (song.localUri != null || !signedIn) {
+            OfflinePlaylists.toggleLike(song)
+        } else {
+            viewModel.toggleLike(song.videoId)
+        }
     }
     // Which tracks are being held on YouTube's own upload, so the player's menu
     // offers the way back out of a revert rather than the revert again.
@@ -2588,7 +2603,7 @@ private fun HelloMusicApp(
         keyColors = detailApple?.clipColors(detailClips),
         // The bars take an artist's colours as their picture goes up, with the page.
         hold = topDetail?.type == BrowseType.ARTIST && topArtistPhoto == null,
-        dark = darkTheme,
+        dark = (topDetail?.type == BrowseType.ARTIST) || darkTheme,
     )
 
     // One set of numbers for the page, the stories and the shared picture, so
@@ -2747,7 +2762,6 @@ private fun HelloMusicApp(
             repeatMode = player.repeatMode,
             shuffleEnabled = shuffleEnabled,
             autoplayEnabled = autoplayEnabled,
-            signedIn = signedIn,
             likeStatus = likeStatusOf(song),
             onToggleLike = { toggleLikeOf(song) },
             // The service owns both the queue and the Shuffle state. Keeping
@@ -3353,6 +3367,10 @@ private fun HelloMusicApp(
                             DynamicIslandSettingsScreen(
                                 contentPadding = listPadding,
                             )
+                        } else if (pageRoute == AppRoute.Wallpaper) {
+                            com.music.hellomusic.ui.screens.WallpaperSettingsScreen(
+                                contentPadding = listPadding,
+                            )
                         } else if (pageRoute is AppRoute.SettingsChoice) {
                             SettingsChoicePage(
                                 choice = pageRoute.choice,
@@ -3368,7 +3386,13 @@ private fun HelloMusicApp(
                             // one screen, each showing its own share of the rows.
                             SettingsScreen(
                                 section = (pageRoute as? AppRoute.SettingsSection)?.category,
-                                onOpenSection = { navigator.push(AppRoute.SettingsSection(it)) },
+                                onOpenSection = {
+                                    // Wallpaper has a page of its own rather than rows of this one.
+                                    navigator.push(
+                                        if (it == com.music.hellomusic.ui.screens.SettingsCategory.WALLPAPER) AppRoute.Wallpaper
+                                        else AppRoute.SettingsSection(it),
+                                    )
+                                },
                                 onOpenChoice = { navigator.push(AppRoute.SettingsChoice(it)) },
                                 windowWidth = windowWidth,
                                 signedIn = signedIn,
@@ -3999,7 +4023,12 @@ private fun HelloMusicApp(
                         detail.type == BrowseType.ARTIST) &&
                     !isLocalDetail
                 val chromePageColor = if (isDetailVisible) {
-                    detailPalette.background
+                    if (detail?.type == BrowseType.ARTIST) {
+                        com.music.hellomusic.ui.screens.ArtistOpenings.atmosphereOn(detail.browseId)?.background
+                            ?: com.music.hellomusic.ui.screens.artistPageColor(detailPalette.wash)
+                    } else {
+                        detailPalette.background
+                    }
                 } else {
                     MaterialTheme.colorScheme.background
                 }
@@ -4091,6 +4120,7 @@ private fun HelloMusicApp(
                     is AppRoute.SettingsChoice -> stringResource(route.choice.title)
                     AppRoute.EqualizerPresets -> stringResource(R.string.equalizer_preset)
                     AppRoute.DynamicIslandSettings -> stringResource(R.string.dynamic_island)
+                    AppRoute.Wallpaper -> stringResource(R.string.wallpaper)
                     AppRoute.Replay -> stringResource(R.string.replay)
                     null -> when {
                         detail != null && detailActiveShelf != null -> detailActiveShelf?.title.orEmpty()
@@ -4799,7 +4829,7 @@ private fun HelloMusicApp(
                         viewModel.removeFromPlaylist(it.browseId, song)
                     }
                 } ?: detail?.browseId
-                    ?.takeIf { !fromPlayer && song.localUri != null && OfflinePlaylists.isOfflinePlaylist(it) }
+                    ?.takeIf { !fromPlayer && OfflinePlaylists.isOfflinePlaylist(it) }
                     ?.let { id ->
                         {
                             songActions = null
@@ -6212,8 +6242,6 @@ private fun HelloMusicApp(
                 onDismiss = { confirmFixedVolume = false },
             )
         }
-
-        IslandPermissionAlert(hazeState)
 
         StartupPermissionsPrompt(hazeState)
 

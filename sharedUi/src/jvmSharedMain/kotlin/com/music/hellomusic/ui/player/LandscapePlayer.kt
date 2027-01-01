@@ -455,7 +455,6 @@ internal fun LandscapeMainPane(
 internal fun LandscapeCredits(
     song: Song,
     infoTransition: SongInfoTransition,
-    signedIn: Boolean,
     likeStatus: LikeStatus,
     /** The menu glyph is briefly the undo arrow after a quality upgrade. */
     showRevertCue: Boolean,
@@ -508,23 +507,20 @@ internal fun LandscapeCredits(
             }
         }
         Spacer(Modifier.width(10.dp))
-        // Same gate as the portrait player's: no account to like against for a
-        // guest — but a local file or a finished download is liked on the
-        // device, which needs none.
+        // Always offered, as on the portrait player: with no account to like
+        // against, the like is kept on the device.
         GlassDiscPair(hazeState = hazeState, overlayOpen = overlayOpen) {
-            if (signedIn || song.localUri != null) {
-                val liked = likeStatus == LikeStatus.LIKE
-                CircleGlyph(
-                    icon = if (liked) HelloMusicIcons.StarFilled else HelloMusicIcons.Star,
-                    contentDescription = stringResource(
-                        if (liked) Res.string.remove_from_liked else Res.string.like,
-                    ),
-                    onClick = onToggleLike,
-                    active = liked,
-                    haptic = if (liked) Haptic.ToggleOff else Haptic.ToggleOn,
-                )
-                Spacer(Modifier.width(8.dp))
-            }
+            val liked = likeStatus == LikeStatus.LIKE
+            CircleGlyph(
+                icon = if (liked) HelloMusicIcons.StarFilled else HelloMusicIcons.Star,
+                contentDescription = stringResource(
+                    if (liked) Res.string.remove_from_liked else Res.string.like,
+                ),
+                onClick = onToggleLike,
+                active = liked,
+                haptic = if (liked) Haptic.ToggleOff else Haptic.ToggleOn,
+            )
+            Spacer(Modifier.width(8.dp))
             CircleGlyph(
                 icon = if (showRevertCue) Icons.AutoMirrored.Rounded.Undo else Icons.Rounded.MoreHoriz,
                 contentDescription = stringResource(Res.string.more),

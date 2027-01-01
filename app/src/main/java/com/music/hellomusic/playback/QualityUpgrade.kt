@@ -13,8 +13,15 @@ import kotlinx.coroutines.Deferred
 import java.util.concurrent.ConcurrentHashMap
 
 /**
- * The second look: a track that started on less than was asked for gets the
- * question asked again, properly, while it plays.
+ * The second look, taken only when the listener presses "Upgrade quality".
+ *
+ * Quality is otherwise settled before a song starts and held to its end — see
+ * [QualityLock] and [SourceResolver.bestForStart] — so nothing here runs on
+ * its own any more. What follows describes the search and the swap as they
+ * were built for the automatic path, and they work the same when asked for.
+ *
+ * A track that started on less than was asked for gets the question asked
+ * again, properly, while it plays.
  *
  * The live path has to answer in the time a listener will wait for a track to
  * start, and it buys that by giving up on the slow catalogue — which is
@@ -161,7 +168,7 @@ object QualityUpgrade {
     }
 
     /** The upgrade already proved for [mediaId], if one ran out of track. */
-    fun shelvedFor(mediaId: String): SourceStream? = shelved[mediaId]
+    fun shelvedFor(mediaId: String): SourceStream? = shelved[mediaId]?.takeIf { mediaId in handAsked }
 
     /**
      * Takes [mediaId]'s upgrade off the shelf — it has happened.
@@ -206,7 +213,10 @@ object QualityUpgrade {
         // lookup that was still running got cancelled outright the moment
         // YouTube won the race, so a 320kbps source never finished and never
         // played. [SourceResolver.upgradeFor] applies the real quality bar.
-        if (target.title.isBlank() || target.isVideo ||
+        // Quality is settled before a song starts and held to its end, so only
+        // the listener asking by hand opens the question again.
+        if (mediaId !in handAsked ||
+            target.title.isBlank() || target.isVideo ||
             mediaId in refused ||
             !SourceResolver.canSubstituteForYouTube()
         ) {
@@ -280,19 +290,10 @@ object QualityUpgrade {
         if (uri == null || uri.getQueryParameter("v") == null ||
             uri.getQueryParameter("m") == "1"
         ) return false
-        // Already upgraded: this *is* the better copy. Except when the listener
-        // has asked by hand, where the marker is on a *reverted* item and
-        // saying "this is the copy that was chosen" is the very thing being
-        // overruled — see [askByHand].
-        if (mediaId !in handAsked && uri.getQueryParameter(MARKER) != null) return false
+        // Never on its own: the copy a song starts on is the one it ends on.
+        // Asking by hand is the listener overruling that — see [askByHand].
+        if (mediaId !in handAsked) return false
         if (mediaId in asked || mediaId in refused || pending.containsKey(mediaId)) return false
-        // Direct Source Stream never swaps an addon's answer on its own. A track
-        // it had to start on YouTube is still looked for, as it is with the
-        // setting off. Asking by hand always works: that is the listener
-        // overruling the copy, not a background hunt.
-        if (mediaId !in handAsked && DirectSourceGate.isActive() && !StreamChoice.isYouTube(mediaId)) {
-            return false
-        }
         // Same widening as [settledForLess]: a track playing off the cache is
         // worth a second look whenever anything outranks YouTube, not only
         // when lossless was asked for.
@@ -692,6 +693,11 @@ object QualityUpgrade {
      * one cut the listener does hear is the one that changes the audio.
      */
     private val handAsked = java.util.Collections.newSetFromMap(ConcurrentHashMap<String, Boolean>())
+
+    /** A request made by hand is for the play it was made in, not for every later one. */
+    fun onSongChanged(mediaId: String?) {
+        handAsked.removeIf { it != mediaId }
+    }
 
     /**
      * Re-opens the upgrade question for [mediaId] because the listener asked

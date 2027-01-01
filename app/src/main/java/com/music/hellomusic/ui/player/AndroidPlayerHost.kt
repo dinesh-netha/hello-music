@@ -145,9 +145,9 @@ class AndroidPlayerHost(context: Context) : PlayerHost {
     override suspend fun canvasFor(song: Song): CanvasArtwork? = CanvasRepository.canvasFor(song)
 
     override suspend fun bestPartMs(song: Song): Long? =
-        com.music.hellomusic.ui.replay.year.BestParts.startFor(app, song)
-            .takeIf { it.source != com.music.hellomusic.ui.replay.year.BestPartStart.Source.FALLBACK }
-            ?.startMs
+        com.music.hellomusic.ui.replay.year.BestParts.startFor(app, song).startMs
+
+    override val offersBestPart: Boolean get() = true
 
     @Composable
     override fun CanvasVideo(spec: CanvasVideoSpec, modifier: Modifier) = AndroidCanvasVideo(spec, modifier)

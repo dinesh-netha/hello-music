@@ -351,7 +351,15 @@ Every one of these is optional — `config/config.go` carries the same defaults.
 
 ## Releases and update notices
 
-The apps learn about new versions from this server, not from GitHub: a release
+**Android from 1.3.2 on reads GitHub releases itself** (`AppUpdateChecker`,
+`UPDATE_GITHUB_REPO`), not this server: publish a release tagged `vX.Y.Z` with
+`HelloMusic-X.Y.Z.apk` (universal) and its `-arm64-v8a`, `-armeabi-v7a` and
+`-x86_64` files attached; each phone takes its own, else the universal, and finds
+it within 30 minutes of use. What follows is for the web app and for Android
+1.3.1 and older, which only know this server: keep one Android release published
+here that is 1.3.2 or newer, so those phones can move over.
+
+Those apps learn about new versions from this server: a release
 published in the admin dashboard reaches every open Android and web app within
 seconds, and pops up as the "New update available" card with its own title and
 feature list. Nothing about a release is written into the apps.
@@ -396,8 +404,7 @@ Publishing a release:
    reloads, and puts the queue, the track and its position back afterwards.
 
 The web app's origin must be in `JAM_ALLOWED_ORIGINS` (its fetch and event
-stream are cross-origin). Android needs `UPDATE_SERVER=https://<service>.onrender.com`
-in `local.properties`; the web app uses `VITE_UPDATE_SERVER_URL`, or the Listen
+stream are cross-origin). The web app uses `VITE_UPDATE_SERVER_URL`, or the Listen
 Together server (`VITE_PARTY_SERVER_URL`) when that isn't set.
 
 On Render's free plan the server sleeps after ~15 idle minutes: open streams

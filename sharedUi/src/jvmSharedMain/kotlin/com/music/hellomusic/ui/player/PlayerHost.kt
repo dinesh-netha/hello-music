@@ -71,10 +71,13 @@ interface PlayerHost {
 
     /**
      * Where [song]'s best part starts, in ms: the stretch listeners replay most,
-     * or failing that its chorus. Null when neither is known — a guess is not
-     * worth a button.
+     * or failing that its chorus, or failing both a guess past the intro.
+     * Only asked where [offersBestPart].
      */
     suspend fun bestPartMs(song: Song): Long? = null
+
+    /** Whether this platform can place a best part, and so offers the button. */
+    val offersBestPart: Boolean get() = false
 
     /** The looping clip over the cover, decoded however this platform decodes video. */
     @Composable

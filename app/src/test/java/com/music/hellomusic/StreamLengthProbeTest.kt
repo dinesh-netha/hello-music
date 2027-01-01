@@ -63,7 +63,7 @@ class StreamLengthProbeTest {
         val bytes = StreamLengthProbe.bytesOf(SourceStream(server.url("/a.mp3").toString(), headers = mapOf("X-T" to "1")))
         assertEquals(480_000L, bytes)
         val request = server.takeRequest()
-        assertEquals("bytes=0-0", request.getHeader("Range"))
+        assertEquals("bytes=0-15", request.getHeader("Range"))
         assertEquals("1", request.getHeader("X-T"))
     }
 

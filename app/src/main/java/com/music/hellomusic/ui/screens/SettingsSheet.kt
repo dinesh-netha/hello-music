@@ -10,6 +10,7 @@ import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import android.widget.Toast
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -167,9 +168,11 @@ import com.music.hellomusic.data.listentogether.ListenTogether
 import com.music.hellomusic.data.flow.HelloDiscoveryLevel
 import com.music.hellomusic.data.flow.HelloScene
 import com.music.hellomusic.data.settings.AppSettings
+import com.music.hellomusic.data.settings.LockScreenGlass
 import com.music.hellomusic.data.settings.AudioListeningMode
 import com.music.hellomusic.playback.SpatialAudioMode
 import com.music.hellomusic.ui.components.LiquidGlassQualityTier
+import com.music.hellomusic.ui.lockscreen.LockScreenAccess
 import com.music.hellomusic.island.IslandPermission
 import com.music.hellomusic.data.settings.OutputPcmMode
 import com.music.hellomusic.data.settings.BitPerfectMode
@@ -314,6 +317,15 @@ fun SettingsScreen(
     val dynamicIsland by AppSettings.dynamicIsland.collectAsStateWithLifecycle()
     val dynamicIslandInApp by AppSettings.dynamicIslandInApp.collectAsStateWithLifecycle()
     val dynamicIslandBelowBar by AppSettings.dynamicIslandBelowBar.collectAsStateWithLifecycle()
+    val lockScreenPlayer by AppSettings.lockScreenPlayer.collectAsStateWithLifecycle()
+    val lockScreenWhenPaused by AppSettings.lockScreenWhenPaused.collectAsStateWithLifecycle()
+    val lockScreenLargeClock by AppSettings.lockScreenLargeClock.collectAsStateWithLifecycle()
+    val lockScreenTimeGlass by AppSettings.lockScreenTimeGlass.collectAsStateWithLifecycle()
+    val lockScreenCardGlass by AppSettings.lockScreenCardGlass.collectAsStateWithLifecycle()
+    val lockScreenAnimatedArtwork by AppSettings.lockScreenAnimatedArtwork.collectAsStateWithLifecycle()
+    val lockScreenTallArtwork by AppSettings.lockScreenTallArtwork.collectAsStateWithLifecycle()
+    val lockScreenQuickActions by AppSettings.lockScreenQuickActions.collectAsStateWithLifecycle()
+    val lockScreenKeepAwake by AppSettings.lockScreenKeepAwake.collectAsStateWithLifecycle()
     val islandAllowed by IslandPermission.granted.collectAsStateWithLifecycle()
     // Now, and again on the way back from the system page that grants it.
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { IslandPermission.refresh(context) }
@@ -679,6 +691,7 @@ fun SettingsScreen(
                     onBadgeClick = triggerUpdateCheck,
                     modifier = Modifier.padding(horizontal = GROUP_INSET, vertical = 24.dp),
                 )
+                AboutLine()
             }
         }
 
@@ -1691,6 +1704,210 @@ fun SettingsScreen(
             }
         }
 
+        if (shows(SettingsCategory.LOCK_SCREEN)) SearchableSettingsGroup(
+            search,
+            header = stringResource(R.string.lock_screen),
+            footer = stringResource(R.string.lock_screen_footer),
+        ) {
+            val lockScreenPlayerTitle = stringResource(R.string.lock_screen_player)
+            row(lockScreenPlayerTitle, "lock screen", "lockscreen", "keyguard", "player") {
+                val context = LocalContext.current
+                // Read again on every return to the app: the switch it needs is
+                // turned on in the system's settings, not here.
+                var lockAccess by remember { mutableStateOf(LockScreenAccess.granted(context)) }
+                // Turning it on without the access sends the user to the system's page for
+                // it, and the switch only goes on once they come back with it granted: back
+                // without it (or by accident) leaves it off. Saveable, since that page can
+                // outlive this activity's configuration.
+                var enableOnReturn by rememberSaveable { mutableStateOf(false) }
+                androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
+                    lockAccess = LockScreenAccess.granted(context)
+                    if (enableOnReturn) {
+                        enableOnReturn = false
+                        if (lockAccess) AppSettings.setLockScreenPlayer(true)
+                    }
+                }
+                val setLockScreenPlayer: (Boolean) -> Unit = { on ->
+                    when {
+                        !on -> AppSettings.setLockScreenPlayer(false)
+                        lockAccess -> AppSettings.setLockScreenPlayer(true)
+                        else -> {
+                            // One switch at a time (MIUI has two after the overlay): each
+                            // tap opens the next one still off.
+                            enableOnReturn = true
+                            LockScreenAccess.openNextMissing(context)
+                        }
+                    }
+                }
+                SettingsRow(
+                    icon = SfIcons.Lock,
+                    title = lockScreenPlayerTitle,
+                    subtitle = stringResource(R.string.lock_screen_player_subtitle),
+                    trailing = {
+                        IosSwitch(
+                            checked = lockScreenPlayer,
+                            onCheckedChange = setLockScreenPlayer,
+                        )
+                    },
+                    onClick = { setLockScreenPlayer(!lockScreenPlayer) },
+                )
+                if (lockScreenPlayer && !lockAccess) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { LockScreenAccess.openNextMissing(context) }
+                            .padding(start = ROW_INSET, end = ROW_INSET, top = 4.dp, bottom = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                text = stringResource(R.string.lock_screen_player_permission),
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = MaterialTheme.colorScheme.onBackground,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Text(
+                                text = stringResource(R.string.lock_screen_player_permission_subtitle),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
+            }
+            val lockScreenWhenPausedTitle = stringResource(R.string.lock_screen_when_paused)
+            row(lockScreenWhenPausedTitle, "paused", "lock screen") {
+                SettingsRow(
+                    icon = SfIcons.PlayCircle,
+                    title = lockScreenWhenPausedTitle,
+                    subtitle = stringResource(R.string.lock_screen_when_paused_subtitle),
+                    trailing = {
+                        IosSwitch(
+                            checked = lockScreenWhenPaused,
+                            onCheckedChange = AppSettings::setLockScreenWhenPaused,
+                            enabled = lockScreenPlayer,
+                        )
+                    },
+                    onClick = { if (lockScreenPlayer) AppSettings.setLockScreenWhenPaused(!lockScreenWhenPaused) },
+                )
+            }
+            val lockScreenClockTitle = stringResource(R.string.lock_screen_clock)
+            row(lockScreenClockTitle, "clock", "time", "lock screen") {
+                SettingsRow(
+                    icon = SfIcons.Clock,
+                    title = lockScreenClockTitle,
+                    subtitle = stringResource(R.string.lock_screen_clock_subtitle),
+                )
+                SegmentedControl(
+                    options = listOf(
+                        stringResource(R.string.lock_screen_clock_large),
+                        stringResource(R.string.lock_screen_clock_compact),
+                    ),
+                    selectedIndex = if (lockScreenLargeClock) 0 else 1,
+                    onSelect = { AppSettings.setLockScreenLargeClock(it == 0) },
+                    enabled = lockScreenPlayer,
+                    modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),
+                )
+            }
+            val lockScreenTimeGlassTitle = stringResource(R.string.lock_screen_time_glass)
+            row(lockScreenTimeGlassTitle, "glass", "liquid glass", "clock", "time", "lock screen") {
+                SettingsRow(
+                    icon = SfIcons.Clock,
+                    title = lockScreenTimeGlassTitle,
+                    subtitle = if (lockScreenLargeClock) lockScreenTimeGlass.localizedLabel()
+                        else stringResource(R.string.lock_screen_time_glass_large_only),
+                    onClick = { if (lockScreenPlayer && lockScreenLargeClock) onOpenChoice(SettingsChoiceKind.LOCK_SCREEN_TIME_GLASS) },
+                )
+            }
+            val lockScreenCardGlassTitle = stringResource(R.string.lock_screen_card_glass)
+            row(lockScreenCardGlassTitle, "glass", "liquid glass", "music card", "player", "lock screen") {
+                SettingsRow(
+                    icon = SfIcons.MusicNote,
+                    title = lockScreenCardGlassTitle,
+                    subtitle = lockScreenCardGlass.localizedLabel(),
+                    onClick = { if (lockScreenPlayer) onOpenChoice(SettingsChoiceKind.LOCK_SCREEN_CARD_GLASS) },
+                )
+            }
+            val lockScreenAnimatedArtworkTitle = stringResource(R.string.lock_screen_animated_artwork)
+            row(lockScreenAnimatedArtworkTitle, "canvas", "animated", "video", "lock screen") {
+                SettingsRow(
+                    icon = SfIcons.Animation,
+                    title = lockScreenAnimatedArtworkTitle,
+                    subtitle = stringResource(R.string.lock_screen_animated_artwork_subtitle),
+                    trailing = {
+                        IosSwitch(
+                            checked = lockScreenAnimatedArtwork,
+                            onCheckedChange = AppSettings::setLockScreenAnimatedArtwork,
+                            enabled = lockScreenPlayer,
+                        )
+                    },
+                    onClick = { if (lockScreenPlayer) AppSettings.setLockScreenAnimatedArtwork(!lockScreenAnimatedArtwork) },
+                )
+            }
+            val lockScreenTallArtworkTitle = stringResource(R.string.lock_screen_tall_artwork)
+            row(lockScreenTallArtworkTitle, "artwork", "portrait", "cover", "lock screen") {
+                SettingsRow(
+                    icon = SfIcons.Fullscreen,
+                    title = lockScreenTallArtworkTitle,
+                    subtitle = stringResource(R.string.lock_screen_tall_artwork_subtitle),
+                    trailing = {
+                        IosSwitch(
+                            checked = lockScreenTallArtwork,
+                            onCheckedChange = AppSettings::setLockScreenTallArtwork,
+                            enabled = lockScreenPlayer,
+                        )
+                    },
+                    onClick = { if (lockScreenPlayer) AppSettings.setLockScreenTallArtwork(!lockScreenTallArtwork) },
+                )
+            }
+            val lockScreenQuickActionsTitle = stringResource(R.string.lock_screen_quick_actions)
+            row(lockScreenQuickActionsTitle, "flashlight", "torch", "camera", "lock screen") {
+                SettingsRow(
+                    icon = SfIcons.SmartButton,
+                    title = lockScreenQuickActionsTitle,
+                    subtitle = stringResource(R.string.lock_screen_quick_actions_subtitle),
+                    trailing = {
+                        IosSwitch(
+                            checked = lockScreenQuickActions,
+                            onCheckedChange = AppSettings::setLockScreenQuickActions,
+                            enabled = lockScreenPlayer,
+                        )
+                    },
+                    onClick = { if (lockScreenPlayer) AppSettings.setLockScreenQuickActions(!lockScreenQuickActions) },
+                )
+            }
+            val lockScreenKeepAwakeTitle = stringResource(R.string.lock_screen_keep_awake)
+            row(lockScreenKeepAwakeTitle, "awake", "screen on", "timeout", "lock screen") {
+                SettingsRow(
+                    icon = SfIcons.Brightness,
+                    title = lockScreenKeepAwakeTitle,
+                    subtitle = stringResource(R.string.lock_screen_keep_awake_subtitle),
+                    trailing = {
+                        IosSwitch(
+                            checked = lockScreenKeepAwake,
+                            onCheckedChange = AppSettings::setLockScreenKeepAwake,
+                            enabled = lockScreenPlayer,
+                        )
+                    },
+                    onClick = { if (lockScreenPlayer) AppSettings.setLockScreenKeepAwake(!lockScreenKeepAwake) },
+                )
+            }
+        }
+
+        // Only for the search field to find: its rows are a page of their own.
+        if (shows(SettingsCategory.WALLPAPER)) SearchableSettingsGroup(search, header = stringResource(R.string.wallpaper)) {
+            val wallpaperTitle = stringResource(R.string.wallpaper)
+            row(wallpaperTitle, "wallpaper", "photo", "background", "lock screen", "clock", "glass") {
+                SettingsRow(
+                    icon = SfIcons.Photo,
+                    title = wallpaperTitle,
+                    subtitle = stringResource(R.string.wallpaper_enable_subtitle),
+                    onClick = { onOpenSection(SettingsCategory.WALLPAPER) },
+                )
+            }
+        }
+
         if (shows(SettingsCategory.LOCAL_MUSIC)) SearchableSettingsGroup(search, header = stringResource(R.string.local_music)) {
             val localMusicFolderTitle = stringResource(R.string.local_music_folder)
             row(localMusicFolderTitle, "folder", "offline", "files") {
@@ -2093,6 +2310,17 @@ private fun PlayerTheme.description(): String = stringResource(
         PlayerTheme.DEFAULT -> R.string.player_theme_default_subtitle
         PlayerTheme.LEGACY -> R.string.player_theme_legacy_subtitle
         PlayerTheme.SIMPLE -> R.string.player_theme_simple_subtitle
+    },
+)
+
+@Composable
+private fun LockScreenGlass.localizedLabel(): String = stringResource(
+    when (this) {
+        LockScreenGlass.LIQUID -> R.string.lock_screen_glass_liquid
+        LockScreenGlass.CRYSTAL -> R.string.lock_screen_glass_crystal
+        LockScreenGlass.WAFER -> R.string.lock_screen_glass_wafer
+        LockScreenGlass.MIRROR -> R.string.lock_screen_glass_mirror
+        LockScreenGlass.FROSTED -> R.string.lock_screen_glass_frosted
     },
 )
 
@@ -2523,6 +2751,42 @@ internal fun SettingsGroup(
     }
 }
 
+/** Where the app's source and releases are, and who makes it. */
+private const val PROJECT_PAGE = "https://github.com/dinesh-netha/hello-music"
+private const val DEVELOPER_PAGE = "https://github.com/dinesh-netha"
+
+/** The last line of Settings: the app, its version, and the two pages about it. */
+@Composable
+private fun AboutLine() {
+    val browser = LocalUriHandler.current
+    val style = MaterialTheme.typography.bodyMedium
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = GROUP_INSET),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = "Hello Music ${BuildConfig.VERSION_NAME}",
+            style = style,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(end = 4.dp),
+        )
+        listOf("GitHub" to PROJECT_PAGE, "Developer" to DEVELOPER_PAGE).forEach { (name, page) ->
+            Text(
+                text = name,
+                style = style,
+                color = MaterialTheme.colorScheme.onBackground,
+                textDecoration = TextDecoration.Underline,
+                modifier = Modifier
+                    // Throws on a phone with nothing to open a web page in.
+                    .clickable(role = Role.Button) { runCatching { browser.openUri(page) } }
+                    // Room for a finger around a small word.
+                    .padding(horizontal = 6.dp, vertical = 12.dp),
+            )
+        }
+    }
+}
+
 @Composable
 internal fun RowDivider() {
     HorizontalDivider(
@@ -2826,8 +3090,10 @@ enum class SettingsCategory(@param:StringRes val title: Int) {
     DOWNLOADS(R.string.downloads),
     LANGUAGE(R.string.language),
     LOCAL_MUSIC(R.string.local_music),
+    LOCK_SCREEN(R.string.lock_screen),
     PLAYBACK(R.string.playback),
     STORAGE(R.string.storage),
+    WALLPAPER(R.string.wallpaper),
     ;
 
     val icon: ImageVector
@@ -2837,8 +3103,10 @@ enum class SettingsCategory(@param:StringRes val title: Int) {
             DOWNLOADS -> SfIcons.Download
             LANGUAGE -> SfIcons.Language
             LOCAL_MUSIC -> SfIcons.LibraryMusic
+            LOCK_SCREEN -> SfIcons.Lock
             PLAYBACK -> SfIcons.PlayCircle
             STORAGE -> SfIcons.Storage
+            WALLPAPER -> SfIcons.Photo
         }
 }
 
@@ -2856,6 +3124,8 @@ enum class SettingsChoiceKind(@param:StringRes val title: Int) {
     HELLO_DISCOVERY(R.string.hello_flow_discovery),
     LISTENING_MODE(R.string.audio_listening_mode),
     SPATIAL_MODE(R.string.spatial_audio_mode),
+    LOCK_SCREEN_TIME_GLASS(R.string.lock_screen_time_glass),
+    LOCK_SCREEN_CARD_GLASS(R.string.lock_screen_card_glass),
 }
 
 /** The main page's list of categories by name, sorted alphabetically. */
@@ -2959,6 +3229,32 @@ fun SettingsChoicePage(
                     footer = stringResource(R.string.font_footer),
                 ) { font ->
                     AppSettings.setAppFont(font)
+                    onChosen()
+                }
+            }
+
+            SettingsChoiceKind.LOCK_SCREEN_TIME_GLASS -> {
+                val selected by AppSettings.lockScreenTimeGlass.collectAsStateWithLifecycle()
+                ChoiceGroup(
+                    options = LockScreenGlass.entries,
+                    selected = selected,
+                    label = { it.localizedLabel() },
+                    footer = null,
+                ) { glass ->
+                    AppSettings.setLockScreenTimeGlass(glass)
+                    onChosen()
+                }
+            }
+
+            SettingsChoiceKind.LOCK_SCREEN_CARD_GLASS -> {
+                val selected by AppSettings.lockScreenCardGlass.collectAsStateWithLifecycle()
+                ChoiceGroup(
+                    options = LockScreenGlass.entries,
+                    selected = selected,
+                    label = { it.localizedLabel() },
+                    footer = null,
+                ) { glass ->
+                    AppSettings.setLockScreenCardGlass(glass)
                     onChosen()
                 }
             }
