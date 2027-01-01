@@ -251,8 +251,11 @@ private val ART_TITLE_GAP = 12.dp
  * their size and position.
  */
 private val ART_GROUP_DROP = 27.dp
-/** How far behind the credits full-screen art runs on, from the top of their row. */
-private val BANNER_TITLE_OVERLAP = 45.dp
+/**
+ * How far full-screen art runs on past the card's undropped foot. The art keeps
+ * its own place: [ART_GROUP_DROP] and the title's drop don't move or size it.
+ */
+private val BANNER_CARD_OVERHANG = 10.dp
 
 // NIVAS's own measurements, set by hand on a 720 x 1600 screen (1.75 px to the dp).
 // Each moves one part from its measured place, and nothing else.
@@ -313,16 +316,15 @@ private val ART_BOX_TOP_PAD = 8.dp
 private val VERSION_PILL_ART_INSET = 12.dp
 /**
  * Where the full-screen artwork's dissolve starts and ends, as shares of its
- * height. It has run out before the title, which keeps the white text readable
- * over a bright cover.
+ * height. Long on purpose: a short one reads as a picture that was cut off.
  */
-private const val HERO_FADE_START = 0.425f
-private const val HERO_FADE_END = 0.94f
+private const val HERO_FADE_START = 0.58f
+private const val HERO_FADE_END = 1f
 /**
  * Share of the full-screen artwork's height a portrait clip's dissolve takes.
  * Its picture ends lower down, under the credits and the lyric line.
  */
-private const val PORTRAIT_CLIP_FADE_FRACTION = 0.36f
+private const val PORTRAIT_CLIP_FADE_FRACTION = 0.42f
 /** Kept transparent so the cover remains edge-to-edge, while aiding icon contrast. */
 /** A modest floor while a subview replaces the hero with its blurred artwork backdrop. */
 private const val SUBVIEW_STATUS_SCRIM_MIN_ALPHA = 0.40f
@@ -732,7 +734,7 @@ fun fullBleedArtworkAvailable(windowWidth: Dp): Boolean =
  * Whether a player given the whole of a window this wide is still narrow enough
  * to run its artwork edge to edge.
  */
-private fun playerFillsWindow(windowWidth: Dp): Boolean =
+internal fun playerFillsWindow(windowWidth: Dp): Boolean =
     windowWidth <= PLAYER_MAX_WIDTH + PLAYER_GUTTER * 2
 
 /**
@@ -3652,12 +3654,12 @@ fun NowPlayingScreen(
                         fun titleStart(): Dp = lerp(0.dp, thumbWidth + 12.dp, p())
 
                         // How far down the *screen* the sleeve's bottom edge sits, which
-                        // is what the full-bleed banner is measured from: it runs on
-                        // behind the credits and dissolves there. Everything between the
+                        // is what the full-bleed banner is measured from: it has
+                        // dissolved by a little way past it. Everything between the
                         // screen's top and this box's own top is fixed padding, so it
                         // can simply be added back up rather than measured.
                         val bannerBottom = statusBarTop + topStrip + ART_BOX_TOP_PAD +
-                            groupTop + fullArt + ART_TITLE_GAP + BANNER_TITLE_OVERLAP
+                            groupTop - ART_GROUP_DROP + fullArt + BANNER_CARD_OVERHANG
                         // Frozen while lyrics are up. The controls now retain their full
                         // footprint across the transition, so this answer is identical
                         // on both sides; avoiding writes during the panel keeps the

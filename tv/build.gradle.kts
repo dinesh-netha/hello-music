@@ -393,6 +393,8 @@ dependencies {
 
     // ---- Frosted glass / progressive blur (Telegram-style bars) ----
     implementation("dev.chrisbanes.haze:haze:1.3.1")
+    // The lock screen player's face unlock animation, which these shared sources draw.
+    implementation("com.airbnb.android:lottie:6.7.1")
     implementation("dev.chrisbanes.haze:haze-materials:1.3.1")
 
     // ---- QR encoding, for the party invite ----

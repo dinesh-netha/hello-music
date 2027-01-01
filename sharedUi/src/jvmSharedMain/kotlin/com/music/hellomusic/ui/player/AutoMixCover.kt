@@ -14,7 +14,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.BiasAbsoluteAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.graphics.ImageBitmap
@@ -35,11 +34,8 @@ import com.music.hellomusic.playback.AutoMixArtworkTuning
 import com.music.hellomusic.playback.AutoMixVisualPhase
 import com.music.hellomusic.playback.AutoMixVisualState
 
-/**
- * Where the player crops a cover too wide for its frame: a little left of centre.
- * Only full-screen art has width to spare; a square cover in a square is unmoved.
- */
-internal val PlayerCoverAlignment: Alignment = BiasAbsoluteAlignment(0.155f, 0f)
+/** Where the player crops a cover too wide for its frame, which only full-screen art is. */
+internal val PlayerCoverAlignment: Alignment = Alignment.Center
 
 /** Hold pixels and hold-over key without retaining a request's platform context. */
 internal class DecodedAutoMixCover(

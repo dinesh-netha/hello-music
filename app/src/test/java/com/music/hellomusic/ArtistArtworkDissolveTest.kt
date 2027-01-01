@@ -2,6 +2,7 @@ package com.music.hellomusic
 
 import com.music.hellomusic.ui.screens.ARTIST_FOOT_END
 import com.music.hellomusic.ui.screens.DISSOLVE_END
+import com.music.hellomusic.ui.screens.artistPageColor
 import com.music.hellomusic.ui.screens.artistScrim
 import com.music.hellomusic.ui.screens.artistStretch
 import com.music.hellomusic.ui.screens.dissolveBlurDp
@@ -9,6 +10,9 @@ import com.music.hellomusic.ui.screens.dissolveOpacity
 import com.music.hellomusic.ui.screens.dissolveProgress
 import com.music.hellomusic.ui.screens.footSigma
 import com.music.hellomusic.ui.screens.gaussianBlur
+import com.music.hellomusic.ui.screens.progressiveFoot
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -41,21 +45,92 @@ class ArtistArtworkDissolveTest {
     }
 
     @Test
-    fun `the foot is the measured one`() {
-        // Pixels down the same page at rest, and how much of the photograph is left there.
-        for ((row, left) in listOf(600 to 0.985f, 720 to 0.84f, 840 to 0.69f, 960 to 0.54f, 1080 to 0.39f, 1200 to 0.24f, 1400 to 0f)) {
-            assertEquals("at $row", left, 1f - artistScrim(row / 1080f, 1f), 0.02f)
-        }
-        for ((row, sigma) in listOf(800 to 0f, 960 to 13f, 1080 to 32f, 1200 to 62f, 1320 to 110f)) {
-            assertEquals("at $row", sigma, footSigma(row / 1080f) * 1080f, 6f)
+    fun `the foot follows the locked tuned progressive blur and scrim curves`() {
+        // Locked defaults: verticalShift=37px, blurStart=505/738, shoulder=4.5, mid=16, end=15 (clamped monotonic to 16), scrimStart=0.32, scrimCurve=0.96.
+        assertEquals(0f, artistScrim(0f, 1f), 0.001f)
+        assertEquals(0f, artistScrim(37f / 738f + ARTIST_FOOT_END * 0.32f, 1f), 0.001f)
+        assertEquals(1f, artistScrim(37f / 738f + ARTIST_FOOT_END, 1f), 0.001f)
+        // Light page curve still ends opaque.
+        assertEquals(1f, artistScrim(ARTIST_FOOT_END, 1f, light = true), 0f)
+        // Progressive blur stays sharp through shifted blurStart (542px) and ramps smoothly to 16px.
+        assertEquals(0f, footSigma(542f / 738f), 0f)
+        assertEquals(4.5f, footSigma(592f / 738f) * 738f, 0.2f)
+        assertEquals(16f, footSigma(ARTIST_FOOT_END) * 738f, 0.5f)
+        var prev = footSigma(0f)
+        for (i in 1..200) {
+            val cur = footSigma(i / 200f * ARTIST_FOOT_END)
+            assertTrue("blur monotonic at $i", cur >= prev - 1e-6f)
+            prev = cur
         }
     }
 
     @Test
+    fun `the actual blur overlay enters transparently and softens a high contrast edge progressively`() {
+        for (h in listOf(80, 150, 225, 226, 301)) {
+            val w = 180
+            val source = IntArray(w * h) { if (it % w < w / 2) 0xFF000000.toInt() else -1 }
+            val layer = progressiveFoot(source, w, h)
+            val first = h - layer.size / w
+            assertTrue("shifted shoulders at height $h", first * 902f / h in 515f..550f)
+            assertEquals("transparent first row", 0, layer[0] ushr 24)
+            assertEquals("opaque end", 255, layer.last() ushr 24)
+            val edge = (first until h).map { row ->
+                val p = layer[(row - first) * w + w / 2 - 1]
+                (p and 255) * (p ushr 24) / 255f
+            }
+            for ((a, b) in edge.zipWithNext()) {
+                assertTrue("softening reversed at height $h", b >= a - 1f)
+                assertTrue("abrupt edge at height $h", b - a < 8000f / h)
+            }
+            assertTrue("first shoulder detail", edge.first() == 0f)
+            assertTrue("soft behind the name", edge[670 * h / 902 - first] > 60f)
+        }
+    }
+
+    @Test
+    fun `the progressive layer preserves flat colors`() {
+        for (rgb in listOf(0x707070, 0x031114, 0x070707, 0xB64212)) {
+            val color = rgb or (255 shl 24)
+            val layer = progressiveFoot(IntArray(40 * 226) { color }, 40, 226)
+            assertTrue(layer.all { it == 0 || (it and 0xFFFFFF) == rgb })
+        }
+    }
+
+    @Test
+    fun `an artist's page follows Apple Music's adaptive OKLab color grade`() {
+        // Dark monochrome portrait (e.g. Anuv Jain) stays strictly achromatic deep charcoal.
+        val darkMono = artistPageColor(Color(46, 44, 45))
+        assertEquals(darkMono.red, darkMono.green, 0.005f)
+        assertEquals(darkMono.green, darkMono.blue, 0.005f)
+        assertTrue("darkMono luminance ${darkMono.luminance()}", darkMono.luminance() <= 0.02f)
+
+        // Medium grey monochrome portrait (e.g. Yuvan Shankar Raja) stays smoky neutral grey, not black.
+        val midMono = artistPageColor(Color(128, 128, 128))
+        assertEquals(midMono.red, midMono.green, 0.005f)
+        assertEquals(midMono.green, midMono.blue, 0.005f)
+        assertTrue("midMono luminance ${midMono.luminance()}", midMono.luminance() in 0.12f..0.28f)
+
+        // Cool dark slate-teal suit (e.g. A. R. Rahman) preserves hue without blooming pastel blue.
+        val slate = artistPageColor(Color(24, 42, 48))
+        assertTrue("slate blue >= green", slate.blue >= slate.green)
+        assertTrue("slate green > red", slate.green > slate.red)
+        assertTrue("slate luminance ${slate.luminance()}", slate.luminance() <= 0.03f)
+
+        // Every dark/mid hue keeps readable white-text contrast.
+        for (hue in 0 until 360 step 15) {
+            for (lightness in listOf(0.14f, 0.24f)) {
+                val graded = artistPageColor(Color.hsl(hue.toFloat(), 0.58f, lightness))
+                assertTrue("white contrast on $hue/$lightness", 1.05f / (graded.luminance() + 0.05f) >= 4.5f)
+            }
+        }
+        assertEquals(Color.Black, artistPageColor(Color.Black))
+    }
+
+    @Test
     fun `a pulled photograph grows as the measured one`() {
-        // Pixels the page hangs down, and how much larger its 1080 pixel photograph is drawn.
+        // Pixels the page hangs down, and how much larger its 1107 pixel photograph is drawn.
         for ((pull, grown) in listOf(0 to 1f, 72 to 1.056f, 172 to 1.13f, 312 to 1.237f, 512 to 1.389f)) {
-            assertEquals("at $pull", grown, artistStretch(pull.toFloat(), 1080f), 0.005f)
+            assertEquals("at $pull", grown, artistStretch(pull.toFloat(), 1107f), 0.005f)
         }
         // Past the other end of the page there is nothing to stretch.
         assertEquals(1f, artistStretch(-200f, 1080f), 0f)
@@ -101,7 +176,7 @@ class ArtistArtworkDissolveTest {
             var before = artistScrim(0f, melted)
             assertEquals(0f, before, 0f)
             for (i in 1..1000) {
-                val now = artistScrim(i / 1000f * ARTIST_FOOT_END, melted)
+                val now = artistScrim(i / 1000f * (ARTIST_FOOT_END + 37f / 738f), melted)
                 assertTrue("back at $i", now >= before - 1e-4f)
                 assertTrue("a step at $i", now - before < 0.01f)
                 before = now

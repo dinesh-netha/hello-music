@@ -63,6 +63,9 @@ sealed interface AppRoute {
     /** Settings -> Appearance -> Dynamic Island customisation. */
     data object DynamicIslandSettings : AppRoute
 
+    /** Settings -> Wallpaper: the listener's photo on the lock screen. */
+    data object Wallpaper : AppRoute
+
     /**
      * Whether this is Settings or one of the pages of settings under it: those
      * share a palette, a centred title in the bar and a slide between them. A
@@ -73,6 +76,7 @@ sealed interface AppRoute {
             Settings, is SettingsSection, is SettingsChoice,
             AccountScrobbling, Discord, Sources, ListenTogether,
             DriveBackup, DriveDevices, Equalizer, EqualizerPresets, DynamicIslandSettings,
+            Wallpaper,
             -> true
             DrivingMode, Replay, History, Spotify, Downloads, Moods, is MoodMix,
             is LibraryShowAll, is ArtistShelf,

@@ -162,6 +162,7 @@ import com.music.hellomusic.playback.smart.VersionAudioAligner
 import com.music.hellomusic.ui.player.discardBlockedAutoMixAmbient
 import com.music.hellomusic.ui.player.prefetchAutoMixArtwork
 import com.music.hellomusic.island.IslandController
+import com.music.hellomusic.ui.lockscreen.LockScreenWatcher
 import com.music.hellomusic.widget.MediaWidget
 import com.music.hellomusic.widget.MediaWidgetSnapshot
 import kotlinx.coroutines.CompletableDeferred
@@ -341,6 +342,7 @@ class PlaybackService : MediaLibraryService() {
     private var sessionFacade: StableSessionPlayer? = null
     /** The playing song round the front camera, over other apps. Drives [sessionFacade]. */
     private var island: IslandController? = null
+    private var lockScreen: LockScreenWatcher? = null
     private val searchResults = ConcurrentHashMap<String, List<Song>>()
     private val searchBrowseResults = ConcurrentHashMap<String, List<BrowseItem>>()
     private val songCache = ConcurrentHashMap<String, Song>()
@@ -1997,6 +1999,7 @@ class PlaybackService : MediaLibraryService() {
         CastController.ensureStarted(this)
         CastController.attach(castPlayback)
         island = IslandController(this, facade, scope).also { it.start() }
+        lockScreen = LockScreenWatcher(this, facade).also { it.start() }
     }
 
     /**
@@ -8777,6 +8780,8 @@ class PlaybackService : MediaLibraryService() {
         // First: its windows must not outlive the player behind their buttons.
         island?.release()
         island = null
+        lockScreen?.release()
+        lockScreen = null
         crossfade?.cancelAutoMixVisual()
         invalidateQueueUndo()
         queueUndoRestoreBatch = null

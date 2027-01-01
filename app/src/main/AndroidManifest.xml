@@ -12,6 +12,12 @@
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+    <!-- The lock screen wallpaper: notices the screen going off when no music
+         is playing, comes back after a restart of the phone, and can hand the
+         photo to Android as its own lock screen wallpaper. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.SET_WALLPAPER" />
     <!-- Saving a track to Music outlives the screen it was asked from. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
@@ -22,6 +28,10 @@
       settings, and until then the island simply isn't there. See IslandController.
     -->
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+
+    <!-- Asked when a face or fingerprint last opened the phone, for the lock
+         screen player's animation. A normal permission, granted at install. -->
+    <uses-permission android:name="android.permission.USE_BIOMETRIC" />
 
     <!-- Touch feedback. The system's own haptics switch is honoured on top of
          this, so granting it doesn't override a user who turned buzzing off. -->
@@ -138,6 +148,47 @@
         <meta-data
             android:name="com.google.android.gms.car.application"
             android:resource="@xml/automotive_app_desc" />
+
+        <!-- The lock screen player, over the keyguard in a task of its own so
+             closing it never shows the library while the phone is locked. -->
+        <activity
+            android:name=".ui.lockscreen.LockScreenActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:launchMode="singleInstance"
+            android:taskAffinity=""
+            android:showWhenLocked="true"
+            android:screenOrientation="portrait"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"
+            android:theme="@style/Theme.HelloMusic" />
+
+        <!-- Settings > Wallpaper's full-screen preview, where the photo is
+             framed and the glass chosen. -->
+        <activity
+            android:name=".ui.lockscreen.LockWallpaperEditorActivity"
+            android:exported="false"
+            android:screenOrientation="portrait"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode"
+            android:theme="@style/Theme.HelloMusic" />
+
+        <!-- Listens for the screen going off while a wallpaper is set, music
+             or no music. Runs only then. -->
+        <service
+            android:name=".ui.lockscreen.LockWallpaperService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Shows the listener's chosen lock screen wallpaper when the screen turns off" />
+        </service>
+        <receiver
+            android:name=".ui.lockscreen.LockWallpaperStarter"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
 
         <!--
           No android:screenOrientation here, deliberately: the app follows the

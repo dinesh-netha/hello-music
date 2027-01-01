@@ -125,7 +125,10 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.music.hellomusic.auth.DiscordLoginScreen
 import com.music.hellomusic.auth.SpotifyLoginScreen
@@ -478,6 +481,15 @@ class MainActivity : AppCompatActivity() {
             runCatching {
                 if (AppIcon.current(applicationContext) != AppIcon.Default) {
                     AppIcon.apply(applicationContext, AppIcon.Default)
+                }
+            }
+        }
+        // Here as well as at boot: the phone may have refused it then, and the
+        // access it needs may have been granted only now.
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                com.music.hellomusic.data.wallpaper.LockWallpaper.config.collect {
+                    if (it.active) com.music.hellomusic.ui.lockscreen.LockWallpaperService.startIfWanted(this@MainActivity)
                 }
             }
         }
@@ -2591,7 +2603,7 @@ private fun HelloMusicApp(
         keyColors = detailApple?.clipColors(detailClips),
         // The bars take an artist's colours as their picture goes up, with the page.
         hold = topDetail?.type == BrowseType.ARTIST && topArtistPhoto == null,
-        dark = darkTheme,
+        dark = (topDetail?.type == BrowseType.ARTIST) || darkTheme,
     )
 
     // One set of numbers for the page, the stories and the shared picture, so
@@ -3355,6 +3367,10 @@ private fun HelloMusicApp(
                             DynamicIslandSettingsScreen(
                                 contentPadding = listPadding,
                             )
+                        } else if (pageRoute == AppRoute.Wallpaper) {
+                            com.music.hellomusic.ui.screens.WallpaperSettingsScreen(
+                                contentPadding = listPadding,
+                            )
                         } else if (pageRoute is AppRoute.SettingsChoice) {
                             SettingsChoicePage(
                                 choice = pageRoute.choice,
@@ -3370,7 +3386,13 @@ private fun HelloMusicApp(
                             // one screen, each showing its own share of the rows.
                             SettingsScreen(
                                 section = (pageRoute as? AppRoute.SettingsSection)?.category,
-                                onOpenSection = { navigator.push(AppRoute.SettingsSection(it)) },
+                                onOpenSection = {
+                                    // Wallpaper has a page of its own rather than rows of this one.
+                                    navigator.push(
+                                        if (it == com.music.hellomusic.ui.screens.SettingsCategory.WALLPAPER) AppRoute.Wallpaper
+                                        else AppRoute.SettingsSection(it),
+                                    )
+                                },
                                 onOpenChoice = { navigator.push(AppRoute.SettingsChoice(it)) },
                                 windowWidth = windowWidth,
                                 signedIn = signedIn,
@@ -4001,7 +4023,12 @@ private fun HelloMusicApp(
                         detail.type == BrowseType.ARTIST) &&
                     !isLocalDetail
                 val chromePageColor = if (isDetailVisible) {
-                    detailPalette.background
+                    if (detail?.type == BrowseType.ARTIST) {
+                        com.music.hellomusic.ui.screens.ArtistOpenings.atmosphereOn(detail.browseId)?.background
+                            ?: com.music.hellomusic.ui.screens.artistPageColor(detailPalette.wash)
+                    } else {
+                        detailPalette.background
+                    }
                 } else {
                     MaterialTheme.colorScheme.background
                 }
@@ -4093,6 +4120,7 @@ private fun HelloMusicApp(
                     is AppRoute.SettingsChoice -> stringResource(route.choice.title)
                     AppRoute.EqualizerPresets -> stringResource(R.string.equalizer_preset)
                     AppRoute.DynamicIslandSettings -> stringResource(R.string.dynamic_island)
+                    AppRoute.Wallpaper -> stringResource(R.string.wallpaper)
                     AppRoute.Replay -> stringResource(R.string.replay)
                     null -> when {
                         detail != null && detailActiveShelf != null -> detailActiveShelf?.title.orEmpty()
