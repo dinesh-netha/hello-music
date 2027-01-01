@@ -28,9 +28,10 @@ import kotlin.math.min
 /** Where a photograph goes in its box: how much it is enlarged, and where its box's corner lands. */
 internal data class FaceFrame(val zoom: Float, val dx: Float, val dy: Float)
 
-/** How tall a face should be, in box widths. Smaller ones are enlarged to it, as far as [MAX_ZOOM]. */
+/** How tall a face should be, in box widths. Smaller ones are enlarged to it, conservatively up to [MAX_ZOOM]. */
 private const val FACE_HEIGHT = 0.28f
-private const val MAX_ZOOM = 1.7f
+internal const val MAX_ARTIST_FACE_ZOOM = 1.15f
+private const val MAX_ZOOM = MAX_ARTIST_FACE_ZOOM
 
 /** Where the middle of the face goes, and the lowest a chin may come before the photograph melts away. */
 private const val FACE_MIDDLE = 0.37f
@@ -103,23 +104,44 @@ internal fun Bitmap.framedOnFace(context: Context, url: String, box: IntSize, sa
     canvas.drawBitmap(this, placed, paint)
     val gap = picture.top * frame.zoom + frame.dy
     if (face != null && gap > 0.5f) {
-        // What is over the head, turned over and spread up to the edge: it
-        // meets the photograph where it starts, so no seam shows.
-        val hair = max(picture.top, face.top - face.height() * HAIR)
-        val source = min(gap, (hair - picture.top) * frame.zoom * GAP_SOURCE)
-        if (source > 0f) {
-            canvas.save()
-            canvas.clipRect(0f, 0f, w, gap)
-            canvas.concat(Matrix().apply {
-                setTranslate(0f, -gap)
-                postScale(1f, -gap / source)
-                postTranslate(0f, gap)
-            })
-            canvas.drawBitmap(this, placed, paint)
-            canvas.restore()
+        // Never mirror or reflect the top of the photograph (which duplicates
+        // hair and forehead features). Fill strictly with a softly blended
+        // background tone sampled from the outer top-left / top-right corners.
+        val cornerColor = outerTopBackgroundColor(this)
+        val seamPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            shader = android.graphics.LinearGradient(
+                0f, 0f, 0f, gap + 18f,
+                intArrayOf(cornerColor, cornerColor, cornerColor and 0x00FFFFFF),
+                floatArrayOf(0f, (gap / (gap + 18f)).coerceIn(0f, 1f), 1f),
+                android.graphics.Shader.TileMode.CLAMP,
+            )
         }
+        canvas.drawRect(0f, 0f, w, gap + 18f, seamPaint)
     }
     return out
+}
+
+/**
+ * Median-like average of the outer top-left and top-right corners only, staying
+ * clear of the artist's hair and face in the centre of the frame.
+ */
+private fun outerTopBackgroundColor(bitmap: Bitmap): Int {
+    val bandH = (bitmap.height * 0.08f).toInt().coerceIn(1, bitmap.height)
+    val bandW = (bitmap.width * 0.14f).toInt().coerceIn(1, bitmap.width)
+    var rSum = 0L; var gSum = 0L; var bSum = 0L; var count = 0L
+    val row = IntArray(bandW)
+    for (y in 0 until bandH) {
+        bitmap.getPixels(row, 0, bandW, 0, y, bandW, 1)
+        for (p in row) { rSum += (p shr 16) and 0xFF; gSum += (p shr 8) and 0xFF; bSum += p and 0xFF; count++ }
+        val rightX = (bitmap.width - bandW).coerceAtLeast(0)
+        bitmap.getPixels(row, 0, bandW, rightX, y, bandW, 1)
+        for (p in row) { rSum += (p shr 16) and 0xFF; gSum += (p shr 8) and 0xFF; bSum += p and 0xFF; count++ }
+    }
+    if (count == 0L) return 0xFF0A0A0A.toInt()
+    val r = (rSum / count).toInt().coerceIn(0, 255)
+    val g = (gSum / count).toInt().coerceIn(0, 255)
+    val b = (bSum / count).toInt().coerceIn(0, 255)
+    return (0xFF shl 24) or (r shl 16) or (g shl 8) or b
 }
 
 /**

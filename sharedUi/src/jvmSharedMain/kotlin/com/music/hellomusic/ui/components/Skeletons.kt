@@ -232,14 +232,20 @@ private fun DetailActionsSkeleton(isArtist: Boolean) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            // Matches the real pair's inset, height and corner, so the header
+            // Matches the real row's inset, height and corner, so the header
             // above them doesn't shift when the track list lands.
             .padding(horizontal = PAGE_GUTTER + 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
+        horizontalArrangement = Arrangement.spacedBy(if (isArtist) 18.dp else 10.dp, Alignment.CenterHorizontally),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        ShimmerBox(Modifier.size(50.dp), CircleShape)
-        ShimmerBox(Modifier.width(130.dp).height(50.dp), CircleShape)
-        if (!isArtist) {
+        if (isArtist) {
+            // Shuffle • Play • Star
+            ShimmerBox(Modifier.size(50.dp), CircleShape)
+            ShimmerBox(Modifier.size(68.dp), CircleShape)
+            ShimmerBox(Modifier.size(50.dp), CircleShape)
+        } else {
+            ShimmerBox(Modifier.size(50.dp), CircleShape)
+            ShimmerBox(Modifier.width(130.dp).height(50.dp), CircleShape)
             ShimmerBox(Modifier.size(50.dp), CircleShape)
         }
     }
