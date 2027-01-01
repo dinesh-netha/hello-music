@@ -18,7 +18,8 @@
 > Hello Music is not affiliated with, endorsed by, or connected to YouTube or Google in any way. Use it at your own discretion.
 
 <h2 id="whats-new">What's new</h2>
-<img width="3840" height="2160" alt="HelloMusic_banner_Encore_4K" src="https://github.com/user-attachments/assets/7380740e-24e3-418c-9baf-acfdf8db07c2" />
+<img width="3840" height="2160" alt="HelloMusic_banner_Encore_4K_v2" src="https://github.com/user-attachments/assets/c64dd855-671c-40d8-9aec-a8e3d7ae5370" />
+
 
 ### Version 1.3.2
 
