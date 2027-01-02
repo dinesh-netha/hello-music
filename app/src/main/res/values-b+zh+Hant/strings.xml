@@ -1690,6 +1690,7 @@
     <string name="quality_data_header">一首 3 分鐘歌曲的預估數據用量</string>
     <string name="quality_data_note">無損串流會使用明顯更多的數據。實際大小因歌曲而異。</string>
     <string name="quality_fallback_note">每個選項都是上限。如果歌曲沒有該音質，會播放其下最好的音質，播放器會顯示你實際聽到的音質。</string>
+    <string name="quality_only_low">\u300C%1$s\u300D\u50C5\u627E\u5230\u4F4E\u97F3\u8CEA\u7248\u672C\uFF0C\u56E0\u6B64\u672A\u64AD\u653E\u3002</string>
     <string name="quality_sources_note">來源有 AAC 和 ALAC 時會播放這些格式。沒有時會改播最接近的格式，例如 Opus 或 FLAC，絕不會轉檔來假裝更高音質。</string>
     <string name="quality_standard_note">你之前選的是「標準」，所以歌曲的數據用量仍和以前差不多。輕觸「高品質」即可用更多數據換取更好的音質。</string>
     <string name="quality_hardware_note">播放 48 kHz 以上的音訊可能需要外接 DAC 等相容硬體。大多數藍牙連線會再次壓縮音訊。</string>
