@@ -122,23 +122,30 @@ export function useScrubber() {
     if (!media) return;
     let frame = 0;
     const draw = () => {
-      const duration = media.duration;
+      const mediaDur = media.duration;
+      const fallbackDur = usePlayer.getState().nowPlaying?.durationSec ?? 0;
+      const duration = Number.isFinite(mediaDur) && mediaDur > 0 ? mediaDur : fallbackDur;
       // during a loop mix the element is paused under the decks: the mix's own playhead
       const head = getPlayhead();
       const paused = head?.paused ?? media.paused;
-      const time = dragging !== null && Number.isFinite(duration) ? dragging * duration : (head?.sec ?? media.currentTime);
+      const rawTime = dragging !== null && duration > 0 ? dragging * duration : (head?.sec ?? media.currentTime);
+      const time = Number.isFinite(rawTime) && rawTime >= 0 ? rawTime : 0;
       const base = Math.min(1, Math.max(0, duration > 0 ? time / duration : 0));
       const beat = dragging === null && !videoOwns ? getMixBeat() : null;
       const mix = stepPulse(pulse.current, performance.now(), beat, paused);
-      const progress = String(base + (1 - base) * mix.cover);
+      // Always reflect the active song's real elapsed/remaining progress so song time adjusts immediately on handoff.
+      const progress = String(base);
       element.style.setProperty('--progress', progress);
       // Also on the hit area around the line, where a playhead knob can read it (the full-screen player's).
       element.parentElement?.parentElement?.style.setProperty('--progress', progress);
       element.style.opacity = mix.active ? String(mix.alpha) : '';
-      if (elapsed.current) elapsed.current.textContent = clock(time);
-      if (remaining.current) remaining.current.textContent = `-${clock((duration || 0) - time)}`;
-      for (const span of [elapsed.current, remaining.current]) {
-        if (span) span.style.opacity = mix.active ? String(1 - mix.cover) : '';
+      if (elapsed.current) {
+        elapsed.current.textContent = clock(time);
+        elapsed.current.style.opacity = '';
+      }
+      if (remaining.current) {
+        remaining.current.textContent = `-${clock(Math.max(0, (duration || 0) - time))}`;
+        remaining.current.style.opacity = '';
       }
       if (mixLabel.current) mixLabel.current.style.opacity = mix.active ? String(mix.cover * (0.35 + 0.65 * mix.alpha)) : '0';
       if (!paused || dragging !== null || mix.active || beat) frame = requestAnimationFrame(draw);

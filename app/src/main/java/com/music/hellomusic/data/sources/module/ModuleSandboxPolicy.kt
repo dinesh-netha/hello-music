@@ -27,6 +27,7 @@ import java.net.UnknownHostException
 internal object ModuleSandboxPolicy {
 
     const val MAX_RESPONSE_BYTES = 8L * 1024 * 1024
+    const val MAX_INDEX_BYTES = 4L * 1024 * 1024
     const val MAX_MODULE_BYTES = 2L * 1024 * 1024
     const val MAX_REDIRECTS = 3
     const val MEMORY_LIMIT_BYTES = 64L * 1024 * 1024

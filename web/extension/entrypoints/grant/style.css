@@ -13,10 +13,6 @@ body {
   align-items: flex-start;
 }
 
-.card img {
-  border-radius: 10px;
-}
-
 h1 {
   margin: 0;
   font: 700 22px / 28px 'DM Sans', system-ui, sans-serif;

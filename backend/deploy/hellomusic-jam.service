@@ -20,12 +20,29 @@ Environment=JAM_MAX_PARTIES=200
 Environment=JAM_CREATE_RATE_PER_MINUTE=2
 Environment=JAM_CONNECTION_IDLE_MS=900000
 # Browser origins the web player runs on (no wildcards; see config.IsAllowedOrigin).
-Environment=JAM_ALLOWED_ORIGINS=https://hellomusic.in,https://hellomusic-8bw.pages.dev,http://localhost:5173
+Environment=JAM_ALLOWED_ORIGINS=https://hellomusic.in,https://hellomusic-8bw.pages.dev
+
+# Release notices. The admin password lives only on the VM, in a root-owned file:
+#   RELEASE_ADMIN_TOKEN=<at least 24 random characters>
+# Without it the server runs with /admin turned off.
+Environment=RELEASES_FILE=/var/lib/hellomusic-jam/releases.json
+EnvironmentFile=-/etc/hellomusic-jam.env
+# /var/lib/hellomusic-jam: the one place the service may write.
+StateDirectory=hellomusic-jam
+StateDirectoryMode=0700
 
 NoNewPrivileges=true
 ProtectSystem=strict
 ProtectHome=true
 PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictSUIDSGID=true
+LockPersonality=true
+CapabilityBoundingSet=
 
 [Install]
 WantedBy=multi-user.target

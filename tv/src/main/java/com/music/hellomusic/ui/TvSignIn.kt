@@ -31,7 +31,6 @@ fun MainViewModel.onSignedIn(cookie: String, onComplete: (Boolean) -> Unit = {})
 @SuppressLint("SetJavaScriptEnabled")
 fun configureTvSignInWebView(webView: WebView) {
     webView.apply {
-        settings.databaseEnabled = true
         settings.setSupportZoom(true)
         settings.builtInZoomControls = false
 

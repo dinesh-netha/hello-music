@@ -36,6 +36,7 @@ export default defineConfig({
       'storage',
       'declarativeNetRequest',
       'cookies',
+      'alarms',
       ...(browser === 'firefox' ? [] : ['nativeMessaging']),
       ...(DISCORD_PRESENCE ? ['scripting'] : []),
     ],

@@ -1,7 +1,15 @@
 package com.music.hellomusic.ui.screens
 
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -22,7 +30,6 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.foundation.lazy.LazyListLayoutInfo
@@ -62,7 +69,15 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.graphics.Canvas as GraphicsCanvas
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.BlendMode
@@ -120,6 +135,7 @@ import org.jetbrains.compose.resources.stringResource
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
+import kotlin.math.roundToInt
 import kotlin.math.sin
 
 /*
@@ -149,7 +165,7 @@ private fun topPickWidth(available: Dp): Dp = minOf(available * TOP_PICK_FRACTIO
 @Composable
 internal fun TopPicksShelf(
     picks: List<TopPick>,
-    /** The account's name, for "Kushagra's Station". Null shows "Your Station". */
+    /** The account's name, for "Listener's Station". Null shows "Your Station". */
     listenerName: String?,
     /** The card, and the title it was showing — the station's name for the queue. */
     onClick: (TopPick, String) -> Unit,
@@ -268,6 +284,11 @@ private fun cardText(pick: TopPick, listenerName: String?): CardText {
             title = stringResource(Res.string.top_pick_discovery_station),
             subtitle = "",
         )
+        TopPickKind.HELLO_CINEMA -> CardText(
+            eyebrow = "Hello Cinema",
+            title = pick.title,
+            subtitle = pick.subtitle,
+        )
     }
 }
 
@@ -338,33 +359,29 @@ private fun TopPickCard(
                     modifier = Modifier.fillMaxSize(),
                 )
                 CardMotion(pick.artistMotion(), Modifier.fillMaxSize())
-                // The caption sits on the picture's own darkened foot, as on
-                // Apple's photo cards, rather than on a band of flat black.
-                Box(
-                    Modifier
-                        .fillMaxSize()
-                        .background(
-                            Brush.verticalGradient(
-                                0.45f to Color.Transparent,
-                                0.72f to Color.Black.copy(alpha = 0.45f),
-                                1f to Color.Black.copy(alpha = 0.82f),
-                            ),
-                        ),
+                // The caption sits on the picture's own foot, out of focus.
+                BlurredFoot(
+                    pick.images.firstOrNull().croppedAt(BACKDROP_SOURCE_PX).whenArtworkReady(),
+                    Modifier.align(Alignment.BottomCenter),
                 )
+                CaptionShade()
                 eyebrowColor = PhotoEyebrow
                 branded = false
             }
+            TopPickKind.HELLO_CINEMA -> {
+                HelloCinemaCardArt(pick = pick, modifier = Modifier.fillMaxSize())
+                eyebrowColor = pick.eyebrowColorArgb?.let(::Color) ?: Color(0xFFFFD6CC)
+                branded = true
+            }
         }
         if (branded) {
-            Icon(
-                painter = painterResource(Res.drawable.ic_logo),
+            Image(
+                painter = painterResource(Res.drawable.ic_logo_small),
                 contentDescription = null,
-                tint = Color.White,
                 modifier = Modifier
                     .align(Alignment.TopEnd)
                     .padding(top = 12.dp, end = 12.dp)
-                    .height(15.dp)
-                    .aspectRatio(730f / 484f),
+                    .size(22.dp),
             )
         }
         CardCaption(text, eyebrowColor, Modifier.align(Alignment.BottomStart))
@@ -412,6 +429,217 @@ private fun CardCaption(text: CardText, eyebrowColor: Color, modifier: Modifier)
 private val PhotoEyebrow = Color.White.copy(alpha = 0.62f)
 
 /**
+ * Cinematic language card artwork for Hello Cinema inside "Top Picks for You":
+ * smoothly rotates actor & composer portraits with a subtle zoom drift, each
+ * running out of focus toward its foot behind the caption, as a release's cover
+ * does — see [ReleaseArt], whose blur, proportions and shading these are.
+ */
+@Composable
+private fun HelloCinemaCardArt(
+    pick: TopPick,
+    modifier: Modifier = Modifier,
+) {
+    val startColor = pick.primaryColorArgb?.let(::Color) ?: Color(0xFF1A2540)
+    val endColor = pick.secondaryColorArgb?.let(::Color) ?: Color(0xFF9E2A2B)
+    val motionAllowed = LocalArtworkMotion.current
+    val images = pick.images
+
+    var activeIndex by remember(images) { mutableIntStateOf(0) }
+    LaunchedEffect(images.size, motionAllowed) {
+        if (!motionAllowed || images.size <= 1) return@LaunchedEffect
+        while (true) {
+            delay(4_200L)
+            activeIndex = (activeIndex + 1) % images.size
+        }
+    }
+
+    val zoomScale = if (motionAllowed) {
+        val transition = rememberInfiniteTransition(label = "cinemaCardZoom")
+        val s by transition.animateFloat(
+            initialValue = 1.0f,
+            targetValue = 1.07f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 6_400, easing = LinearEasing),
+                repeatMode = RepeatMode.Reverse,
+            ),
+            label = "cinemaZoom",
+        )
+        s
+    } else {
+        1.0f
+    }
+
+    Box(
+        modifier = modifier.background(
+            Brush.linearGradient(
+                colors = listOf(startColor, endColor),
+                start = Offset.Zero,
+                end = Offset(700f, 1000f),
+            ),
+        ),
+    ) {
+        // Subtle ambient cinema lens rings behind portraits
+        Canvas(Modifier.fillMaxSize()) {
+            val center = Offset(size.width * 0.5f, size.height * 0.40f)
+            val baseR = size.minDimension * 0.16f
+            for (ring in 1..3) {
+                drawCircle(
+                    color = Color.White.copy(alpha = 0.11f - ring * 0.02f),
+                    radius = baseR * ring,
+                    center = center,
+                    style = Stroke(width = 2.dp.toPx()),
+                )
+            }
+        }
+
+        if (images.isNotEmpty()) {
+            val safeIdx = activeIndex % images.size
+            Crossfade(
+                targetState = images[safeIdx],
+                animationSpec = tween(durationMillis = 850),
+                label = "cinemaPortraitCrossfade",
+            ) { imageUrl ->
+                val cardModel: Any = remember(imageUrl) {
+                    if (imageUrl.startsWith("http://") || imageUrl.startsWith("https://")) imageUrl
+                    else java.io.File(imageUrl)
+                }
+                Box(Modifier.fillMaxSize()) {
+                    AsyncImage(
+                        model = cardModel,
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .graphicsLayer {
+                                scaleX = zoomScale
+                                scaleY = zoomScale
+                            },
+                    )
+                    BlurredFoot(imageUrl, Modifier.align(Alignment.BottomCenter))
+                }
+            }
+        }
+
+        CaptionShade()
+    }
+}
+
+/** How much of a card, from the bottom, runs out of focus behind its caption. */
+private const val FOOT_SHARE = 0.42f
+
+/** Out of nothing at the foot's top, so it takes over from the picture without a line. */
+private val FootFade = Brush.verticalGradient(0f to Color.Transparent, 0.4f to Color.Black)
+
+/**
+ * The foot of a card's picture out of focus, laid over the picture itself and
+ * faded in from its top: the look of [ReleaseArt] for a picture that fills its
+ * card. Over a sharp picture rather than under a faded one, because that
+ * picture may be moving, and this layer is then drawn once and kept.
+ */
+@Composable
+private fun BlurredFoot(url: String?, modifier: Modifier) {
+    AsyncImage(
+        model = rememberBlurredBackdrop(url),
+        contentDescription = null,
+        contentScale = ContentScale.FillBounds,
+        modifier = modifier
+            .fillMaxWidth()
+            .fillMaxHeight(FOOT_SHARE)
+            .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+            .drawWithContent {
+                drawContent()
+                drawRect(FootFade, blendMode = BlendMode.DstIn)
+            },
+    )
+}
+
+/**
+ * [BlurredFoot] for a card whose picture is drawn rather than loaded. [picture]
+ * draws the whole card at rest; its foot is drawn once into a bitmap a few dozen
+ * pixels wide and blurred there, so the moving picture above costs no more.
+ */
+@Composable
+private fun DrawnFoot(key: Any, modifier: Modifier, picture: DrawScope.() -> Unit) {
+    val draw by rememberUpdatedState(picture)
+    Spacer(
+        modifier
+            .fillMaxWidth()
+            .fillMaxHeight(FOOT_SHARE)
+            .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+            .then(
+                remember(key) {
+                    Modifier.drawWithCache {
+                        val foot = blurredFoot(size, this, layoutDirection, draw)
+                        onDrawBehind {
+                            drawImage(
+                                foot,
+                                dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()),
+                                filterQuality = FilterQuality.High,
+                            )
+                            drawRect(FootFade, blendMode = BlendMode.DstIn)
+                        }
+                    }
+                },
+            ),
+    )
+}
+
+private const val FOOT_BLUR_WIDTH = 48
+private const val FOOT_BLUR_RADIUS = 3
+private const val FOOT_BLUR_PASSES = 3
+
+private fun blurredFoot(
+    foot: Size,
+    density: Density,
+    direction: LayoutDirection,
+    picture: DrawScope.() -> Unit,
+): ImageBitmap {
+    val width = FOOT_BLUR_WIDTH
+    val height = (width * foot.height / foot.width.coerceAtLeast(1f)).roundToInt().coerceIn(4, width * 2)
+    val target = Size(width.toFloat(), height.toFloat())
+    val scope = CanvasDrawScope()
+    fun bitmap(block: DrawScope.() -> Unit) = ImageBitmap(width, height).also {
+        scope.draw(density, direction, GraphicsCanvas(it), target, block)
+    }
+    val card = Size(foot.width, foot.height / FOOT_SHARE)
+    var image = bitmap {
+        withTransform({
+            scale(target.width / foot.width, target.height / foot.height, Offset.Zero)
+            translate(0f, foot.height - card.height)
+            // The picture lays itself out by the size it is given: the whole card's.
+            inset(0f, 0f, target.width - card.width, target.height - card.height)
+        }) { picture() }
+    }
+    // A box blur as a running average: each shifted copy is laid on at one part
+    // in however many there are so far, which leaves every copy counting alike.
+    repeat(FOOT_BLUR_PASSES) {
+        listOf(Offset(1f, 0f), Offset(0f, 1f)).forEach { step ->
+            val source = image
+            image = bitmap {
+                drawImage(source)
+                var laid = 1
+                for (k in 1..FOOT_BLUR_RADIUS) {
+                    drawImage(source, topLeft = step * k.toFloat(), alpha = 1f / ++laid)
+                    drawImage(source, topLeft = step * -k.toFloat(), alpha = 1f / ++laid)
+                }
+            }
+        }
+    }
+    return image
+}
+
+/** Toned down toward the caption, as Apple does, so the white text reads on any picture. */
+@Composable
+private fun CaptionShade() {
+    Box(Modifier.fillMaxSize().background(CaptionShadeBrush))
+}
+
+private val CaptionShadeBrush = Brush.verticalGradient(
+    0.6f to Color.Black.copy(alpha = 0.08f),
+    1f to Color.Black.copy(alpha = 0.38f),
+)
+
+/**
  * A release's card, as Apple Music draws one: the cover whole, as a square at
  * the top, and under it the cover's lower edge running on out of focus,
  * behind the caption.
@@ -440,18 +668,7 @@ private fun ReleaseArt(url: String?, modifier: Modifier, motion: CardMotionSourc
                 .fillMaxWidth()
                 .fillMaxHeight(0.42f),
         )
-        // Toned down toward the caption, as Apple does, so the white text reads
-        // on any cover.
-        Box(
-            Modifier
-                .fillMaxSize()
-                .background(
-                    Brush.verticalGradient(
-                        0.6f to Color.Black.copy(alpha = 0.08f),
-                        1f to Color.Black.copy(alpha = 0.38f),
-                    ),
-                ),
-        )
+        CaptionShade()
         AsyncImage(
             model = url.croppedAt(HEADER_ART_PX).whenArtworkReady(),
             contentDescription = null,
@@ -758,7 +975,7 @@ private fun PersonalStationArt(modifier: Modifier) {
             )
         }
     }
-    Canvas(modifier.then(RetainedArt)) {
+    fun DrawScope.picture(phase: Float) {
         val w = size.width
         val h = size.height
         val cached = brushes.get(size)
@@ -773,6 +990,11 @@ private fun PersonalStationArt(modifier: Modifier) {
             path.close()
             drawPath(path, cached.layers[index])
         }
+    }
+    Box(modifier) {
+        Canvas(Modifier.fillMaxSize().then(RetainedArt)) { picture(phase) }
+        DrawnFoot(Unit, Modifier.align(Alignment.BottomCenter)) { picture(0f) }
+        CaptionShade()
     }
 }
 
@@ -822,7 +1044,7 @@ private fun DiscoveryStationArt(modifier: Modifier) {
             )
         }
     }
-    Canvas(modifier.then(RetainedArt)) {
+    fun DrawScope.picture(phase: Float) {
         val w = size.width
         val h = size.height
         val cached = brushes.get(size)
@@ -858,6 +1080,11 @@ private fun DiscoveryStationArt(modifier: Modifier) {
         path.lineTo(0f, h * (1f - inner))
         path.close()
         drawPath(path, DiscoveryInnerArrow)
+    }
+    Box(modifier) {
+        Canvas(Modifier.fillMaxSize().then(RetainedArt)) { picture(phase) }
+        DrawnFoot(Unit, Modifier.align(Alignment.BottomCenter)) { picture(0f) }
+        CaptionShade()
     }
 }
 
@@ -910,6 +1137,15 @@ private fun TopPickMood.style(): MoodStyle = when (this) {
     TopPickMood.WEEKEND -> MoodStyle(Color(0xFF7A3CC2), Color(0xFFE2CCFF), 2_400)
     TopPickMood.WELLBEING -> MoodStyle(Color(0xFF36A98A), Color(0xFFC6F7E6), 5_000)
     TopPickMood.WORK -> MoodStyle(Color(0xFF3E63C9), Color(0xFFC4D2FF), 2_000)
+}
+
+/** The colour a mood's own page is accented in: its tile's. */
+val TopPickMood.accent: Color get() = style().background
+
+/** A mood's tile artwork on its own, moving, for the head of its page. */
+@Composable
+fun MoodEmblem(mood: TopPickMood, modifier: Modifier = Modifier) {
+    MoodArt(mood, mood.style(), modifier, square = true)
 }
 
 internal fun TopPickMood.titleRes() = when (this) {
@@ -1000,7 +1236,7 @@ private fun MoodArt(
     // and recomposes nothing.
     val loop = if (still) null else loopPhase(style.periodMs)
     val cache = remember(mood) { EmblemCache() }
-    Canvas(if (still) modifier else modifier.then(RetainedArt)) {
+    fun DrawScope.picture(phase: Float, cache: EmblemCache) {
         drawRect(style.background)
         val w = size.width
         val h = size.height
@@ -1014,7 +1250,19 @@ private fun MoodArt(
             Frame(left = (w - side) / 2f, top = h * 0.37f - side / 2f, side = side)
         }
         val stroke = cache.stroke((if (square) 2.dp else 2.5.dp).toPx())
-        drawEmblem(mood, f, loop?.value ?: mood.stillPhase(), style.stroke, stroke, cache)
+        drawEmblem(mood, f, phase, style.stroke, stroke, cache)
+    }
+    if (square) {
+        Canvas(if (still) modifier else modifier.then(RetainedArt)) {
+            picture(loop?.value ?: mood.stillPhase(), cache)
+        }
+        return
+    }
+    Box(modifier) {
+        Canvas(Modifier.fillMaxSize().then(RetainedArt)) { picture(loop?.value ?: mood.stillPhase(), cache) }
+        // Its own cache: the emblem's is built for one size, and this is another.
+        DrawnFoot(mood, Modifier.align(Alignment.BottomCenter)) { picture(mood.stillPhase(), EmblemCache()) }
+        CaptionShade()
     }
 }
 
@@ -1554,8 +1802,8 @@ private fun spiral(path: Path, f: Frame) {
 /**
  * Apple Music's Find Your Mood shelf: its seven moods as square tiles, each
  * named under it, and Show all on the heading for the activities as well —
- * the grid [MoodGridPage] lays out. A tile plays that mood's station, the same
- * queue a Mood for You card starts.
+ * the grid [MoodGridPage] lays out. On the phone a tile opens that mood's page,
+ * its songs picked for the listener.
  */
 @Composable
 internal fun FindYourMoodShelf(onClick: (TopPickMood, String) -> Unit, onShowAll: () -> Unit) {
@@ -1619,15 +1867,13 @@ private fun MoodTile(mood: TopPickMood, onClick: (TopPickMood, String) -> Unit, 
             // it — for as long as the shelf was in view; the motion is Top
             // Picks' own, one card at a time.
             MoodArt(mood, mood.style(), Modifier.fillMaxSize(), square = true, still = true)
-            Icon(
-                painter = painterResource(Res.drawable.ic_logo),
+            Image(
+                painter = painterResource(Res.drawable.ic_logo_small),
                 contentDescription = null,
-                tint = Color.White,
                 modifier = Modifier
                     .align(Alignment.TopEnd)
                     .padding(top = 8.dp, end = 8.dp)
-                    .height(11.dp)
-                    .aspectRatio(730f / 484f),
+                    .size(16.dp),
             )
         }
         Spacer(Modifier.height(10.dp))
@@ -1683,6 +1929,12 @@ private fun ArtistCollageArt(
             2 -> listOf(Triple(0.40f, 0.28f, 0.60f), Triple(0.72f, 0.52f, 0.36f))
             else -> listOf(Triple(0.37f, 0.257f, 0.594f), Triple(0.76f, 0.48f, 0.333f), Triple(0.457f, 0.608f, 0.29f))
         }
+        // Under the circles, so no face is lost to it.
+        BlurredFoot(
+            images.firstOrNull().croppedAt(BACKDROP_SOURCE_PX).whenArtworkReady(),
+            Modifier.align(Alignment.BottomCenter),
+        )
+        CaptionShade()
         slots.zip(images).forEach { (slot, url) ->
             val (cx, cy, d) = slot
             val diameter = w * d

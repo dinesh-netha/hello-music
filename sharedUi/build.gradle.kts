@@ -31,14 +31,18 @@ val CMP_DESKTOP =
 
 plugins {
     id("org.jetbrains.kotlin.multiplatform")
-    id("com.android.library")
+    id("com.android.kotlin.multiplatform.library")
     id("org.jetbrains.compose")
     id("org.jetbrains.kotlin.plugin.compose")
     id("org.jetbrains.kotlin.plugin.serialization")
 }
 
 kotlin {
-    androidTarget {
+    androidLibrary {
+        namespace = "com.music.hellomusic.sharedui"
+        compileSdk = 37
+        minSdk = 26
+        androidResources.enable = true
         compilerOptions {
             jvmTarget.set(JvmTarget.JVM_17)
         }
@@ -99,14 +103,6 @@ kotlin {
             implementation("androidx.appcompat:appcompat:1.7.0")
             implementation("androidx.palette:palette-ktx:1.0.0")
         }
-    }
-}
-
-android {
-    namespace = "com.music.hellomusic.sharedui"
-    compileSdk = 37
-    defaultConfig {
-        minSdk = 26
     }
 }
 

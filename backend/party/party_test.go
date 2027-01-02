@@ -133,7 +133,7 @@ func TestQueueRemoveAndClear(t *testing.T) {
 	ps.SetQueue(nil, []*Track{current, t1, t2}, 0)
 
 	// Remove t1
-	if !ps.RemoveUpcoming(nil, "t1") {
+	if !ps.RemoveUpcoming(nil, "t1", -1) {
 		t.Fatalf("RemoveUpcoming failed for t1")
 	}
 	if len(ps.Queue) != 2 {
@@ -141,7 +141,7 @@ func TestQueueRemoveAndClear(t *testing.T) {
 	}
 
 	// Cannot remove playing track
-	if ps.RemoveUpcoming(nil, "curr") {
+	if ps.RemoveUpcoming(nil, "curr", -1) {
 		t.Fatalf("RemoveUpcoming should not allow removing currently playing track")
 	}
 
@@ -302,7 +302,7 @@ func TestQueueOperationsDoNotIncrementPlaybackSeq(t *testing.T) {
 
 	// 4. RemoveUpcoming
 	qSeq = ps.QueueSeq
-	if !ps.RemoveUpcoming(&memberId, "t4") {
+	if !ps.RemoveUpcoming(&memberId, "t4", -1) {
 		t.Fatalf("RemoveUpcoming failed")
 	}
 	if ps.Seq != playbackSeq {

@@ -1,6 +1,7 @@
 package com.music.hellomusic.data.webdav
 
 import com.music.hellomusic.data.Http
+import com.music.hellomusic.data.sources.readBounded
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType
@@ -31,6 +32,9 @@ import javax.xml.parsers.DocumentBuilderFactory
  * Android.
  */
 object WebDavClient {
+
+    /** One folder's listing. Tens of thousands of files fit; an endless answer doesn't. */
+    private const val MAX_LISTING_BYTES = 32L * 1024 * 1024
 
     data class Entry(
         val url: String,
@@ -88,7 +92,8 @@ object WebDavClient {
             val dirs = ArrayDeque<String>()
             dirs.add(root)
             val visited = HashSet<String>()
-            while (dirs.isNotEmpty() && foundAudio.size < maxFiles) {
+            // Folders are counted too: a server can list new ones for ever.
+            while (dirs.isNotEmpty() && foundAudio.size < maxFiles && visited.size < maxFiles) {
                 val dir = dirs.removeFirst()
                 if (!visited.add(dir.lowercase())) continue
                 val entries = propfind(dir, username, password).getOrThrow()
@@ -223,7 +228,8 @@ object WebDavClient {
                 if (response.code != 207 && response.code !in 200..299) {
                     throw WebDavException("Listing failed with ${response.code}")
                 }
-                val body = response.body?.string().orEmpty()
+                val body = response.body?.byteStream()?.use { readBounded(it, MAX_LISTING_BYTES) }
+                    ?.toString(Charsets.UTF_8).orEmpty()
                 if (body.isBlank()) return@runCatching emptyList()
                 parseMultistatus(body, dirUrl)
             }
@@ -297,21 +303,21 @@ object WebDavClient {
         runCatching { setFeature(feature, value) }
     }
 
+    /**
+     * Where an entry of a listing is, always on the server that was asked.
+     *
+     * An href may be a whole URL, and the login is sent wherever these lead, so
+     * only its path is taken. That also reads servers behind a proxy, which
+     * name themselves by an address only the proxy can reach.
+     */
     fun resolveHref(baseUrl: String, href: String): String {
-        val trimmed = href.trim()
-        if (trimmed.startsWith("http://", ignoreCase = true) ||
-            trimmed.startsWith("https://", ignoreCase = true)
-        ) {
-            return trimmed
-        }
+        var trimmed = href.trim()
+        val absolute = trimmed.startsWith("http://", ignoreCase = true) ||
+            trimmed.startsWith("https://", ignoreCase = true) || trimmed.startsWith("//")
+        if (absolute) trimmed = "/" + trimmed.substringAfter("//").substringAfter('/', "")
         val base = WebDavConfig.normalizeUrl(baseUrl)
-        val schemeHost = base.substringBefore('/', "").let {
-            // Keep "https://host" (and port) only.
-            val schemeEnd = base.indexOf("://")
-            if (schemeEnd < 0) return trimmed
-            val pathStart = base.indexOf('/', schemeEnd + 3)
-            if (pathStart < 0) base else base.substring(0, pathStart)
-        }
+        val pathStart = base.indexOf('/', base.indexOf("://") + 3)
+        val schemeHost = if (pathStart < 0) base else base.substring(0, pathStart)
         return if (trimmed.startsWith("/")) "$schemeHost$trimmed" else "$base/$trimmed"
     }
 

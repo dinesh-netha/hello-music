@@ -5,9 +5,6 @@ import com.music.hellomusic.R
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animate
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.drag
@@ -30,9 +27,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -59,7 +54,6 @@ import com.music.hellomusic.data.settings.AppSettings
 import com.music.hellomusic.ui.components.thumbnailBorder
 import com.music.hellomusic.ui.haptics.Haptic
 import com.music.hellomusic.ui.haptics.rememberHaptics
-import com.music.hellomusic.playback.MusicOnlyPlayback
 import com.music.hellomusic.ui.player.PlayerDock
 import com.music.hellomusic.ui.player.PlayerSkipGlyph
 import com.music.hellomusic.ui.player.PlayerSkipMotion
@@ -67,16 +61,14 @@ import com.music.hellomusic.ui.player.rememberPlayerSkipMotion
 import com.music.hellomusic.ui.player.PlayerPlayPauseGlyph
 import com.music.hellomusic.ui.player.rememberPlayerPlayPauseMotion
 import com.music.hellomusic.ui.player.AndroidMusicVideo
+import com.music.hellomusic.ui.player.rememberShowsPicture
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.animation.core.animateDpAsState
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
 import dev.chrisbanes.haze.materials.HazeMaterials
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.launch
 import kotlin.math.abs
-import kotlin.math.sqrt
 
 /**
  * The transport buttons' touch target. Material's default 48dp is what a bar
@@ -153,30 +145,6 @@ private val TRACK_SWIPE_THRESHOLD = 72.dp
 private const val PULL_BIAS = 1.5f
 
 /**
- * The finger distance over which the bar's own rise slows to about half its
- * starting rate. It is the player that follows the finger; the bar gives a
- * little and then less, so the pull visibly takes hold of something before
- * the player has come up over it.
- */
-private val PULL_LIFT_EASE = 72.dp
-
-/** The bar's rise per pixel of finger as a pull starts. */
-private const val PULL_LIFT_RATE = 0.5f
-
-/**
- * How far the bar rises for [pulled] pixels of finger: [PULL_LIFT_RATE] of the
- * finger to begin with, slowing the further it goes — a rubber band with no
- * end to it, so the bar keeps creeping up for as long as the finger does
- * rather than meeting a ceiling. Its rate is RATE / sqrt(1 + pulled / ease).
- */
-private fun pullLift(pulled: Float, ease: Float): Float =
-    if (pulled <= 0f || ease <= 0f) {
-        0f
-    } else {
-        PULL_LIFT_RATE * 2f * ease * (sqrt(1f + pulled / ease) - 1f)
-    }
-
-/**
  * Pulling the mini player up into the full player, the way the full player is
  * pulled back down into it: the player follows the finger the whole way, and
  * on release carries on to whichever end the gesture meant — open for a flick
@@ -203,9 +171,8 @@ interface MiniPlayerPull {
  * [PULL_BIAS] for what that did to pulls. The tap to expand is left to the
  * clickable, and is cancelled by this consuming the drag, as it was before.
  *
- * Under a pull the bar itself rises with it, less and less ([pullLift]), so this goes
- * where the bar's own transforms start: the finger is read outside that lift,
- * so a rising bar doesn't take distance off the finger it is following.
+ * Under a pull the bar itself stays put and fades, and the player's artwork
+ * lifts off it — see [playerDockBar].
  *
  * Track swipes wait until the finger lifts, so one long gesture never skips
  * more than one item.
@@ -227,14 +194,8 @@ internal fun Modifier.miniPlayerGestures(
     val currentOnPrevious by rememberUpdatedState(onPrevious)
     val currentLocked by rememberUpdatedState(locked)
     val currentOnBlocked by rememberUpdatedState(onBlocked)
-    val scope = rememberCoroutineScope()
-    // Read at draw only, in the layer below: a pull moves the bar without
-    // recomposing it.
-    val lift = remember { mutableFloatStateOf(0f) }
-    val settle = remember { arrayOfNulls<Job>(1) }
     return pointerInput(Unit) {
         val trackThreshold = TRACK_SWIPE_THRESHOLD.toPx()
-        val liftEase = PULL_LIFT_EASE.toPx()
         val maxVelocity = viewConfiguration.maximumFlingVelocity
         awaitEachGesture {
             val down = awaitFirstDown(requireUnconsumed = false)
@@ -278,43 +239,56 @@ internal fun Modifier.miniPlayerGestures(
             }
 
             val target = currentPull ?: return@awaitEachGesture
-            settle[0]?.cancel()
             val tracker = VelocityTracker()
             tracker.addPointerInputChange(down)
             tracker.addPointerInputChange(slopped)
             // The player gets all of it from the touch down, slop included, so
-            // it starts out level with the finger. The bar starts from here,
-            // from nothing: lifted by the slop as well, it jumped a few pixels
-            // in one frame before it began to follow.
+            // it starts out level with the finger.
             target.drag(slopped.position.y - down.position.y)
-            var pulled = 0f
             val finished = drag(pointer) { change ->
                 val delta = change.positionChange().y
                 change.consume()
                 tracker.addPointerInputChange(change)
-                pulled -= delta
                 target.drag(delta)
-                lift.floatValue = pullLift(pulled, liftEase)
             }
             target.release(
                 if (finished) tracker.calculateVelocity().y.coerceIn(-maxVelocity, maxVelocity) else 0f,
             )
-            // Let go, the bar springs home: under the player on its way up, or
-            // in full view if the pull fell short and the player went back.
-            val from = lift.floatValue
-            settle[0] = scope.launch {
-                animate(
-                    initialValue = from,
-                    targetValue = 0f,
-                    animationSpec = spring(
-                        dampingRatio = 0.65f,
-                        stiffness = Spring.StiffnessMediumLow,
-                    ),
-                ) { value, _ -> lift.floatValue = value }
-            }
         }
-    }.graphicsLayer { translationY = -lift.floatValue }
+    }
 }
+
+/**
+ * The mini player as the place the player sets off from and comes home to: its
+ * top edge is where the sheet's travel ends, and it fades out of the way as the
+ * player leaves — see [PlayerDock.sheetTravel] and [PlayerDock.miniBarAlpha].
+ * Shared by both mini-player materials.
+ */
+@Composable
+internal fun Modifier.playerDockBar(dock: PlayerDock?): Modifier {
+    if (dock == null) return this
+    val placed = remember { arrayOfNulls<LayoutCoordinates>(1) }
+    DisposableEffect(dock) {
+        onDispose { placed[0]?.let(dock::releaseMiniBar) }
+    }
+    return this
+        .onPlaced { coordinates ->
+            placed[0] = coordinates
+            dock.reportMiniBar(coordinates)
+        }
+        .graphicsLayer { alpha = dock.miniBarAlpha }
+}
+
+/**
+ * The tabs sliding off the foot of the screen as the player is pulled up, and
+ * back as it comes home. [gap] is what lies between this and the screen's edge.
+ */
+internal fun Modifier.playerDockTabs(dock: PlayerDock?, gap: Dp = 0.dp): Modifier =
+    if (dock == null) {
+        this
+    } else {
+        graphicsLayer { translationY = dock.tabsAway * (size.height + gap.toPx()) }
+    }
 
 /**
  * The mini player's cover as one end of the player opening and closing — see
@@ -388,7 +362,6 @@ fun MiniPlayer(
     Box(
         modifier = modifier
             .padding(horizontal = BAR_GUTTER)
-            // Ahead of the surface, so a pull lifts the whole of it, frost and all.
             .miniPlayerGestures(
                 pull = pull,
                 onNext = {
@@ -402,6 +375,7 @@ fun MiniPlayer(
                 locked = controlsLocked,
                 onBlocked = onBlockedControl,
             )
+            .playerDockBar(dock)
             .clip(shape)
             .then(
                 if (reduceDynamicBlur) {
@@ -430,7 +404,7 @@ fun MiniPlayer(
         ) {
             // A music video plays here at its own 16:9, as the web player's
             // mini player does, rather than cropped into the square cover.
-            val showsPicture = song.isVideo && MusicOnlyPlayback.showsPicture(song.videoId)
+            val showsPicture = rememberShowsPicture(song)
             val artWidth by animateDpAsState(
                 targetValue = if (showsPicture && !VideoThumbnails.square) VIDEO_ART_WIDTH else 40.dp,
                 label = "miniArtWidth",

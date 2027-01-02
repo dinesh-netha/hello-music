@@ -149,4 +149,22 @@ class AudioOutputPolicyTest {
         assertTrue(AudioOutputPolicy.isUnsafeFloatFlacDecoder("OMX.SEC.FLAC.Decoder"))
         assertFalse(AudioOutputPolicy.isUnsafeFloatFlacDecoder("c2.android.flac.decoder"))
     }
+
+    /** A DAC gets the full depth by default; the speaker, and a listener's own choice, don't change. */
+    @Test
+    fun aUsbDacGetsFloatUntilTheListenerChooses() {
+        fun float(kind: AudioRouting.Kind, automatic: Boolean, pcm24: Boolean = true) =
+            AudioOutputPolicy.shouldUseFloatOutput(
+                requestedMode = OutputPcmMode.PCM_16,
+                routeKind = kind,
+                advertisesPcmFloat = false,
+                automatic = automatic,
+                advertisesPcm24 = pcm24,
+            )
+        assertTrue(float(AudioRouting.Kind.USB, automatic = true))
+        assertFalse("a 16-bit DAC gains nothing", float(AudioRouting.Kind.USB, automatic = true, pcm24 = false))
+        assertFalse(float(AudioRouting.Kind.USB, automatic = false))
+        assertFalse(float(AudioRouting.Kind.PHONE, automatic = true))
+        assertFalse(float(AudioRouting.Kind.BLUETOOTH, automatic = true))
+    }
 }

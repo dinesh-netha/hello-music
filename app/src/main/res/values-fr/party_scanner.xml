@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="party_scan_hint">Scannez le QR code de l’hôte pour rejoindre la session.</string>
+    <string name="party_scan_gallery">Scanner un QR code de la galerie</string>
+    <string name="party_scan_manual">Saisir le code à la main</string>
+    <string name="party_join_code">Rejoindre avec un code</string>
+    <string name="party_join_confirm">Rejoindre la session</string>
+    <string name="party_scan_torch_on">Allumer la lampe torche</string>
+    <string name="party_scan_torch_off">Éteindre la lampe torche</string>
+    <string name="party_scan_success">Invitation scannée</string>
+    <string name="party_scan_invalid">Ce n’est pas le QR code d’une session Hello Music. Réessayez avec l’invitation de l’hôte.</string>
+    <string name="party_scan_no_qr">Aucun QR code lisible. Essayez une image plus nette.</string>
+    <string name="party_scan_denied">Autorisez l’accès à l’appareil photo pour scanner un code, ou choisissez une photo.</string>
+    <string name="party_scan_unavailable">Appareil photo indisponible. Fermez les autres applis qui l’utilisent et réessayez.</string>
+    <string name="party_scan_settings">Ouvrir les réglages de l’appli</string>
+    <string name="party_scan_lookup">Recherche de la session…</string>
+    <string name="party_scan_expired">Cette invitation a expiré ou la session est terminée. Demandez un nouveau code à l’hôte.</string>
+    <string name="party_scan_network">Impossible de joindre la session. Vérifiez votre connexion internet et réessayez.</string>
+    <string name="party_scan_already">Vous êtes déjà dans cette session.</string>
+    <string name="party_scan_host_away">L’hôte est déconnecté. Vous pouvez attendre et réessayer, ou rejoindre les auditeurs restants.</string>
+    <string name="party_scan_server_confirm">Vérifiez que vous faites confiance à ce serveur de session avant de vous connecter.\n\n%1$s\n\nAfficher l’aperçu de la session %2$s ?</string>
+    <string name="party_scan_preview">Aperçu de la session</string>
+    <string name="party_share_invite">Partager l’invitation</string>
+    <string name="party_enlarge_qr">Agrandir le QR code de la session</string>
+    <string name="party_host_title">Session de %1$s</string>
+    <string name="party_code_label">Code de session · %1$s</string>
+    <string name="party_guest_name">Auditeur</string>
+</resources>

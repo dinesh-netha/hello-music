@@ -485,6 +485,7 @@ function automixHandoff() {
   if (decks[active]?.audio.paused) {
     void decks[active]!.audio.play().catch(() => {});
   }
+  updatePositionState();
   afterTrackStarted();
   intent();
 }
@@ -1286,7 +1287,8 @@ function maybeCrossfade() {
   if (!decks || fade || state.automix || !state.crossfadeSec || state.status !== 'playing') return;
   const front = decks[active]!;
   const remaining = front.audio.duration - front.audio.currentTime;
-  if (!Number.isFinite(remaining) || remaining > state.crossfadeSec || remaining < 1) return;
+  const triggerWindowSec = state.crossfadeSec + 3;
+  if (!Number.isFinite(remaining) || remaining > triggerWindowSec || remaining < 1) return;
   const plan = planNext(true);
   if (!plan || plan.kind !== 'index') return;
 

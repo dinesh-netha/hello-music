@@ -52,18 +52,29 @@ import com.music.hellomusic.ui.tv.TvAppMark
 import com.music.hellomusic.ui.tv.audio.TvSpatialAudioEngine
 import com.music.hellomusic.ui.tv.components.TvButton
 import com.music.hellomusic.ui.tv.components.TvListRow
-import com.music.hellomusic.ui.tv.components.tvClick
+import com.music.hellomusic.ui.tv.focus.tvClick
 import com.music.hellomusic.ui.tv.components.tvInitialFocus
-import com.music.hellomusic.ui.tv.components.tvLift
+import com.music.hellomusic.ui.tv.focus.tvLift
 import com.music.hellomusic.ui.tv.dialogs.TvAccountDialog
 import com.music.hellomusic.ui.tv.personalization.AppThemeOption
 import com.music.hellomusic.ui.tv.theme.TvDarkPalette
+import com.music.hellomusic.ui.tv.theme.TvDaylightPalette
 import com.music.hellomusic.ui.tv.theme.TvGlass
 import com.music.hellomusic.ui.tv.theme.TvMidnightPalette
 import com.music.hellomusic.ui.tv.theme.TvOledPalette
 import com.music.hellomusic.ui.tv.theme.TvType
 
-private enum class SetupStep { Welcome, SignIn, Appearance, Preferences, Done }
+private enum class SetupStep { Welcome, Languages, SignIn, Appearance, Preferences, Done }
+
+private val TvMusicLanguageOptions = listOf(
+    "Telugu",
+    "Hindi",
+    "English",
+    "Tamil",
+    "Malayalam",
+    "Kannada",
+    "Punjabi",
+)
 
 /**
  * First-run setup, in the manner of Apple TV's: one decision per screen, a
@@ -78,12 +89,14 @@ fun TvSetupScreen(
 ) {
     var step by remember { mutableStateOf(SetupStep.Welcome) }
     var theme by remember { mutableStateOf(AppThemeOption.fromId(TvSettings.tvTheme.value)) }
+    var selectedLanguages by remember { mutableStateOf(AppSettings.musicLanguages.value) }
 
     val finish = {
+        AppSettings.setMusicLanguages(selectedLanguages)
         TvSettings.setTvPersonalization(
             nickname = TvSettings.tvNickname.value,
             themeId = theme.id,
-            version = 1,
+            version = 2,
         )
         onComplete()
     }
@@ -108,9 +121,19 @@ fun TvSetupScreen(
                 message = "Your music, made for the big screen.",
                 hero = { TvAppMark(size = 106.dp) },
             ) {
-                TvSetupButton("Continue", initialFocus = true) { step = SetupStep.SignIn }
+                TvSetupButton("Continue", initialFocus = true) { step = SetupStep.Languages }
                 TvSetupButton("Set Up Later") { finish() }
             }
+            SetupStep.Languages -> TvLanguagesStep(
+                selected = selectedLanguages,
+                onToggle = { lang ->
+                    selectedLanguages = if (lang in selectedLanguages) selectedLanguages - lang else selectedLanguages + lang
+                },
+                onContinue = {
+                    AppSettings.setMusicLanguages(selectedLanguages)
+                    step = SetupStep.SignIn
+                },
+            )
             SetupStep.SignIn -> TvSignInStep(
                 viewModel = viewModel,
                 onContinue = { step = SetupStep.Appearance },
@@ -139,12 +162,12 @@ fun TvSetupScreen(
             SetupStep.Preferences -> TvPreferencesStep(onContinue = { step = SetupStep.Done })
             SetupStep.Done -> TvSetupPage(
                 title = "You're All Set",
-                message = "Find music in Home and Explore. Everything you save is in Library.",
+                message = "Find music in Listen Now and Browse. Everything you save is in Library.",
                 hero = {
                     Icon(
                         imageVector = Icons.Rounded.CheckCircle,
                         contentDescription = null,
-                        tint = Color.White,
+                        tint = TvGlass.TextPrimary,
                         modifier = Modifier.size(77.dp),
                     )
                 },
@@ -202,6 +225,36 @@ private fun TvSetupButton(text: String, initialFocus: Boolean = false, onClick: 
 }
 
 @Composable
+private fun TvLanguagesStep(
+    selected: Set<String>,
+    onToggle: (String) -> Unit,
+    onContinue: () -> Unit,
+) {
+    TvSetupPage(
+        title = "Favourite Music Languages",
+        message = "Pick one or more languages to personalize and play your favourite songs.",
+        hero = {
+            Column(
+                modifier = Modifier.width(416.dp),
+                verticalArrangement = Arrangement.spacedBy(5.dp),
+            ) {
+                TvMusicLanguageOptions.forEachIndexed { index, lang ->
+                    val isSelected = lang in selected
+                    TvListRow(
+                        title = lang,
+                        value = if (isSelected) "Selected" else "",
+                        modifier = if (index == 0) Modifier.tvInitialFocus() else Modifier,
+                        onClick = { onToggle(lang) },
+                    )
+                }
+            }
+        },
+    ) {
+        TvSetupButton(if (selected.isEmpty()) "Skip" else "Continue (${selected.size})", onClick = onContinue)
+    }
+}
+
+@Composable
 private fun TvSignInStep(viewModel: MainViewModel, onContinue: () -> Unit) {
     val signedIn by viewModel.signedIn.collectAsState()
     val account by viewModel.account.collectAsState()
@@ -241,7 +294,7 @@ private fun TvSignInStep(viewModel: MainViewModel, onContinue: () -> Unit) {
 @Composable
 private fun TvPreferencesStep(onContinue: () -> Unit) {
     val lyrics by AppSettings.syncedLyrics.collectAsState()
-    val canvas by AppSettings.animatedCanvas.collectAsState()
+    val canvas by TvSettings.tvMotionArtwork.collectAsState()
     val automix by AppSettings.smartFadeEnabled.collectAsState()
     val spatial by TvSettings.spatialAudioEnabled.collectAsState()
 
@@ -262,7 +315,7 @@ private fun TvPreferencesStep(onContinue: () -> Unit) {
                 TvListRow(
                     title = "Motion Artwork",
                     value = if (canvas) "On" else "Off",
-                    onClick = { AppSettings.setAnimatedCanvas(!canvas) },
+                    onClick = { TvSettings.setTvMotionArtwork(!canvas) },
                 )
                 TvListRow(
                     title = "Automix",
@@ -293,6 +346,7 @@ private fun TvThemeSwatch(
     onClick: () -> Unit,
 ) {
     val palette = when (option) {
+        AppThemeOption.DAYLIGHT -> TvDaylightPalette
         AppThemeOption.MIDNIGHT -> TvMidnightPalette
         AppThemeOption.PURE_BLACK -> TvOledPalette
         AppThemeOption.DYNAMIC_ARTWORK -> TvDarkPalette
@@ -302,7 +356,7 @@ private fun TvThemeSwatch(
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Box(
             modifier = Modifier
-                .width(168.dp)
+                .width(150.dp)
                 .aspectRatio(16f / 10f)
                 .tvInitialFocus(initialFocus)
                 .tvLift(interaction, RoundedCornerShape(11.dp), focusedScale = 1.08f, elevation = 18.dp)
@@ -326,7 +380,7 @@ private fun TvThemeSwatch(
                         modifier = Modifier
                             .size(34.dp)
                             .clip(RoundedCornerShape(5.dp))
-                            .background(Color.White.copy(alpha = 0.16f)),
+                            .background(if (palette.isDark) Color.White.copy(alpha = 0.16f) else Color(0xFF8B96AB).copy(alpha = 0.45f)),
                     )
                 }
             }
@@ -334,7 +388,7 @@ private fun TvThemeSwatch(
                 Icon(
                     imageVector = Icons.Rounded.CheckCircle,
                     contentDescription = "Selected",
-                    tint = Color.White,
+                    tint = palette.textPrimary,
                     modifier = Modifier
                         .align(Alignment.TopEnd)
                         .size(19.dp)

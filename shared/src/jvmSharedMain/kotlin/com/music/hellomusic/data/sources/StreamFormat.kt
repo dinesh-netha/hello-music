@@ -1,5 +1,6 @@
 package com.music.hellomusic.data.sources
 
+import com.music.hellomusic.data.settings.LOSSLESS_MAX_RATE_HZ
 import java.util.Locale
 
 /**
@@ -38,6 +39,14 @@ data class StreamFormat(
      */
     val isLossless: Boolean?
         get() = codec?.let { it in LOSSLESS_CODECS }
+
+    /**
+     * Whether this is a lossless copy stated to run past 48 kHz — what the
+     * Lossless rung stops short of and Hi-Res Lossless is for. DSD counts by its
+     * codec: its lowest rate is far beyond that whether or not one was stated.
+     */
+    val exceedsLosslessTier: Boolean
+        get() = isLossless == true && ((sampleRateHz ?: 0) > LOSSLESS_MAX_RATE_HZ || codec == "dsf" || codec == "dff")
 
     /** Dolby Atmos carried in E-AC-3 JOC. This is immersive, but not lossless. */
     val isDolbyAtmos: Boolean

@@ -11,6 +11,7 @@ import android.graphics.RadialGradient
 import android.graphics.RectF
 import android.graphics.Shader
 import android.graphics.Typeface
+import android.util.DisplayMetrics
 import androidx.core.content.res.ResourcesCompat
 import androidx.core.graphics.ColorUtils
 import androidx.palette.graphics.Palette
@@ -29,7 +30,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
+import java.text.BreakIterator
 import java.util.Locale
+import kotlin.math.roundToInt
 
 /**
  * The Replay as one picture, drawn to a bitmap you can send.
@@ -409,11 +412,11 @@ private fun drawHeader(
         textAlign = Paint.Align.RIGHT
     }
     canvas.drawText(WORDMARK, POSTER_W - MARGIN, 132f, brand)
-    // The mark, to the left of the word, exactly as the story header and the
+    // The logo, to the left of the word, exactly as the story header and the
     // card carry it. Without it the one artefact of this app that ends up in
     // somebody else's chat was the only place the logo didn't appear.
     val wordWidth = brand.measureText(WORDMARK)
-    drawLogo(canvas, context, POSTER_W - MARGIN - wordWidth - LOGO_GAP, 132f)
+    drawLogo(canvas, context, POSTER_W - MARGIN - wordWidth - LOGO_GAP, 132f - LOGO_RISE)
 
     val credit = listOfNotNull(
         holder.ifBlank { context.getString(R.string.default_replay_holder) },
@@ -694,29 +697,40 @@ private fun drawRuns(
 }
 
 /**
- * The Hello Music mark, baseline-aligned with the word beside it.
+ * The Hello Music logo, [size] across, ending at [right] with its middle on [centre].
  *
- * The same vector the app draws everywhere, tinted and given bounds rather than
- * rasterised to a PNG first — a vector drawable renders into an ordinary canvas
- * on every version this app supports, so there is nothing to be gained by
- * keeping a second copy of the logo around at a fixed size.
+ * These pictures have a size of their own whatever screen they are made on, so
+ * the copy of the logo is chosen for the pixels it will cover — [scale] of them
+ * to each unit of the canvas — and not for this phone's density.
  */
-internal fun drawLogo(canvas: Canvas, context: Context, right: Float, baseline: Float) {
+internal fun drawLogo(
+    canvas: Canvas,
+    context: Context,
+    right: Float,
+    centre: Float,
+    size: Int = LOGO_SIZE,
+    scale: Int = 1,
+) {
+    val density = size * scale * DisplayMetrics.DENSITY_DEFAULT / LOGO_DP
     val logo = runCatching {
-        ResourcesCompat.getDrawable(context.resources, R.drawable.ic_logo, null)
+        ResourcesCompat.getDrawableForDensity(context.resources, R.drawable.ic_logo_small, density, null)
     }.getOrNull() ?: return
-    val left = right - LOGO_W
-    val top = baseline - LOGO_H
-    logo.setTint(0xE6FFFFFF.toInt())
-    logo.setBounds(left.toInt(), top.toInt(), (left + LOGO_W).toInt(), (top + LOGO_H).toInt())
+    val left = (right - size).roundToInt()
+    val top = (centre - size / 2f).roundToInt()
+    logo.setBounds(left, top, left + size, top + size)
     logo.draw(canvas)
 }
 
 /** Trims [text] to [width], with an ellipsis, the way a single-line row would. */
 internal fun ellipsised(text: String, paint: Paint, width: Float): String {
     if (paint.measureText(text) <= width) return text
-    var end = text.length
-    while (end > 1 && paint.measureText(text.take(end) + "…") > width) end--
+    // Whole characters only: cut inside one, a Tamil or Hindi title would end on
+    // a stray vowel sign and an emoji on half of itself.
+    val characters = BreakIterator.getCharacterInstance().apply { setText(text) }
+    var end = characters.last()
+    while (paint.measureText(text.take(end) + "…") > width) {
+        end = characters.previous().takeIf { it > 0 } ?: break
+    }
     return text.take(end).trimEnd() + "…"
 }
 
@@ -753,9 +767,9 @@ internal class Fonts(context: Context) {
         runCatching { ResourcesCompat.getFont(context, id) }.getOrNull()
 }
 
-internal suspend fun loadBitmap(context: Context, url: String): Bitmap? = runCatching {
+internal suspend fun loadBitmap(context: Context, url: String, px: Int = CARD_ART_PX): Bitmap? = runCatching {
     val request = ImageRequest.Builder(context)
-        .data(url.artworkAt(CARD_ART_PX))
+        .data(url.artworkAt(px))
         // Palette needs pixel access, and a hardware bitmap cannot be drawn
         // into a software canvas at all — which is the whole of this file.
         .allowHardware(false)
@@ -769,11 +783,13 @@ private const val POSTER_H = 1920
 
 private const val MARGIN = 72f
 
-/** The mark's drawn size. 730×484 in the vector, so this keeps its proportions. */
-// The M mark is a little taller than wide (177.49 x 198.91 in ic_logo).
-private const val LOGO_H = 48f
-private const val LOGO_W = LOGO_H * 177.49f / 198.91f
+/** The logo beside the word at the top, and how far its middle is above the word's baseline. */
+private const val LOGO_SIZE = 56
+internal const val LOGO_RISE = 24f
 private const val LOGO_GAP = 20f
+
+/** How wide `ic_logo_small` is, in dp. */
+private const val LOGO_DP = 28
 
 /** The width type and artwork are laid out in. */
 private const val CONTENT_W = POSTER_W - MARGIN * 2

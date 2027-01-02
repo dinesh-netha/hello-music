@@ -126,8 +126,16 @@ object PcmBoundary {
         val totalSamples = framesToWrite * channelCount
         when (encoding) {
             PcmEncoding.PCM_16BIT -> {
+                // Decided for the block, not the sample. A block wholly on the
+                // 16-bit grid is untouched 16-bit audio, or silence, and goes
+                // out exactly. In any other, leaving out the samples that
+                // happen to land on the grid would tie the noise to the music,
+                // which is the distortion dither is there to remove.
+                val reduces = dither && !on16BitGrid(sourceBlock.samples, srcIdx, totalSamples)
                 for (i in 0 until totalSamples) {
-                    outputBuffer.putShort(clamp16FromFloat(sourceBlock.samples[srcIdx++], dither))
+                    outputBuffer.putShort(
+                        clamp16FromFloat(sourceBlock.samples[srcIdx++], dither = reduces, spareGrid = false),
+                    )
                 }
             }
             PcmEncoding.PCM_24BIT_PACKED -> {
@@ -153,24 +161,36 @@ object PcmBoundary {
         return framesToWrite
     }
 
+    private fun on16BitGrid(samples: FloatArray, start: Int, count: Int): Boolean {
+        for (i in start until start + count) {
+            val exact = samples[i] * 32768.0f
+            if (exact != kotlin.math.floor(exact)) return false
+        }
+        return true
+    }
+
     /**
      * Clamps and quantizes a normalized Float32 sample to a signed 16-bit Short.
+     *
+     * [spareGrid] leaves silence and samples already on the 16-bit grid
+     * undithered; for a caller that has checked its whole block, false.
      */
     fun clamp16FromFloat(
         f: Float,
         dither: Boolean = false,
+        spareGrid: Boolean = true,
         noise: () -> Float = { java.util.concurrent.ThreadLocalRandom.current().nextFloat() },
     ): Short {
         if (f.isNaN()) return 0
         // Digital silence stays digital silence; dither is only for signals
         // that actually carry sub-LSB precision.
-        if (f == 0f) return 0
+        if (f == 0f && spareGrid) return 0
         val exact = f * 32768.0f
         // A sample already on the 16-bit grid loses nothing here: a 16-bit
         // source decoded to float lands exactly on it, and dithering it would
         // add noise to a stream that could have been delivered bit-exact.
         val onGrid = exact == kotlin.math.floor(exact)
-        val jitter = if (dither && !onGrid) noise() - noise() else 0f
+        val jitter = if (dither && !(spareGrid && onGrid)) noise() - noise() else 0f
         val scaled = exact + jitter
         if (scaled <= -32768.0f) return Short.MIN_VALUE
         if (scaled >= 32767.0f) return Short.MAX_VALUE

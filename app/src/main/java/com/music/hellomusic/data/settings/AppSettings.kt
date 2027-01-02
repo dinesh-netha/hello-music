@@ -1,6 +1,9 @@
 package com.music.hellomusic.data.settings
 
 import com.music.hellomusic.data.webdav.update
+import com.music.hellomusic.data.flow.HelloDiscoveryLevel
+import com.music.hellomusic.data.flow.HelloScene
+import com.music.hellomusic.ui.components.LiquidGlassQualityTier
 import com.music.hellomusic.ui.components.VideoThumbnails
 import android.content.Context
 import android.content.SharedPreferences
@@ -16,8 +19,10 @@ import com.music.hellomusic.data.canvas.SpotifyToken
 import com.music.hellomusic.data.innertube.StreamResolver
 import com.music.hellomusic.data.lyrics.LyricsSource
 import com.music.hellomusic.data.sources.SourceKind
+import com.music.hellomusic.data.sources.StreamFormat
 import com.music.hellomusic.playback.AutoMixVisualFeed
 import com.music.hellomusic.playback.EqLayout
+import com.music.hellomusic.playback.SpatialAudioMode
 import com.music.hellomusic.playback.EqualizerPreset
 import com.music.hellomusic.ui.player.AutoMixArtworkPreferences
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -43,14 +48,24 @@ import kotlinx.coroutines.flow.asStateFlow
  * above it are skipped.
  */
 fun AudioQuality.permits(kind: SourceKind): Boolean = when (this) {
-    AudioQuality.LOSSLESS -> true
+    AudioQuality.LOSSLESS, AudioQuality.HI_RES_LOSSLESS -> true
     // No lossless answer is wanted here, and a source that can serve one is
     // the slow half of the list: an addon fronting several catalogues walks
     // all of them before it answers, which is seconds spent to land on a
     // transcode JioSaavn already has at 320.
     AudioQuality.HIGH -> !kind.canServeLossless
-    AudioQuality.MEDIUM, AudioQuality.LOW -> kind == SourceKind.YOUTUBE
+    AudioQuality.STANDARD, AudioQuality.LOW -> kind == SourceKind.YOUTUBE
 }
+
+/**
+ * Whether a stream of [format] fits under this ceiling, for a source [permits]
+ * has already let through. Only [AudioQuality.LOSSLESS] has anything to say: it
+ * promises no more than 24-bit/48 kHz, and a 24/192 copy costs four times that.
+ * A format that states no sample rate is let through, since refusing on a guess
+ * would turn away the CD-quality copies most sources serve without saying so.
+ */
+fun AudioQuality.permits(format: StreamFormat): Boolean =
+    this != AudioQuality.LOSSLESS || !format.exceedsLosslessTier
 
 /**
  * PCM format requested from Media3's AudioTrack sink.
@@ -139,16 +154,48 @@ enum class DownloadQuality(
     val perTrack: String,
     /** Whether a source's bit-exact file is worth keeping, or a transcode will do. */
     val keepsLossless: Boolean,
+    /** As [AudioQuality.typicalKbps]. */
+    val typicalKbps: Int,
+    /** What a pick is saved as; see [AudioQuality.stored] for why the top rung is "LOSSLESS". */
+    val stored: String,
 ) {
-    STANDARD(128, "Standard", "~128 kbps Opus · fits more on the device", "~4 MB", false),
-    HIGH(Int.MAX_VALUE, "High", "Best audio on offer; source quality first", "~8 MB", false),
+    LOW(HIGH_EFFICIENCY_KBPS, "High Efficiency", "Low-bitrate AAC · fits the most on the device", "~2 MB", false, 64, "LOW"),
+
+    /** As [AudioQuality.STANDARD]: retired, shown as [HIGH], and still saving files of the size it always did. */
+    STANDARD(128, "High Quality", "~128 kbps Opus · fits more on the device", "~4 MB", false, 128, "STANDARD"),
+    HIGH(Int.MAX_VALUE, "High Quality", "Best audio on offer; source quality first", "~8 MB", false, 320, "HIGH"),
     LOSSLESS(
         Int.MAX_VALUE,
         "Lossless",
-        "Bit-exact if a source has it, best Opus if not",
-        "~35 MB",
+        "Up to 24-bit/48 kHz if a source has it, best Opus if not",
+        "≤ 48 MB",
         true,
+        losslessKbps(24, 48_000),
+        "LOSSLESS_48",
     ),
+    HI_RES_LOSSLESS(
+        Int.MAX_VALUE,
+        "Hi-Res Lossless",
+        "Up to 24-bit/192 kHz if a source has it, best Opus if not",
+        "≤ 194 MB",
+        true,
+        losslessKbps(24, 192_000),
+        "LOSSLESS",
+    ),
+    ;
+
+    /** As [AudioQuality.estimatedMegabytes]. */
+    fun estimatedMegabytes(seconds: Int): Int = megabytesFor(typicalKbps, seconds)
+
+    /** As [AudioQuality.shownAs]. */
+    val shownAs: DownloadQuality get() = if (this == STANDARD) HIGH else this
+
+    companion object {
+        /** As [AudioQuality.choices]. */
+        val choices: List<DownloadQuality> = entries - STANDARD
+
+        fun fromStored(value: String?): DownloadQuality? = entries.firstOrNull { it.stored == value }
+    }
 }
 
 enum class ThemeMode(val label: String) {
@@ -175,6 +222,12 @@ enum class EqualizerMode {
 
     /** Seven sliders and a preset list. */
     MANUAL,
+}
+
+/** Primary Phase 6 listening mode: Pure preserves original signal; Enhanced allows user DSP. */
+enum class AudioListeningMode(val displayName: String) {
+    PURE("Pure Audio"),
+    ENHANCED("Enhanced Audio"),
 }
 
 /** Stable persisted ordering for each on-device music library. */
@@ -225,11 +278,11 @@ object AppSettings {
     /**
      * Quality ceilings, one per kind of connection — the point of the split is
      * that Wi-Fi can stay on Lossless while mobile data is capped. Both
-     * default to Lossless; the mobile plan is the user's to budget, not ours
+     * default to the top rung; the mobile plan is the user's to budget, not ours
      * to assume.
      */
-    val audioQualityWifi = MutableStateFlow(AudioQuality.LOSSLESS)
-    val audioQualityCellular = MutableStateFlow(AudioQuality.LOSSLESS)
+    val audioQualityWifi = MutableStateFlow(AudioQuality.HI_RES_LOSSLESS)
+    val audioQualityCellular = MutableStateFlow(AudioQuality.HI_RES_LOSSLESS)
 
     /** Allowed duration difference when replacing a playing stream with one from a source. */
     val upgradeLengthSlackSeconds = MutableStateFlow(DEFAULT_UPGRADE_LENGTH_SLACK_SECONDS)
@@ -247,11 +300,11 @@ object AppSettings {
      * Data spend on a download is [wifiOnlyDownloads]' problem, not this
      * setting's, which is what lets this one be purely about the file.
      *
-     * Defaults to [DownloadQuality.LOSSLESS] because that is what the download
+     * Defaults to [DownloadQuality.HI_RES_LOSSLESS] because that is what the download
      * path already did on an uncapped connection, and [migrateDownloadQuality]
      * keeps it that way for the people it didn't.
      */
-    val downloadQuality = MutableStateFlow(DownloadQuality.LOSSLESS)
+    val downloadQuality = MutableStateFlow(DownloadQuality.HI_RES_LOSSLESS)
 
     /**
      * Refuse to start a download while the connection charges for data.
@@ -321,11 +374,14 @@ object AppSettings {
     val sleepTimerFadeOut = MutableStateFlow(true)
 
     /** The CPU budget used by Beat This! and vocal analysis for Automix. */
-    val automixPerformanceMode = MutableStateFlow(AutomixPerformanceMode.BALANCED)
+    val automixPerformanceMode = MutableStateFlow(AutomixPerformanceMode.PERFORMANCE)
     val skipSilence = MutableStateFlow(false)
 
     /** Requested PCM representation at the Android AudioTrack boundary. */
     val outputPcmMode = MutableStateFlow(OutputPcmMode.PCM_16)
+
+    /** False until the listener picks an output precision, which leaves it to the route. */
+    val outputPcmModeChosen = MutableStateFlow(false)
 
     /** Prefer an attached USB audio output over the system's normal route. */
     val preferUsbDac = MutableStateFlow(false)
@@ -428,6 +484,9 @@ object AppSettings {
      */
     val spatialAudio = MutableStateFlow(false)
 
+    /** Spatial rendering mode: Auto (7.1 / Binaural), 7.1 Surround, Binaural Headphones, or Off. */
+    val spatialAudioMode = MutableStateFlow(SpatialAudioMode.AUTO)
+
     /**
      * The app's own equaliser, master switch.
      *
@@ -492,6 +551,37 @@ object AppSettings {
     /** Show the output / Listen Together pill under the player's transport. */
     val showListenTogetherButton = MutableStateFlow(false)
 
+    /**
+     * Stand the full-screen lock screen player over the keyguard when the
+     * screen goes off while music plays. Off until asked for: it needs the
+     * "display over other apps" access to start from the background.
+     */
+    val lockScreenPlayer = MutableStateFlow(false)
+
+    /** Bring the lock screen player up for a paused track too, not only one that is playing. */
+    val lockScreenWhenPaused = MutableStateFlow(false)
+
+    /** The lock screen player's clock: one compact line, or the large stacked clock. */
+    val lockScreenLargeClock = MutableStateFlow(true)
+
+    /** The glass the lock screen's large time is made of. */
+    val lockScreenTimeGlass = MutableStateFlow(LockScreenGlass.MIRROR)
+
+    /** The glass under the lock screen's music card. */
+    val lockScreenCardGlass = MutableStateFlow(LockScreenGlass.LIQUID)
+
+    /** Play a track's Canvas or motion cover on the lock screen when it has one. */
+    val lockScreenAnimatedArtwork = MutableStateFlow(true)
+
+    /** Crop a still cover to a tall 3:4 on the lock screen rather than showing it square. */
+    val lockScreenTallArtwork = MutableStateFlow(true)
+
+    /** The flashlight and open-app buttons under the lock screen player's card. */
+    val lockScreenQuickActions = MutableStateFlow(true)
+
+    /** Keep the screen on for as long as the lock screen player shows. */
+    val lockScreenKeepAwake = MutableStateFlow(false)
+
     /** Freezes the main player's mesh gradient instead of letting it drift/crossfade. */
     val reduceAnimation = MutableStateFlow(false)
 
@@ -501,6 +591,21 @@ object AppSettings {
      * had no onboarding, so they get it once too — they have no party name yet.
      */
     val onboardingComplete = MutableStateFlow(false)
+
+    /** Selected music languages chosen on startup (e.g. Telugu, Hindi, English, Malayalam). */
+    val musicLanguages = MutableStateFlow<Set<String>>(emptySet())
+
+    /** Active Hello Scene environment (Focus, Workout, Relax, etc.). */
+    val helloScene = MutableStateFlow(HelloScene.NONE)
+
+    /** Hello Flow discovery balance (Familiar, Balanced, Discover). */
+    val helloDiscoveryLevel = MutableStateFlow(HelloDiscoveryLevel.BALANCED)
+
+    /** Primary listening mode (Pure Audio vs Enhanced Audio). */
+    val listeningMode = MutableStateFlow(AudioListeningMode.ENHANCED)
+
+    /** Device-aware Liquid Glass quality tier. */
+    val liquidGlassQualityTier = MutableStateFlow(LiquidGlassQualityTier.AUTO)
 
     /** Requests a sustained high-refresh UI. Off keeps Android's automatic policy. */
     val highPerformanceMode = MutableStateFlow(false)
@@ -563,7 +668,7 @@ object AppSettings {
     val hideStatusBarInPlayer = MutableStateFlow(false)
 
     /** Hides the "Playing from" / "Played by" caption at the top of the main player. */
-    val hideSongStatus = MutableStateFlow(false)
+    val hideSongStatus = MutableStateFlow(true)
 
     /** Hides the lyrics preview strip on the main and mini player screens. */
     val hideLyricsPreview = MutableStateFlow(false)
@@ -573,14 +678,9 @@ object AppSettings {
 
     val showQueueHistory = MutableStateFlow(false)
 
-    /** Swiping a song row plays it next instead of adding it to the end of the queue. */
-    val swipeToPlayNext = MutableStateFlow(false)
-
     /** Once a song has been suggested or played this session, AutoPlay won't offer it again. */
     val dontRepeatSuggestions = MutableStateFlow(false)
 
-    /** Music videos play as their audio version — see [com.music.hellomusic.playback.MusicOnlyPlayback]. */
-    val preferMusicOnly = MutableStateFlow(false)
 
     /** Home's Recents shelf. */
     val hideRecents = MutableStateFlow(false)
@@ -642,6 +742,9 @@ object AppSettings {
     /** Positive values delay synced lyrics; negative values bring them forward. */
     val lyricsOffsetMs = MutableStateFlow(0)
 
+    /** Times the lyrics to each song by listening to it; see LyricsAutoTiming. */
+    val lyricsAutoTiming = MutableStateFlow(false)
+
     /**
      * Which language the lyrics translate button translates *into*.
      *
@@ -662,7 +765,7 @@ object AppSettings {
      * but it is the better default, and most tracks resolve to no canvas at
      * all. See [CanvasRepository][com.music.hellomusic.data.canvas.CanvasRepository].
      */
-    val animatedCanvas = MutableStateFlow(true)
+    val animatedCanvas = MutableStateFlow(false)
 
     /**
      * Whether [animatedCanvas] is allowed to actually stream on a metered
@@ -809,6 +912,9 @@ object AppSettings {
     /** Hides short clips, recorder output and non-music formats from Local Music. */
     val filterNonMusicAudio = MutableStateFlow(true)
 
+    /** Opt-in matching of YouTube Music queue entries against on-device FLAC files. */
+    val localLosslessBridge = MutableStateFlow(false)
+
     val localMusicSort = MutableStateFlow(LocalMusicSort.TITLE_ASC)
     val downloadedMusicSort = MutableStateFlow(LocalMusicSort.TITLE_ASC)
     val localMusicViewType = MutableStateFlow(LibraryViewType.LIST)
@@ -855,20 +961,6 @@ object AppSettings {
     val smbBasePath = MutableStateFlow("")
     val smbUsername = MutableStateFlow("")
     val smbPassword = MutableStateFlow("")
-
-    /**
-     * Browse ids of the playlists pinned to the top of the Library tab, in the
-     * order they were pinned.
-     *
-     * A [List] rather than a [Set]: pin order is part of what a pin means here —
-     * the whole point is a small, hand-picked front row, and a set would leave
-     * that order to hash iteration. Capped at [MAX_PINNED_PLAYLISTS] by
-     * [togglePinnedPlaylist], the only way this is ever written.
-     */
-    val pinnedPlaylists = MutableStateFlow<List<String>>(emptyList())
-
-    /** How many playlists [pinnedPlaylists] can hold at once. */
-    const val MAX_PINNED_PLAYLISTS = 5
 
     // ── Scrobbling ──────────────────────────────────────────────────────
 
@@ -1068,6 +1160,9 @@ object AppSettings {
         this.authStore = authStore
         moveSecretsOutOfSettings()
         com.music.hellomusic.data.spotify.LocalPlaylistStore.init(context)
+        SmartGestureSettings.init(context)
+        com.music.hellomusic.data.intelligence.MusicMemoryMapStore.init(context)
+        com.music.hellomusic.data.intelligence.ListeningModeStore.init(context)
         com.music.hellomusic.data.OfflinePlaylists.init(
             context,
             likedTitle = context.getString(com.music.hellomusic.R.string.auto_liked),
@@ -1118,6 +1213,14 @@ object AppSettings {
 
     private fun putSecret(key: String, value: String) = authStore.setSettingSecret(key, value)
 
+    /**
+     * A switch the phone's Settings no longer offers: off there whatever was
+     * saved or imported, so nobody is left with a choice they can't change. The
+     * TV app compiles this file too and still has some of these switches, so
+     * there the saved choice stands.
+     */
+    private fun readTvOnly(key: String): Boolean = IS_TV_APP && prefs.getBoolean(key, false)
+
     private fun readAll() {
         migrateSingleQuality()
         audioQualityWifi.value = readQuality(KEY_QUALITY_WIFI)
@@ -1135,16 +1238,17 @@ object AppSettings {
         crossfadeSeconds.value = prefs.getInt(KEY_CROSSFADE, 0)
         smartFadeEnabled.value = prefs.getBoolean(KEY_SMART_FADE, false)
         _autoMixArtwork.value = AutoMixArtworkPreferences(
-            artTransition = prefs.getBoolean(KEY_AUTOMIX_ART_TRANSITION, false),
+            artTransition = prefs.getBoolean(KEY_AUTOMIX_ART_TRANSITION, true),
             miniPlayerTransition = prefs.getBoolean(KEY_AUTOMIX_MINI_ART_TRANSITION, false),
         )
         sleepTimerFadeOut.value = prefs.getBoolean(KEY_SLEEP_TIMER_FADE_OUT, true)
         automixPerformanceMode.value = runCatching {
             AutomixPerformanceMode.valueOf(
-                prefs.getString(KEY_AUTOMIX_PERFORMANCE_MODE, null) ?: AutomixPerformanceMode.BALANCED.name,
+                prefs.getString(KEY_AUTOMIX_PERFORMANCE_MODE, null) ?: AutomixPerformanceMode.PERFORMANCE.name,
             )
-        }.getOrDefault(AutomixPerformanceMode.BALANCED)
+        }.getOrDefault(AutomixPerformanceMode.PERFORMANCE)
         skipSilence.value = prefs.getBoolean(KEY_SKIP_SILENCE, false)
+        outputPcmModeChosen.value = prefs.contains(KEY_OUTPUT_PCM_MODE)
         outputPcmMode.value = runCatching {
             OutputPcmMode.valueOf(
                 prefs.getString(KEY_OUTPUT_PCM_MODE, OutputPcmMode.PCM_16.name)
@@ -1163,6 +1267,7 @@ object AppSettings {
         directSourceStream.value = prefs.getBoolean(KEY_DIRECT_SOURCE_STREAM, false)
         youtubePremiumAudio.value = prefs.getBoolean(KEY_YOUTUBE_PREMIUM_AUDIO, false)
         spatialAudio.value = prefs.getBoolean(KEY_SPATIAL_AUDIO, false)
+        spatialAudioMode.value = enumByName(prefs.getString(KEY_SPATIAL_AUDIO_MODE, null), SpatialAudioMode.AUTO)
         equalizerEnabled.value = prefs.getBoolean(KEY_EQ_ENABLED, false)
         equalizerMode.value = runCatching {
             EqualizerMode.valueOf(prefs.getString(KEY_EQ_MODE, null) ?: EqualizerMode.DYNAMIC.name)
@@ -1183,11 +1288,31 @@ object AppSettings {
         autoplay.value = prefs.getBoolean(KEY_AUTOPLAY, true)
         shuffleEnabled.value = prefs.getBoolean(KEY_SHUFFLE_ENABLED, false)
         repeatMode.value = prefs.getInt(KEY_REPEAT_MODE, Player.REPEAT_MODE_OFF)
-        showNerdStats.value = prefs.getBoolean(KEY_NERD_STATS, false)
+        showNerdStats.value = readTvOnly(KEY_NERD_STATS)
         showBestPart.value = prefs.getBoolean(KEY_BEST_PART, true)
         showListenTogetherButton.value = prefs.getBoolean(KEY_LISTEN_TOGETHER_BUTTON, false)
-        reduceAnimation.value = prefs.getBoolean(KEY_REDUCE_ANIMATION, false)
+        lockScreenPlayer.value = prefs.getBoolean(KEY_LOCK_SCREEN_PLAYER, false)
+        lockScreenWhenPaused.value = prefs.getBoolean(KEY_LOCK_SCREEN_WHEN_PAUSED, false)
+        lockScreenLargeClock.value = prefs.getBoolean(KEY_LOCK_SCREEN_LARGE_CLOCK, true)
+        lockScreenTimeGlass.value = lockScreenGlass(KEY_LOCK_SCREEN_TIME_GLASS, LockScreenGlass.MIRROR)
+        lockScreenCardGlass.value = lockScreenGlass(KEY_LOCK_SCREEN_CARD_GLASS, LockScreenGlass.LIQUID)
+        lockScreenAnimatedArtwork.value = prefs.getBoolean(KEY_LOCK_SCREEN_ANIMATED_ARTWORK, true)
+        lockScreenTallArtwork.value = prefs.getBoolean(KEY_LOCK_SCREEN_TALL_ARTWORK, true)
+        lockScreenQuickActions.value = prefs.getBoolean(KEY_LOCK_SCREEN_QUICK_ACTIONS, true)
+        lockScreenKeepAwake.value = prefs.getBoolean(KEY_LOCK_SCREEN_KEEP_AWAKE, false)
+        reduceAnimation.value = readTvOnly(KEY_REDUCE_ANIMATION)
+        // Once per install, not per version: an update never repeats the welcome.
         onboardingComplete.value = prefs.getBoolean(KEY_ONBOARDING_COMPLETE, false)
+        musicLanguages.value = prefs.getString(KEY_MUSIC_LANGUAGES, "")
+            .orEmpty()
+            .split(',')
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+            .toSet()
+        helloScene.value = enumByName(prefs.getString(KEY_HELLO_SCENE, null), HelloScene.NONE)
+        helloDiscoveryLevel.value = enumByName(prefs.getString(KEY_HELLO_DISCOVERY_LEVEL, null), HelloDiscoveryLevel.BALANCED)
+        listeningMode.value = enumByName(prefs.getString(KEY_LISTENING_MODE, null), AudioListeningMode.ENHANCED)
+        liquidGlassQualityTier.value = enumByName(prefs.getString(KEY_LIQUID_GLASS_QUALITY, null), LiquidGlassQualityTier.AUTO)
         highPerformanceMode.value = prefs.getBoolean(KEY_HIGH_PERFORMANCE_MODE, false)
         performanceRefreshRate.value = normalizePerformanceRefreshRate(
             prefs.getInt(KEY_PERFORMANCE_REFRESH_RATE, DEFAULT_PERFORMANCE_REFRESH_RATE),
@@ -1239,15 +1364,13 @@ object AppSettings {
             KEY_DYNAMIC_ISLAND_PAUSE_LINGER_MIN,
             DEFAULT_ISLAND_PAUSE_LINGER_MIN,
         ).coerceIn(0, 15)
-        hideVolumeBar.value = prefs.getBoolean(KEY_HIDE_VOLUME_BAR, false)
+        hideVolumeBar.value = readTvOnly(KEY_HIDE_VOLUME_BAR)
         hideStatusBarInPlayer.value = prefs.getBoolean(KEY_HIDE_STATUS_BAR_IN_PLAYER, false)
-        hideSongStatus.value = prefs.getBoolean(KEY_HIDE_SONG_STATUS, false)
+        hideSongStatus.value = readTvOnly(KEY_HIDE_SONG_STATUS)
         hideLyricsPreview.value = prefs.getBoolean(KEY_HIDE_LYRICS_PREVIEW, false)
         lyricsCardLogo.value = prefs.getBoolean(KEY_LYRICS_CARD_LOGO, true)
         showQueueHistory.value = prefs.getBoolean(KEY_SHOW_QUEUE_HISTORY, false)
-        swipeToPlayNext.value = prefs.getBoolean(KEY_SWIPE_TO_PLAY_NEXT, false)
         dontRepeatSuggestions.value = prefs.getBoolean(KEY_DONT_REPEAT_SUGGESTIONS, false)
-        preferMusicOnly.value = prefs.getBoolean(KEY_PREFER_MUSIC_ONLY, false)
         hideRecents.value = prefs.getBoolean(KEY_HIDE_RECENTS, false)
         hideHomeVideos.value = prefs.getBoolean(KEY_HIDE_HOME_VIDEOS, false)
         hideTopPicks.value = prefs.getBoolean(KEY_HIDE_TOP_PICKS, false)
@@ -1255,22 +1378,23 @@ object AppSettings {
         squareVideoThumbnails.value = prefs.getBoolean(KEY_SQUARE_VIDEO_THUMBNAILS, false)
         VideoThumbnails.square = squareVideoThumbnails.value
         smartVersionAlignment.value = prefs.getBoolean(KEY_SMART_VERSION_ALIGNMENT, true)
-        reduceDynamicBlur.value = prefs.getBoolean(KEY_REDUCE_BLUR, false)
-        disableBlendEffects.value = prefs.getBoolean(KEY_DISABLE_BLEND_EFFECTS, false)
+        reduceDynamicBlur.value = readTvOnly(KEY_REDUCE_BLUR)
+        disableBlendEffects.value = readTvOnly(KEY_DISABLE_BLEND_EFFECTS)
         liquidMenuSpeed.value = 0.9f
         liquidMenuSmoothness.value = 1.5f
         liquidGlass.value = prefs.getBoolean(KEY_LIQUID_GLASS, DEFAULT_LIQUID_GLASS)
-        glassPerformance.value = prefs.getBoolean(KEY_GLASS_PERFORMANCE, false)
+        glassPerformance.value = readTvOnly(KEY_GLASS_PERFORMANCE)
         progressiveBlur.value = prefs.getBoolean(KEY_PROGRESSIVE_BLUR, true)
         lyricsBlur.value = prefs.getBoolean(KEY_LYRICS_BLUR, true)
         lyricsOffsetMs.value = prefs.getInt(KEY_LYRICS_OFFSET_MS, 0)
             .coerceIn(MIN_LYRICS_OFFSET_MS, MAX_LYRICS_OFFSET_MS)
+        lyricsAutoTiming.value = prefs.getBoolean(KEY_LYRICS_AUTO_TIMING, false)
         translationLanguage.value = prefs.getString(KEY_TRANSLATION_LANGUAGE, "").orEmpty()
         if (highPerformanceMode.value) {
             reduceAnimation.value = false
             reduceDynamicBlur.value = false
         }
-        animatedCanvas.value = prefs.getBoolean(KEY_ANIMATED_CANVAS, true)
+        animatedCanvas.value = prefs.getBoolean(KEY_ANIMATED_CANVAS, false)
         canvasOverCellular.value = prefs.getBoolean(KEY_CANVAS_OVER_CELLULAR, false)
         disableSpotifyCanvas.value = prefs.getBoolean(KEY_DISABLE_SPOTIFY_CANVAS, false)
         spotifyCanvasAutoHide.value = prefs.getBoolean(KEY_SPOTIFY_CANVAS_AUTO_HIDE, true)
@@ -1316,6 +1440,7 @@ object AppSettings {
         spotifySpdcToken.value = secret(KEY_SPOTIFY_SPDC_TOKEN)
         replayGenres.value = prefs.getBoolean(KEY_REPLAY_GENRES, true)
         filterNonMusicAudio.value = prefs.getBoolean(KEY_FILTER_NON_MUSIC_AUDIO, true)
+        localLosslessBridge.value = prefs.getBoolean(KEY_LOCAL_LOSSLESS_BRIDGE, false)
         localMusicSort.value = readLocalMusicSort(KEY_LOCAL_MUSIC_SORT)
         downloadedMusicSort.value = readLocalMusicSort(KEY_DOWNLOADED_MUSIC_SORT)
         localMusicViewType.value = readLibraryViewType(KEY_LOCAL_MUSIC_VIEW_TYPE)
@@ -1345,7 +1470,7 @@ object AppSettings {
             webdavUsername.value,
             webdavPassword.value,
         )
-        pinnedPlaylists.value = readPinnedPlaylists()
+        LibraryPins.read(prefs)
         discordToken.value = authStore.discordToken.orEmpty()
         discordUsername.value = prefs.getString(KEY_DISCORD_USERNAME, "").orEmpty()
         discordName.value = prefs.getString(KEY_DISCORD_NAME, "").orEmpty()
@@ -1400,8 +1525,7 @@ object AppSettings {
     }
 
     private fun readQuality(key: String): AudioQuality {
-        val stored = prefs.getString(key, null) ?: return AudioQuality.LOSSLESS
-        return runCatching { AudioQuality.valueOf(stored) }.getOrDefault(AudioQuality.LOSSLESS)
+        return AudioQuality.fromStored(prefs.getString(key, null)) ?: AudioQuality.HI_RES_LOSSLESS
     }
 
     /**
@@ -1422,14 +1546,14 @@ object AppSettings {
     private fun migrateDownloadQuality() {
         if (prefs.contains(KEY_QUALITY_DOWNLOAD)) return
         // Was derived from the old `losslessAudio` switch, which defaulted to
-        // on; LOSSLESS is what that produced for all but the few installs that
+        // on; the top rung is what that produced for all but the few installs that
         // had turned it off, and is the default a fresh install gets anyway.
-        prefs.edit().putString(KEY_QUALITY_DOWNLOAD, DownloadQuality.LOSSLESS.name).apply()
+        prefs.edit().putString(KEY_QUALITY_DOWNLOAD, DownloadQuality.HI_RES_LOSSLESS.stored).apply()
     }
 
     private fun readDownloadQuality(): DownloadQuality {
-        val stored = prefs.getString(KEY_QUALITY_DOWNLOAD, null) ?: return DownloadQuality.LOSSLESS
-        return runCatching { DownloadQuality.valueOf(stored) }.getOrDefault(DownloadQuality.LOSSLESS)
+        return DownloadQuality.fromStored(prefs.getString(KEY_QUALITY_DOWNLOAD, null))
+            ?: DownloadQuality.HI_RES_LOSSLESS
     }
 
     /**
@@ -1477,12 +1601,12 @@ object AppSettings {
 
     fun setAudioQualityWifi(value: AudioQuality) {
         audioQualityWifi.value = value
-        prefs.edit().putString(KEY_QUALITY_WIFI, value.name).apply()
+        prefs.edit().putString(KEY_QUALITY_WIFI, value.stored).apply()
     }
 
     fun setAudioQualityCellular(value: AudioQuality) {
         audioQualityCellular.value = value
-        prefs.edit().putString(KEY_QUALITY_CELLULAR, value.name).apply()
+        prefs.edit().putString(KEY_QUALITY_CELLULAR, value.stored).apply()
     }
 
     fun setUpgradeLengthSlackSeconds(value: Int) {
@@ -1496,7 +1620,7 @@ object AppSettings {
 
     fun setDownloadQuality(value: DownloadQuality) {
         downloadQuality.value = value
-        prefs.edit().putString(KEY_QUALITY_DOWNLOAD, value.name).apply()
+        prefs.edit().putString(KEY_QUALITY_DOWNLOAD, value.stored).apply()
     }
 
     fun setWifiOnlyDownloads(value: Boolean) {
@@ -1583,6 +1707,16 @@ object AppSettings {
         prefs.edit().putBoolean(KEY_SPATIAL_AUDIO, value).apply()
     }
 
+    fun setSpatialAudioMode(mode: SpatialAudioMode) {
+        spatialAudioMode.value = mode
+        val enable = mode != SpatialAudioMode.OFF
+        spatialAudio.value = enable
+        prefs.edit()
+            .putString(KEY_SPATIAL_AUDIO_MODE, mode.name)
+            .putBoolean(KEY_SPATIAL_AUDIO, enable)
+            .apply()
+    }
+
     fun setEqualizerEnabled(value: Boolean) {
         equalizerEnabled.value = value
         prefs.edit().putBoolean(KEY_EQ_ENABLED, value).apply()
@@ -1667,6 +1801,58 @@ object AppSettings {
         prefs.edit().putBoolean(KEY_LISTEN_TOGETHER_BUTTON, value).apply()
     }
 
+    fun setLockScreenPlayer(value: Boolean) {
+        lockScreenPlayer.value = value
+        prefs.edit().putBoolean(KEY_LOCK_SCREEN_PLAYER, value).apply()
+    }
+
+    fun setLockScreenWhenPaused(value: Boolean) {
+        lockScreenWhenPaused.value = value
+        prefs.edit().putBoolean(KEY_LOCK_SCREEN_WHEN_PAUSED, value).apply()
+    }
+
+    fun setLockScreenLargeClock(value: Boolean) {
+        lockScreenLargeClock.value = value
+        prefs.edit().putBoolean(KEY_LOCK_SCREEN_LARGE_CLOCK, value).apply()
+    }
+
+    private fun lockScreenGlass(key: String, default: LockScreenGlass): LockScreenGlass {
+        val name = prefs.getString(key, null)
+        return LockScreenGlass.entries.firstOrNull { it.name == name } ?: default
+    }
+
+    fun setLockScreenTimeGlass(value: LockScreenGlass) {
+        lockScreenTimeGlass.value = value
+        com.music.hellomusic.data.wallpaper.LockWallpaper.clearTuning(com.music.hellomusic.data.wallpaper.GlassSurface.MUSIC_CLOCK)
+        prefs.edit().putString(KEY_LOCK_SCREEN_TIME_GLASS, value.name).apply()
+    }
+
+    fun setLockScreenCardGlass(value: LockScreenGlass) {
+        lockScreenCardGlass.value = value
+        com.music.hellomusic.data.wallpaper.LockWallpaper.clearTuning(com.music.hellomusic.data.wallpaper.GlassSurface.MUSIC_CARD)
+        prefs.edit().putString(KEY_LOCK_SCREEN_CARD_GLASS, value.name).apply()
+    }
+
+    fun setLockScreenAnimatedArtwork(value: Boolean) {
+        lockScreenAnimatedArtwork.value = value
+        prefs.edit().putBoolean(KEY_LOCK_SCREEN_ANIMATED_ARTWORK, value).apply()
+    }
+
+    fun setLockScreenTallArtwork(value: Boolean) {
+        lockScreenTallArtwork.value = value
+        prefs.edit().putBoolean(KEY_LOCK_SCREEN_TALL_ARTWORK, value).apply()
+    }
+
+    fun setLockScreenQuickActions(value: Boolean) {
+        lockScreenQuickActions.value = value
+        prefs.edit().putBoolean(KEY_LOCK_SCREEN_QUICK_ACTIONS, value).apply()
+    }
+
+    fun setLockScreenKeepAwake(value: Boolean) {
+        lockScreenKeepAwake.value = value
+        prefs.edit().putBoolean(KEY_LOCK_SCREEN_KEEP_AWAKE, value).apply()
+    }
+
     fun setThemeMode(value: ThemeMode) {
         themeMode.value = value
         prefs.edit().putString(KEY_THEME, value.name).apply()
@@ -1688,6 +1874,38 @@ object AppSettings {
     fun setOnboardingComplete() {
         onboardingComplete.value = true
         prefs.edit().putBoolean(KEY_ONBOARDING_COMPLETE, true).apply()
+    }
+
+    fun setMusicLanguages(value: Set<String>) {
+        val cleaned = value.map { it.trim() }.filter { it.isNotEmpty() }.toSet()
+        musicLanguages.value = cleaned
+        prefs.edit().putString(KEY_MUSIC_LANGUAGES, cleaned.joinToString(",")).apply()
+    }
+
+    fun setHelloScene(value: HelloScene) {
+        helloScene.value = value
+        prefs.edit().putString(KEY_HELLO_SCENE, value.name).apply()
+    }
+
+    fun setHelloDiscoveryLevel(value: HelloDiscoveryLevel) {
+        helloDiscoveryLevel.value = value
+        prefs.edit().putString(KEY_HELLO_DISCOVERY_LEVEL, value.name).apply()
+    }
+
+    fun setListeningMode(value: AudioListeningMode) {
+        listeningMode.value = value
+        prefs.edit().putString(KEY_LISTENING_MODE, value.name).apply()
+        if (value == AudioListeningMode.PURE) {
+            setEqualizerEnabled(false)
+            setLoudnessNormalization(false)
+            setSkipSilence(false)
+            setPlaybackSpeed(1.0f)
+        }
+    }
+
+    fun setLiquidGlassQualityTier(value: LiquidGlassQualityTier) {
+        liquidGlassQualityTier.value = value
+        prefs.edit().putString(KEY_LIQUID_GLASS_QUALITY, value.name).apply()
     }
 
     fun setStopOnTaskRemoved(value: Boolean) {
@@ -1888,19 +2106,9 @@ object AppSettings {
     private inline fun <reified T : Enum<T>> enumByName(name: String?, fallback: T): T =
         if (name.isNullOrBlank()) fallback else enumValues<T>().firstOrNull { it.name == name } ?: fallback
 
-    fun setHideVolumeBar(value: Boolean) {
-        hideVolumeBar.value = value
-        prefs.edit().putBoolean(KEY_HIDE_VOLUME_BAR, value).apply()
-    }
-
     fun setHideStatusBarInPlayer(value: Boolean) {
         hideStatusBarInPlayer.value = value
         prefs.edit().putBoolean(KEY_HIDE_STATUS_BAR_IN_PLAYER, value).apply()
-    }
-
-    fun setHideSongStatus(value: Boolean) {
-        hideSongStatus.value = value
-        prefs.edit().putBoolean(KEY_HIDE_SONG_STATUS, value).apply()
     }
 
     fun setHideLyricsPreview(value: Boolean) {
@@ -1918,19 +2126,9 @@ object AppSettings {
         prefs.edit().putBoolean(KEY_SHOW_QUEUE_HISTORY, value).apply()
     }
 
-    fun setSwipeToPlayNext(value: Boolean) {
-        swipeToPlayNext.value = value
-        prefs.edit().putBoolean(KEY_SWIPE_TO_PLAY_NEXT, value).apply()
-    }
-
     fun setDontRepeatSuggestions(value: Boolean) {
         dontRepeatSuggestions.value = value
         prefs.edit().putBoolean(KEY_DONT_REPEAT_SUGGESTIONS, value).apply()
-    }
-
-    fun setPreferMusicOnly(value: Boolean) {
-        preferMusicOnly.value = value
-        prefs.edit().putBoolean(KEY_PREFER_MUSIC_ONLY, value).apply()
     }
 
     fun setHideRecents(value: Boolean) {
@@ -1964,11 +2162,6 @@ object AppSettings {
         prefs.edit().putBoolean(KEY_SMART_VERSION_ALIGNMENT, value).apply()
     }
 
-    fun setDisableBlendEffects(value: Boolean) {
-        disableBlendEffects.value = value
-        prefs.edit().putBoolean(KEY_DISABLE_BLEND_EFFECTS, value).apply()
-    }
-
     fun setReduceDynamicBlur(value: Boolean) {
         reduceDynamicBlur.value = value
         if (value) highPerformanceMode.value = false
@@ -1992,11 +2185,6 @@ object AppSettings {
     fun setLiquidGlass(value: Boolean) {
         liquidGlass.value = value
         prefs.edit().putBoolean(KEY_LIQUID_GLASS, value).apply()
-    }
-
-    fun setGlassPerformance(value: Boolean) {
-        glassPerformance.value = value
-        prefs.edit().putBoolean(KEY_GLASS_PERFORMANCE, value).apply()
     }
 
     fun setProgressiveBlur(value: Boolean) {
@@ -2027,6 +2215,11 @@ object AppSettings {
     fun setLyricsBlur(value: Boolean) {
         lyricsBlur.value = value
         prefs.edit().putBoolean(KEY_LYRICS_BLUR, value).apply()
+    }
+
+    fun setLyricsAutoTiming(value: Boolean) {
+        lyricsAutoTiming.value = value
+        prefs.edit().putBoolean(KEY_LYRICS_AUTO_TIMING, value).apply()
     }
 
     fun setLyricsOffsetMs(value: Int) {
@@ -2277,6 +2470,7 @@ object AppSettings {
     }
 
     fun setOutputPcmMode(value: OutputPcmMode) {
+        outputPcmModeChosen.value = true
         outputPcmMode.value = value
         prefs.edit().putString(KEY_OUTPUT_PCM_MODE, value.name).apply()
     }
@@ -2444,6 +2638,11 @@ object AppSettings {
         prefs.edit().putBoolean(KEY_REPLAY_GENRES, value).apply()
     }
 
+    fun setLocalLosslessBridge(value: Boolean) {
+        localLosslessBridge.value = value
+        prefs.edit().putBoolean(KEY_LOCAL_LOSSLESS_BRIDGE, value).apply()
+    }
+
     fun setFilterNonMusicAudio(value: Boolean) {
         filterNonMusicAudio.value = value
         prefs.edit().putBoolean(KEY_FILTER_NON_MUSIC_AUDIO, value).apply()
@@ -2587,26 +2786,6 @@ object AppSettings {
             ?.let { saved -> LibraryViewType.entries.firstOrNull { it.name == saved } }
             ?: LibraryViewType.LIST
 
-    /**
-     * Pins or unpins [browseId], returning whether it is pinned afterwards.
-     *
-     * Pinning past [MAX_PINNED_PLAYLISTS] is refused rather than evicting the
-     * oldest pin: a silent swap would mean a playlist someone pinned on purpose
-     * disappears from the row without them ever having touched it, the moment
-     * they pin a sixth. Unpinning always succeeds.
-     */
-    fun togglePinnedPlaylist(browseId: String): Boolean {
-        val current = pinnedPlaylists.value
-        val updated = when {
-            browseId in current -> current - browseId
-            current.size >= MAX_PINNED_PLAYLISTS -> return false
-            else -> current + browseId
-        }
-        pinnedPlaylists.value = updated
-        prefs.edit().putString(KEY_PINNED_PLAYLISTS, updated.joinToString(",")).apply()
-        return browseId in updated
-    }
-
     private fun readDetailSongSorts(): Map<String, SongSort> =
         prefs.getString(KEY_DETAIL_SONG_SORTS, null)
             ?.split(",")
@@ -2617,11 +2796,6 @@ object AppSettings {
             }
             ?.toMap()
             ?: emptyMap()
-
-    private fun readPinnedPlaylists(): List<String> {
-        val stored = prefs.getString(KEY_PINNED_PLAYLISTS, null) ?: return emptyList()
-        return stored.split(",").filter { it.isNotBlank() }
-    }
 
     /** Forgets the account: token and cached profile. */
     fun clearDiscordAccount() {
@@ -2661,14 +2835,37 @@ object AppSettings {
      * asked for. Keys in [SECRETS] survive untouched — they were never in the
      * file being restored from, and clearing them would sign the user out of
      * services the backup has nothing to say about.
+     *
+     * The exception is a password whose server the backup changes: it was given
+     * for the old address, and keeping it would send it to whatever address the
+     * file names.
      */
     fun importPrefs(values: Map<String, Any?>) {
         if (!this::prefs.isInitialized) return
-        val kept = prefs.all.filterKeys { it in SECRETS || it in DEVICE_LOCAL }
+        val before = prefs.all.toMap()
+        val kept = before.filterKeys { it in SECRETS || it in DEVICE_LOCAL }
+        val incoming = values.filterKeys { it !in SECRETS && it !in DEVICE_LOCAL }
+        replacePrefs(kept + incoming)
+        try {
+            reload()
+        } catch (e: RuntimeException) {
+            // A value of the wrong type fails here, and would again at every
+            // launch. The settings that worked go back.
+            replacePrefs(before)
+            reload()
+            throw IllegalArgumentException("That backup's settings are damaged", e)
+        }
+        fun changed(key: String) =
+            before[key]?.toString().orEmpty() != prefs.all[key]?.toString().orEmpty()
+        if (changed(KEY_WEBDAV_URL)) setWebDavPassword("")
+        if (changed(KEY_SMB_HOST)) setSmbPassword("")
+        if (changed(KEY_LASTFM_ENDPOINT)) setLastfmSessionKey("")
+    }
+
+    private fun replacePrefs(values: Map<String, Any?>) {
         prefs.edit().apply {
             clear()
-            val incoming = values.filterKeys { it !in SECRETS && it !in DEVICE_LOCAL }
-            (kept + incoming).forEach { (key, value) ->
+            values.forEach { (key, value) ->
                 when (value) {
                     is Boolean -> putBoolean(key, value)
                     is Int -> putInt(key, value)
@@ -2680,7 +2877,6 @@ object AppSettings {
                 }
             }
         }.apply()
-        reload()
     }
 
     /**
@@ -2713,6 +2909,11 @@ object AppSettings {
         KEY_LOCAL_MUSIC_FOLDER_URI,
         KEY_LAST_VERSION_CODE,
         KEY_ONBOARDING_COMPLETE,
+        KEY_MUSIC_LANGUAGES,
+        KEY_HELLO_SCENE,
+        KEY_HELLO_DISCOVERY_LEVEL,
+        KEY_LISTENING_MODE,
+        KEY_LIQUID_GLASS_QUALITY,
     )
 
     const val DEFAULT_CACHE_LIMIT_BYTES = 512L * 1024 * 1024
@@ -2735,6 +2936,9 @@ object AppSettings {
 
     fun normalizeSignatureApiUrl(raw: String): String =
         raw.trim().trimEnd('/').take(500)
+
+    /** Every TV build's id has a `tv` part, e.g. `com.music.hellomusic.tv`; no phone build's does. */
+    private val IS_TV_APP = "tv" in BuildConfig.APPLICATION_ID.split('.')
 
     private const val KEY_QUALITY_LEGACY = "audio_quality"
     private const val KEY_QUALITY_WIFI = "audio_quality_wifi"
@@ -2763,6 +2967,7 @@ object AppSettings {
     private const val KEY_DIRECT_SOURCE_STREAM = "direct_source_stream"
     private const val KEY_YOUTUBE_PREMIUM_AUDIO = "youtube_premium_audio"
     private const val KEY_SPATIAL_AUDIO = "spatial_audio"
+    private const val KEY_SPATIAL_AUDIO_MODE = "spatial_audio_mode"
     private const val KEY_EQ_ENABLED = "equalizer_enabled"
     private const val KEY_EQ_MODE = "equalizer_mode"
     private const val KEY_EQ_TONE_X = "equalizer_tone_x"
@@ -2781,10 +2986,24 @@ object AppSettings {
     private const val KEY_LISTEN_TOGETHER_BUTTON = "show_listen_together_button"
     private const val KEY_CACHE_LIMIT = "audio_cache_limit_bytes"
     private const val KEY_REDUCE_ANIMATION = "reduce_animation"
-    private const val KEY_ONBOARDING_COMPLETE = "onboarding_complete"
+    private const val KEY_ONBOARDING_COMPLETE = "onboarding_complete_v2"
+    private const val KEY_MUSIC_LANGUAGES = "music_languages"
+    private const val KEY_HELLO_SCENE = "hello_scene"
+    private const val KEY_HELLO_DISCOVERY_LEVEL = "hello_discovery_level"
+    private const val KEY_LISTENING_MODE = "audio_listening_mode"
+    private const val KEY_LIQUID_GLASS_QUALITY = "liquid_glass_quality"
     private const val KEY_HIGH_PERFORMANCE_MODE = "high_performance_mode"
     private const val KEY_PERFORMANCE_REFRESH_RATE = "performance_refresh_rate"
     private const val KEY_STOP_ON_TASK_REMOVED = "stop_on_task_removed"
+    private const val KEY_LOCK_SCREEN_PLAYER = "lock_screen_player"
+    private const val KEY_LOCK_SCREEN_WHEN_PAUSED = "lock_screen_when_paused"
+    private const val KEY_LOCK_SCREEN_LARGE_CLOCK = "lock_screen_large_clock"
+    private const val KEY_LOCK_SCREEN_TIME_GLASS = "lock_screen_time_glass"
+    private const val KEY_LOCK_SCREEN_CARD_GLASS = "lock_screen_card_glass"
+    private const val KEY_LOCK_SCREEN_ANIMATED_ARTWORK = "lock_screen_animated_artwork"
+    private const val KEY_LOCK_SCREEN_TALL_ARTWORK = "lock_screen_tall_artwork"
+    private const val KEY_LOCK_SCREEN_QUICK_ACTIONS = "lock_screen_quick_actions"
+    private const val KEY_LOCK_SCREEN_KEEP_AWAKE = "lock_screen_keep_awake"
     private const val KEY_DYNAMIC_ISLAND = "dynamic_island"
     private const val KEY_DYNAMIC_ISLAND_IN_APP = "dynamic_island_in_app"
     private const val KEY_DYNAMIC_ISLAND_BELOW_BAR = "dynamic_island_below_bar"
@@ -2828,9 +3047,7 @@ object AppSettings {
     private const val KEY_HIDE_LYRICS_PREVIEW = "hide_lyrics_preview"
     private const val KEY_LYRICS_CARD_LOGO = "lyrics_card_logo"
     private const val KEY_SHOW_QUEUE_HISTORY = "show_queue_history"
-    private const val KEY_SWIPE_TO_PLAY_NEXT = "swipe_to_play_next"
     private const val KEY_DONT_REPEAT_SUGGESTIONS = "dont_repeat_suggestions"
-    private const val KEY_PREFER_MUSIC_ONLY = "prefer_music_only"
     private const val KEY_HIDE_RECENTS = "hide_recents"
     private const val KEY_HIDE_HOME_VIDEOS = "hide_home_videos"
     private const val KEY_HIDE_TOP_PICKS = "hide_top_picks"
@@ -2853,6 +3070,7 @@ object AppSettings {
     private const val KEY_PROGRESSIVE_BLUR = "progressive_blur"
     private const val KEY_LYRICS_BLUR = "lyrics_blur"
     private const val KEY_LYRICS_OFFSET_MS = "lyrics_offset_ms"
+    private const val KEY_LYRICS_AUTO_TIMING = "lyrics_auto_timing"
     private const val KEY_TRANSLATION_LANGUAGE = "translation_language"
     private const val KEY_ANIMATED_CANVAS = "animated_canvas"
     private const val KEY_CANVAS_OVER_CELLULAR = "canvas_over_cellular"
@@ -2874,6 +3092,7 @@ object AppSettings {
     private const val KEY_PRIORITIZE_SYLLABLE_SYNC = "prioritize_syllable_sync"
     private const val KEY_REPLAY_GENRES = "replay_genres"
     private const val KEY_FILTER_NON_MUSIC_AUDIO = "filter_non_music_audio"
+    private const val KEY_LOCAL_LOSSLESS_BRIDGE = "local_lossless_bridge"
     private const val KEY_SHOW_CACHE_FOLDER = "show_cache_folder"
     private const val KEY_LOCAL_MUSIC_SORT = "local_music_sort"
     private const val KEY_DOWNLOADED_MUSIC_SORT = "downloaded_music_sort"
@@ -2888,7 +3107,6 @@ object AppSettings {
     private const val KEY_SMB_SHARE = "smb_share"
     private const val KEY_SMB_BASE_PATH = "smb_base_path"
     private const val KEY_SMB_USERNAME = "smb_username"
-    private const val KEY_PINNED_PLAYLISTS = "pinned_playlists"
 
     private const val KEY_LASTFM_ENABLED = "lastfm_enabled"
     private const val KEY_LASTFM_USERNAME = "lastfm_username"

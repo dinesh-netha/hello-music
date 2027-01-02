@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="party_scan_hint">Zeskanuj kod QR gospodarza, aby dołączyć do imprezy.</string>
+    <string name="party_scan_gallery">Zeskanuj QR z galerii</string>
+    <string name="party_scan_manual">Wpisz kod ręcznie</string>
+    <string name="party_join_code">Dołącz za pomocą kodu</string>
+    <string name="party_join_confirm">Dołącz do imprezy</string>
+    <string name="party_scan_torch_on">Włącz latarkę</string>
+    <string name="party_scan_torch_off">Wyłącz latarkę</string>
+    <string name="party_scan_success">Zeskanowano zaproszenie</string>
+    <string name="party_scan_invalid">To nie jest kod QR imprezy Hello Music. Spróbuj ponownie z zaproszeniem gospodarza.</string>
+    <string name="party_scan_no_qr">Nie znaleziono czytelnego kodu QR. Spróbuj z wyraźniejszym obrazem.</string>
+    <string name="party_scan_denied">Zezwól na dostęp do aparatu, aby zeskanować kod, albo wybierz zdjęcie.</string>
+    <string name="party_scan_unavailable">Aparat jest niedostępny. Zamknij inne aplikacje aparatu i spróbuj ponownie.</string>
+    <string name="party_scan_settings">Otwórz ustawienia aplikacji</string>
+    <string name="party_scan_lookup">Szukanie imprezy…</string>
+    <string name="party_scan_expired">To zaproszenie wygasło lub impreza się skończyła. Poproś gospodarza o nowy kod.</string>
+    <string name="party_scan_network">Nie można połączyć się z imprezą. Sprawdź połączenie z internetem i spróbuj ponownie.</string>
+    <string name="party_scan_already">Jesteś już na tej imprezie.</string>
+    <string name="party_scan_host_away">Gospodarz jest rozłączony. Możesz poczekać i spróbować ponownie albo dołączyć do pozostałych słuchaczy.</string>
+    <string name="party_scan_server_confirm">Zanim się połączysz, sprawdź, czy ufasz temu serwerowi imprezy.\n\n%1$s\n\nWyświetlić podgląd imprezy %2$s?</string>
+    <string name="party_scan_preview">Podgląd imprezy</string>
+    <string name="party_share_invite">Udostępnij zaproszenie</string>
+    <string name="party_enlarge_qr">Powiększ kod QR imprezy</string>
+    <string name="party_host_title">Impreza: %1$s</string>
+    <string name="party_code_label">Kod imprezy · %1$s</string>
+    <string name="party_guest_name">Słuchacz</string>
+</resources>

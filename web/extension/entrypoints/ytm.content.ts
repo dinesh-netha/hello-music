@@ -233,7 +233,31 @@ export default defineContentScript({
       ].join('|');
     }
 
+    let disposed = false;
+    let intervalId: number | undefined;
+    let observer: MutationObserver | undefined;
+
+    function isContextValid(): boolean {
+      if (disposed) return false;
+      try {
+        return Boolean(browser.runtime?.id);
+      } catch {
+        return false;
+      }
+    }
+
+    function teardown(): void {
+      if (disposed) return;
+      disposed = true;
+      if (intervalId !== undefined) window.clearInterval(intervalId);
+      observer?.disconnect();
+    }
+
     function pushState(force = false): void {
+      if (!isContextValid()) {
+        teardown();
+        return;
+      }
       const state = readSnapshot();
       const fp = fingerprintOf(state);
       const now = Date.now();
@@ -255,7 +279,12 @@ export default defineContentScript({
         type: 'ytm.tabState',
         state,
       };
-      void browser.runtime.sendMessage(msg).catch(() => undefined);
+      try {
+        void browser.runtime.sendMessage(msg)?.catch?.(() => undefined);
+      } catch {
+        // Extension was reloaded or disabled while this YouTube Music tab stayed open.
+        teardown();
+      }
     }
 
     function bindVideoListeners(): void {
@@ -342,19 +371,26 @@ export default defineContentScript({
       }
     }
 
-    browser.runtime.onMessage.addListener((message: unknown, sender, sendResponse) => {
-      if (sender.id !== browser.runtime.id) return false;
-      const msg = message as Partial<YtmContentCommandRequest> | null;
-      if (!msg || msg.channel !== YTM_INTERNAL_CHANNEL || msg.type !== 'ytm.tabCommand' || !msg.command) {
+    if (isContextValid()) {
+      browser.runtime.onMessage.addListener((message: unknown, sender, sendResponse) => {
+        if (!isContextValid()) return false;
+        if (sender.id !== browser.runtime.id) return false;
+        const msg = message as Partial<YtmContentCommandRequest> | null;
+        if (!msg || msg.channel !== YTM_INTERNAL_CHANNEL || msg.type !== 'ytm.tabCommand' || !msg.command) {
+          return false;
+        }
+        const ok = executeCommand(msg.command);
+        sendResponse({ ok, state: readSnapshot() });
         return false;
-      }
-      const ok = executeCommand(msg.command);
-      sendResponse({ ok, state: readSnapshot() });
-      return false;
-    });
+      });
+    }
 
     bindVideoListeners();
-    const observer = new MutationObserver(() => {
+    observer = new MutationObserver(() => {
+      if (!isContextValid()) {
+        teardown();
+        return;
+      }
       bindVideoListeners();
       pushState(false);
     });
@@ -366,15 +402,16 @@ export default defineContentScript({
       attributeFilter: ['src', 'title', 'aria-label', 'video-id'],
     });
 
-    const interval = window.setInterval(() => {
+    intervalId = window.setInterval(() => {
+      if (!isContextValid()) {
+        teardown();
+        return;
+      }
       bindVideoListeners();
       pushState(false);
     }, 1000);
 
-    window.addEventListener('beforeunload', () => {
-      window.clearInterval(interval);
-      observer.disconnect();
-    });
+    window.addEventListener('beforeunload', teardown);
 
     // Initial push once the YouTube Music page settles.
     pushState(true);

@@ -11,7 +11,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
+import androidx.compose.material.icons.automirrored.rounded.PlaylistPlay
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -43,9 +43,7 @@ import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.music.hellomusic.sharedui.resources.*
-import com.music.hellomusic.ui.AppUi
 import com.music.hellomusic.ui.haptics.Haptic
 import com.music.hellomusic.ui.haptics.rememberHaptics
 import kotlinx.coroutines.CancellationException
@@ -95,9 +93,8 @@ internal fun QueueSwipeRow(
     val ltr = LocalLayoutDirection.current == LayoutDirection.Ltr
     // The swipes, offered to TalkBack and Switch Access as actions: with the
     // row's remove button gone, a swipe was the only way to take a song out.
-    val swipeToPlayNext by AppUi.host.swipeToPlayNext.collectAsStateWithLifecycle()
     val removeLabel = stringResource(Res.string.remove_from_queue)
-    val queueLabel = stringResource(if (swipeToPlayNext) Res.string.play_next else Res.string.add_to_queue)
+    val queueLabel = stringResource(Res.string.play_next)
     fun accessibilityAction(label: String, action: QueueSwipeAction) = CustomAccessibilityAction(label) {
         val target = currentTrack
         if (!currentEnabled || !currentCanCommit(target, action)) return@CustomAccessibilityAction false
@@ -266,7 +263,7 @@ internal fun QueueSwipeRow(
             contentAlignment = if (action == QueueSwipeAction.REMOVE) Alignment.CenterEnd else Alignment.CenterStart,
         ) {
             Icon(
-                imageVector = if (action == QueueSwipeAction.REMOVE) Icons.Rounded.Delete else Icons.AutoMirrored.Rounded.PlaylistAdd,
+                imageVector = if (action == QueueSwipeAction.REMOVE) Icons.Rounded.Delete else Icons.AutoMirrored.Rounded.PlaylistPlay,
                 contentDescription = null,
                 tint = tint,
                 modifier = Modifier.size(24.dp),

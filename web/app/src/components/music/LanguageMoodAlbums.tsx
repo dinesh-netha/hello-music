@@ -20,6 +20,7 @@ import type { LanguageId } from '@/state/language';
 import { usePlayer } from '@/state/player';
 import { Artwork } from './Artwork';
 import { ExplicitBadge } from './ExplicitBadge';
+import { MoodArt } from './MoodArt';
 import { playList } from './play';
 import { ShelfScroller } from './ShelfView';
 import { TrackMenu } from './TrackMenu';
@@ -133,23 +134,14 @@ function MoodAlbumCard({
           active ? 'ring-2 ring-white/85' : ''
         }`}
         style={{
-          background: mood.gradient,
           boxShadow: active
             ? `0 12px 28px rgb(${mood.accentRgb} / 0.38)`
             : '0 6px 18px rgb(0 0 0 / 0.22)',
         }}
       >
-        {/* High-resolution 4K editorial cover artwork */}
-        <img
-          src={mood.imageUrl}
-          alt={`${languageLabel} ${mood.title}`}
-          loading="lazy"
-          decoding="async"
-          draggable={false}
-          className="pointer-events-none absolute inset-0 size-full object-cover"
-        />
+        <MoodArt mood={mood.id} />
 
-        {/* Editorial top & bottom dark legibility scrim so white text & icons stay razor-sharp */}
+        {/* Darkens the top and bottom edges so the white text stays readable over the shapes */}
         <span
           aria-hidden="true"
           className="pointer-events-none absolute inset-0 bg-[linear-gradient(180deg,rgb(0_0_0/0.42)_0%,transparent_34%,rgb(0_0_0/0.22)_60%,rgb(0_0_0/0.82)_100%)]"

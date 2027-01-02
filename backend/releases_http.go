@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"os"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/dinesh-netha/hello-music/backend/releases"
@@ -52,7 +53,41 @@ var (
 	adminEnabled   bool
 	// Wrong passwords only: 10 per 5 minutes per address.
 	adminFailLimiter = newIPRateLimiter(5*time.Minute, 10, 10000)
+	// Per-IP cap on concurrent SSE streams so one client cannot exhaust all broker slots.
+	maxSSEPerIP = 10
+	sseByIPMu   = new(ipCounter)
 )
+
+type ipCounter struct {
+	mu     sync.Mutex
+	counts map[string]int
+}
+
+func (c *ipCounter) Acquire(ip string, limit int) bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.counts == nil {
+		c.counts = make(map[string]int)
+	}
+	if c.counts[ip] >= limit {
+		return false
+	}
+	c.counts[ip]++
+	return true
+}
+
+func (c *ipCounter) Release(ip string) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.counts == nil {
+		return
+	}
+	if c.counts[ip] <= 1 {
+		delete(c.counts, ip)
+	} else {
+		c.counts[ip]--
+	}
+}
 
 func envInt(key string, fallback int) int {
 	var n int
@@ -153,6 +188,14 @@ func handleReleaseEvents(w http.ResponseWriter, r *http.Request) {
 		jsonError(w, http.StatusInternalServerError, "NO_STREAMING", "streaming unsupported")
 		return
 	}
+	ip := clientIP(r)
+	if !sseByIPMu.Acquire(ip, maxSSEPerIP) {
+		w.Header().Set("Retry-After", "60")
+		jsonError(w, http.StatusTooManyRequests, "TOO_MANY_STREAMS", "too many live connections from this address; poll instead")
+		return
+	}
+	defer sseByIPMu.Release(ip)
+
 	updates, leave, err := releaseBroker.Subscribe(platform)
 	if err != nil {
 		w.Header().Set("Retry-After", "60")
@@ -161,10 +204,10 @@ func handleReleaseEvents(w http.ResponseWriter, r *http.Request) {
 	}
 	defer leave()
 
-	// The server's 20 s WriteTimeout is for ordinary requests; lift it for this
-	// one response, which is meant to stay open.
+	// Use rolling write deadlines per frame so stalled clients cannot pin a
+	// goroutine and broker slot indefinitely.
 	rc := http.NewResponseController(w)
-	_ = rc.SetWriteDeadline(time.Time{})
+	const sseWriteTimeout = 15 * time.Second
 
 	h := w.Header()
 	h.Set("Content-Type", "text/event-stream")
@@ -178,6 +221,7 @@ func handleReleaseEvents(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			return false
 		}
+		_ = rc.SetWriteDeadline(time.Now().Add(sseWriteTimeout))
 		if _, err := fmt.Fprintf(w, "event: status\ndata: %s\n\n", data); err != nil {
 			return false
 		}
@@ -185,7 +229,11 @@ func handleReleaseEvents(w http.ResponseWriter, r *http.Request) {
 		return true
 	}
 	// Reconnect after 15 s if the stream drops.
-	fmt.Fprint(w, "retry: 15000\n\n")
+	_ = rc.SetWriteDeadline(time.Now().Add(sseWriteTimeout))
+	if _, err := fmt.Fprint(w, "retry: 15000\n\n"); err != nil {
+		return
+	}
+	flusher.Flush()
 	if !send(releaseStore.Status(platform)) {
 		return
 	}
@@ -206,6 +254,7 @@ func handleReleaseEvents(w http.ResponseWriter, r *http.Request) {
 			}
 		case <-ping.C:
 			// A comment line: keeps proxies from closing an idle stream.
+			_ = rc.SetWriteDeadline(time.Now().Add(sseWriteTimeout))
 			if _, err := fmt.Fprint(w, ": ping\n\n"); err != nil {
 				return
 			}
@@ -225,6 +274,11 @@ func requireAdmin(next http.HandlerFunc) http.HandlerFunc {
 			return
 		}
 		ip := clientIP(r)
+		if adminFailLimiter.IsBlocked(ip) {
+			w.Header().Set("Retry-After", "300")
+			jsonError(w, http.StatusTooManyRequests, "TOO_MANY_ATTEMPTS", "too many wrong passwords; try again in a few minutes")
+			return
+		}
 		token, found := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
 		given := sha256.Sum256([]byte(token))
 		if !found || subtle.ConstantTimeCompare(given[:], adminTokenHash[:]) != 1 {

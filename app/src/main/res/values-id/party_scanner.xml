@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="party_scan_hint">Pindai kode QR tuan rumah untuk bergabung ke pesta.</string>
+    <string name="party_scan_gallery">Pindai QR dari Galeri</string>
+    <string name="party_scan_manual">Masukkan kode secara manual</string>
+    <string name="party_join_code">Gabung dengan kode</string>
+    <string name="party_join_confirm">Gabung ke pesta</string>
+    <string name="party_scan_torch_on">Nyalakan senter</string>
+    <string name="party_scan_torch_off">Matikan senter</string>
+    <string name="party_scan_success">Undangan dipindai</string>
+    <string name="party_scan_invalid">Itu bukan kode QR pesta Hello Music. Coba lagi undangan dari tuan rumah.</string>
+    <string name="party_scan_no_qr">Tidak ada kode QR yang terbaca. Coba gambar yang lebih jelas.</string>
+    <string name="party_scan_denied">Izinkan akses kamera untuk memindai kode, atau pilih foto saja.</string>
+    <string name="party_scan_unavailable">Kamera tidak tersedia. Tutup aplikasi kamera lain lalu coba lagi.</string>
+    <string name="party_scan_settings">Buka setelan aplikasi</string>
+    <string name="party_scan_lookup">Mencari pesta…</string>
+    <string name="party_scan_expired">Undangan ini sudah kedaluwarsa atau pestanya sudah berakhir. Minta kode baru ke tuan rumah.</string>
+    <string name="party_scan_network">Tidak bisa menjangkau pesta. Periksa koneksi internetmu lalu coba lagi.</string>
+    <string name="party_scan_already">Kamu sudah ada di pesta ini.</string>
+    <string name="party_scan_host_away">Tuan rumah sedang terputus. Kamu bisa menunggu lalu mencoba lagi, atau bergabung dengan pendengar yang masih ada.</string>
+    <string name="party_scan_server_confirm">Pastikan kamu memercayai server pesta ini sebelum terhubung.\n\n%1$s\n\nLihat pratinjau pesta %2$s?</string>
+    <string name="party_scan_preview">Pratinjau pesta</string>
+    <string name="party_share_invite">Bagikan undangan</string>
+    <string name="party_enlarge_qr">Perbesar kode QR pesta</string>
+    <string name="party_host_title">Pesta %1$s</string>
+    <string name="party_code_label">Kode pesta · %1$s</string>
+    <string name="party_guest_name">Pendengar</string>
+</resources>

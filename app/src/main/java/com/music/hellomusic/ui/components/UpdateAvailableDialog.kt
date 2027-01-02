@@ -6,15 +6,10 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
-import androidx.compose.animation.shrinkVertically
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -23,54 +18,49 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import coil3.compose.AsyncImage
 import com.music.hellomusic.R
 import com.music.hellomusic.data.AppUpdateChecker
 import com.music.hellomusic.data.settings.AppSettings
-import dev.chrisbanes.haze.HazeState
-import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
-import dev.chrisbanes.haze.materials.HazeMaterials
+import com.music.hellomusic.ui.components.backdrop.Backdrop
+import com.music.hellomusic.ui.components.backdrop.backdrops.SnapshotBackdrop
+import com.music.hellomusic.ui.components.backdrop.drawBackdrop
+import com.music.hellomusic.ui.components.backdrop.effects.blur
+import com.music.hellomusic.ui.components.backdrop.effects.colorControls
+import kotlinx.coroutines.delay
 
 /** UIAlertController's own metrics: fixed narrow width, 14pt corner, 44pt rows. */
 internal val ALERT_WIDTH = 270.dp
@@ -84,42 +74,46 @@ internal val ACTION_HEIGHT = 44.dp
  */
 internal val SCRIM_COLOR = Color.Black.copy(alpha = 0.28f)
 
-// The update card is always dark glass, whatever the app's theme: it is an
-// announcement over the app, like macOS's update notice, not part of a page.
-private val CARD_TINT = Color(0xFF1C1C1E)
-private val CARD_STROKE = Color.White.copy(alpha = 0.12f)
-private val TEXT = Color.White.copy(alpha = 0.94f)
-private val TEXT_MUTED = Color.White.copy(alpha = 0.62f)
-private val KEY = Color(0xFFFA2D48)
-private val KEY_HI = Color(0xFFFB5C74)
-private val CARD_CORNER = 28.dp
-private val CARD_MAX_WIDTH = 380.dp
-private const val FEATURES_COLLAPSED = 3
-private val EXPANDED_MAX_HEIGHT = 260.dp
+// The update card: white frosted glass with black type, in both themes.
+private val CARD_WHITE = Color.White
+private val TEXT = Color(0xFF111113)
+private val TEXT_MUTED = TEXT.copy(alpha = 0.62f)
+private val RULE = Color.Black.copy(alpha = 0.13f)
+private val ERROR_TEXT = Color(0xFFB3261E)
+private val CARD_SHAPE = RoundedCornerShape(16.dp)
+private val CARD_MAX_WIDTH = 290.dp
+private val CARD_INSET = 16.dp
+private val CARD_ACTION_HEIGHT = 46.dp
+/** The notes scroll past this, so the two actions never leave the screen. */
+private val NOTES_MAX_HEIGHT = 300.dp
+/** How much of the card is white: enough to read over dark art, little enough to let its colour through. */
+private const val CARD_FROST_ALPHA = 0.74f
+/** The same over the dark theme, whose black pages would otherwise turn the white glass grey. */
+private const val CARD_FROST_ALPHA_DARK = 0.84f
+private const val CARD_BACKDROP_SCALE = 0.25f
+/** How often the still under the card is retaken, for a home page still filling in behind it. */
+private const val FROST_REFRESH_MS = 1_000L
 
 /**
- * The update popup: a frosted dark card that springs in over the app.
+ * The update popup: Apple's "Software Update" alert in white frosted glass,
+ * over the dimmed app.
  *
- * Header: the app's icon, "NEW UPDATE AVAILABLE" and the version. Then the
- * release's title and description, and its "what's new" list (the first few,
- * all of them after Explore What's New). Actions: Update Now (downloads the
- * APK with its progress inside the button, then opens the installer), Explore
- * What's New, Remind Me Later, and a close button that hides this release for
- * good.
+ * Top to bottom: the title and the version on offer; the release's picture,
+ * title, description and features, scrolling when they are long; then Download
+ * Now (progress while it downloads, then Install Now) and Remind Me Later.
  *
- * A mandatory update has no close button, no Remind Me Later, and ignores
- * taps outside: the only way on is to update.
+ * A mandatory update has no Remind Me Later and ignores taps outside: the only
+ * way on is to update.
  *
- * Sits over the whole app as an overlay rather than an Android Dialog so its
- * glass can sample the same [HazeState] the rest of the app's frosted surfaces use.
+ * Frosted over [backdrop], a still of the page under it, blurred with its
+ * colour drawn up. Solid under "Reduce dynamic blur", and before Android 12,
+ * which cannot blur it.
  */
-@OptIn(ExperimentalHazeMaterialsApi::class)
 @Composable
 fun UpdateAvailableDialog(
     update: AppUpdateChecker.UpdateInfo,
-    hazeState: HazeState,
+    backdrop: SnapshotBackdrop,
     onRemindLater: () -> Unit,
-    onClose: () -> Unit,
     onUpdateNow: () -> Unit,
     onCancelDownload: () -> Unit,
     onOpenReleasePage: () -> Unit,
@@ -127,7 +121,18 @@ fun UpdateAvailableDialog(
 ) {
     val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
     val state by AppUpdateChecker.download.collectAsStateWithLifecycle()
-    var expanded by rememberSaveable(update.version) { mutableStateOf(false) }
+    val frosted = !reduceDynamicBlur && isGlassSupported()
+    val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+
+    if (frosted) {
+        LaunchedEffect(backdrop) {
+            while (true) {
+                backdrop.capture()
+                delay(FROST_REFRESH_MS)
+            }
+        }
+        DisposableEffect(backdrop) { onDispose { backdrop.release() } }
+    }
 
     // Enter on first composition; on the way out, play the exit, then report
     // the choice — so the card animates away instead of vanishing.
@@ -142,7 +147,7 @@ fun UpdateAvailableDialog(
         if (visible.isIdle && !visible.currentState) pending?.let { pending = null; it() }
     }
 
-    val scrimAlpha by animateFloatAsState(if (visible.targetState) 0.55f else 0f, tween(220), label = "scrim")
+    val scrimAlpha by animateFloatAsState(if (visible.targetState) SCRIM_COLOR.alpha else 0f, tween(220), label = "scrim")
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -153,298 +158,242 @@ fun UpdateAvailableDialog(
                 // Outside the card reads as Remind Me Later; a mandatory update stays put.
                 onClick = { if (!update.mandatory) leave(onRemindLater) },
             )
-            .systemBarsPadding(),
+            .systemBarsPadding()
+            .padding(20.dp),
         contentAlignment = Alignment.Center,
     ) {
         AnimatedVisibility(
             visibleState = visible,
-            enter = fadeIn(tween(220)) +
-                scaleIn(spring(dampingRatio = 0.78f, stiffness = Spring.StiffnessMediumLow), initialScale = 0.9f) +
-                slideInVertically(spring(stiffness = Spring.StiffnessMediumLow)) { it / 10 },
-            exit = fadeOut(tween(160)) + scaleOut(tween(180), targetScale = 0.94f) +
-                slideOutVertically(tween(180)) { it / 14 },
+            // UIAlertController's own entrance: it settles inwards, from slightly large.
+            enter = fadeIn(tween(200)) +
+                scaleIn(spring(dampingRatio = 0.86f, stiffness = Spring.StiffnessMediumLow), initialScale = 1.12f),
+            exit = fadeOut(tween(160)) + scaleOut(tween(180), targetScale = 0.96f),
         ) {
-            val shape = RoundedCornerShape(CARD_CORNER)
             Column(
                 modifier = Modifier
-                    .padding(horizontal = 20.dp)
                     .widthIn(max = CARD_MAX_WIDTH)
                     .fillMaxWidth()
-                    .clip(shape)
                     .then(
-                        if (reduceDynamicBlur) {
-                            Modifier.background(CARD_TINT.copy(alpha = 0.97f))
+                        if (frosted) {
+                            Modifier.cardFrost(backdrop, CARD_SHAPE, if (dark) CARD_FROST_ALPHA_DARK else CARD_FROST_ALPHA)
                         } else {
-                            Modifier.optimizedHazeEffect(
-                                state = hazeState,
-                                style = HazeMaterials.thick(CARD_TINT),
-                            )
+                            Modifier.clip(CARD_SHAPE).background(CARD_WHITE)
                         },
                     )
-                    // The soft key-coloured light along the top edge.
-                    .background(
-                        Brush.verticalGradient(
-                            0f to KEY.copy(alpha = 0.22f),
-                            0.45f to Color.Transparent,
-                        ),
-                    )
-                    .border(0.8.dp, CARD_STROKE, shape)
+                    .border(0.5.dp, Color.White.copy(alpha = 0.55f), CARD_SHAPE)
                     // Swallow taps so touching the card never reaches the scrim.
-                    .clickable(indication = null, interactionSource = remember { MutableInteractionSource() }, onClick = {})
-                    .padding(22.dp),
+                    .clickable(indication = null, interactionSource = remember { MutableInteractionSource() }, onClick = {}),
             ) {
-                Header(update, onClose = { leave(onClose) })
-
-                Spacer(Modifier.height(16.dp))
-                if (update.title.isNotBlank()) {
-                    Text(
-                        update.title,
-                        style = MaterialTheme.typography.titleMedium.copy(fontSize = 18.sp, fontWeight = FontWeight.W700),
-                        color = TEXT,
-                    )
-                    Spacer(Modifier.height(4.dp))
-                }
-                Text(
-                    text = when {
-                        update.mandatory -> stringResource(R.string.update_required_body)
-                        else -> stringResource(R.string.update_tagline)
-                    },
-                    style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp, lineHeight = 19.sp),
-                    color = TEXT_MUTED,
-                )
-
-                Features(update, expanded)
-
-                DownloadProgress(state)
-
-                Spacer(Modifier.height(18.dp))
-                PrimaryButton(
-                    label = when (val s = state) {
-                        is AppUpdateChecker.DownloadState.Downloading ->
-                            stringResource(R.string.update_downloading_percent, (s.fraction * 100).toInt())
-                        is AppUpdateChecker.DownloadState.Ready -> stringResource(R.string.install_now)
-                        is AppUpdateChecker.DownloadState.Failed -> stringResource(R.string.try_again)
-                        else -> stringResource(R.string.update_now)
-                    },
-                    onClick = {
-                        if (state is AppUpdateChecker.DownloadState.Downloading) onCancelDownload() else onUpdateNow()
-                    },
-                )
-                if (state is AppUpdateChecker.DownloadState.Downloading) {
-                    TextAction(stringResource(R.string.cancel), onCancelDownload)
-                }
-                if (state is AppUpdateChecker.DownloadState.Failed && update.apkUrl != null) {
-                    TextAction(stringResource(R.string.update_browser_download), onOpenReleasePage)
-                }
-
-                val hasMore = update.features.size > FEATURES_COLLAPSED || !update.description.isNullOrBlank()
-                if (hasMore) {
-                    Spacer(Modifier.height(10.dp))
-                    SecondaryButton(
-                        label = stringResource(if (expanded) R.string.update_show_less else R.string.update_explore),
-                        onClick = { expanded = !expanded },
-                    )
-                }
-                if (!update.mandatory) {
-                    TextAction(stringResource(R.string.remind_me_later)) { leave(onRemindLater) }
-                }
-                Text(
-                    stringResource(R.string.update_keeps_data),
-                    modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
-                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp),
-                    color = TEXT_MUTED.copy(alpha = 0.7f),
-                    textAlign = TextAlign.Center,
+                Header(update, state)
+                Notes(update, Modifier.weight(1f, fill = false))
+                Actions(
+                    update = update,
+                    state = state,
+                    onUpdateNow = onUpdateNow,
+                    onCancelDownload = onCancelDownload,
+                    onOpenReleasePage = onOpenReleasePage,
+                    onRemindLater = { leave(onRemindLater) },
                 )
             }
         }
     }
 }
 
+/** What is behind the card, blurred and with its colour drawn up, under a thin white. */
+private fun Modifier.cardFrost(backdrop: Backdrop, shape: Shape, white: Float): Modifier = drawBackdrop(
+    backdrop = backdrop,
+    shape = { shape },
+    effects = {
+        colorControls(saturation = 1.85f)
+        blur(LIQUID_GLASS_BACKDROP_BLUR.toPx() * CARD_BACKDROP_SCALE)
+    },
+    highlight = null,
+    shadow = null,
+    onDrawSurface = {
+        // Nearly solid until the still is in, so the page is never seen sharp through the card.
+        val waiting = (backdrop as? SnapshotBackdrop)?.hasStill == false
+        drawRect(CARD_WHITE.copy(alpha = if (waiting) 0.94f else white))
+    },
+    backdropScale = CARD_BACKDROP_SCALE,
+)
+
 @Composable
-private fun Header(update: AppUpdateChecker.UpdateInfo, onClose: () -> Unit) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        // The app's own icon, as macOS puts the app's icon on its update notice.
-        Box(
-            Modifier
-                .size(56.dp)
-                .clip(RoundedCornerShape(14.dp))
-                .background(Brush.verticalGradient(listOf(KEY_HI, KEY))),
-            contentAlignment = Alignment.Center,
-        ) {
-            Image(
-                painter = painterResource(R.drawable.ic_logo),
+private fun Header(update: AppUpdateChecker.UpdateInfo, state: AppUpdateChecker.DownloadState) {
+    Column(
+        Modifier.fillMaxWidth().padding(start = CARD_INSET, end = CARD_INSET, top = 20.dp, bottom = 14.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(3.dp),
+    ) {
+        Text(
+            stringResource(R.string.software_update),
+            style = MaterialTheme.typography.titleMedium.copy(fontSize = 17.sp, fontWeight = FontWeight.W600),
+            color = TEXT,
+            textAlign = TextAlign.Center,
+        )
+        Text(
+            stringResource(
+                when (state) {
+                    is AppUpdateChecker.DownloadState.Downloading -> R.string.update_downloading_body
+                    is AppUpdateChecker.DownloadState.Ready -> R.string.update_ready_body
+                    is AppUpdateChecker.DownloadState.Failed -> R.string.update_failed_body
+                    AppUpdateChecker.DownloadState.Idle -> R.string.update_available_body
+                },
+                update.version,
+            ),
+            style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp, lineHeight = 17.sp),
+            color = TEXT,
+            textAlign = TextAlign.Center,
+        )
+        if (update.mandatory) {
+            Text(
+                stringResource(R.string.update_required_body),
+                style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp, lineHeight = 16.sp),
+                color = TEXT_MUTED,
+                textAlign = TextAlign.Center,
+            )
+        }
+    }
+}
+
+/** "What's new": the release's picture, title, description and features, whichever it has. */
+@Composable
+private fun Notes(update: AppUpdateChecker.UpdateInfo, modifier: Modifier) {
+    val description = update.description.orEmpty()
+    if (update.imageUrl == null && update.title.isBlank() && description.isBlank() && update.features.isEmpty()) return
+    // A picture that can't be fetched leaves no hole in the card.
+    var pictureFailed by remember(update.imageUrl) { mutableStateOf(false) }
+    Rule(Modifier.padding(horizontal = CARD_INSET))
+    Column(
+        modifier
+            .heightIn(max = NOTES_MAX_HEIGHT)
+            .verticalScroll(rememberScrollState())
+            .padding(start = CARD_INSET, end = CARD_INSET, top = 12.dp, bottom = 16.dp),
+    ) {
+        Text(
+            stringResource(R.string.whats_new),
+            style = MaterialTheme.typography.labelMedium.copy(fontSize = 13.sp, fontWeight = FontWeight.W400),
+            color = TEXT_MUTED,
+        )
+        if (update.imageUrl != null && !pictureFailed) {
+            AsyncImage(
+                model = update.imageUrl,
                 contentDescription = null,
-                colorFilter = ColorFilter.tint(Color.White),
-                modifier = Modifier.size(width = 27.dp, height = 30.dp),
+                contentScale = ContentScale.Crop,
+                onError = { pictureFailed = true },
+                modifier = Modifier
+                    .padding(top = 6.dp)
+                    .fillMaxWidth()
+                    .aspectRatio(16f / 9f)
+                    .clip(RoundedCornerShape(6.dp))
+                    .background(Color.Black.copy(alpha = 0.06f)),
             )
         }
-        Column(Modifier.padding(start = 14.dp).weight(1f)) {
+        if (update.title.isNotBlank()) {
             Text(
-                stringResource(if (update.mandatory) R.string.update_required_label else R.string.update_new_available),
-                style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp, fontWeight = FontWeight.W700, letterSpacing = 1.2.sp),
-                color = if (update.mandatory) Color(0xFFFF9F0A) else KEY_HI,
-            )
-            Text(
-                "v${update.version}",
-                style = MaterialTheme.typography.headlineSmall.copy(fontSize = 28.sp, fontWeight = FontWeight.W800, letterSpacing = (-0.5).sp),
-                color = TEXT,
+                update.title,
+                modifier = Modifier.padding(top = 14.dp),
+                style = MaterialTheme.typography.titleLarge.copy(fontSize = 21.sp, lineHeight = 26.sp, fontWeight = FontWeight.W600),
+                color = TEXT.copy(alpha = 0.82f),
             )
         }
-        if (!update.mandatory) {
-            Box(
-                Modifier
-                    .size(30.dp)
-                    .clip(CircleShape)
-                    .background(Color.White.copy(alpha = 0.1f))
-                    .clickable(onClick = onClose),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.close), tint = TEXT_MUTED, modifier = Modifier.size(18.dp))
-            }
+        if (description.isNotBlank()) {
+            NoteText(description, Modifier.padding(top = 8.dp))
         }
+        update.features.forEach { NoteText("•  $it", Modifier.padding(top = 6.dp)) }
     }
 }
 
 @Composable
-private fun Features(update: AppUpdateChecker.UpdateInfo, expanded: Boolean) {
-    if (update.features.isEmpty() && update.description.isNullOrBlank()) return
-    Spacer(Modifier.height(16.dp))
+private fun NoteText(text: String, modifier: Modifier) {
     Text(
-        stringResource(R.string.whats_new),
-        style = MaterialTheme.typography.labelMedium.copy(fontSize = 13.sp, fontWeight = FontWeight.W700),
+        text,
+        modifier = modifier,
+        style = MaterialTheme.typography.bodyMedium.copy(fontSize = 15.sp, lineHeight = 20.sp),
         color = TEXT,
     )
-    Spacer(Modifier.height(8.dp))
-    val shown = if (expanded) update.features else update.features.take(FEATURES_COLLAPSED)
-    Column(
-        Modifier
-            .heightIn(max = if (expanded) EXPANDED_MAX_HEIGHT else 1000.dp)
-            .verticalScroll(rememberScrollState()),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        shown.forEach { feature ->
-            Row(verticalAlignment = Alignment.Top) {
-                Icon(Icons.Rounded.CheckCircle, contentDescription = null, tint = KEY_HI, modifier = Modifier.padding(top = 1.dp).size(17.dp))
-                Text(
-                    feature,
-                    modifier = Modifier.padding(start = 10.dp),
-                    style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp, lineHeight = 19.sp),
-                    color = TEXT,
-                )
-            }
-        }
-        if (!expanded && update.features.size > FEATURES_COLLAPSED) {
-            Text(
-                stringResource(R.string.update_more_features, update.features.size - FEATURES_COLLAPSED),
-                modifier = Modifier.padding(start = 27.dp),
-                style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp),
-                color = TEXT_MUTED,
-            )
-        }
-        // The release's longer description, under Explore What's New.
-        AnimatedVisibility(
-            visible = expanded && !update.description.isNullOrBlank(),
-            enter = fadeIn() + expandVertically(),
-            exit = fadeOut() + shrinkVertically(),
-        ) {
-            Text(
-                update.description.orEmpty(),
-                modifier = Modifier.padding(top = 4.dp),
-                style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp, lineHeight = 18.sp),
-                color = TEXT_MUTED,
-            )
-        }
-    }
 }
 
 @Composable
-private fun DownloadProgress(state: AppUpdateChecker.DownloadState) {
-    val downloading = state as? AppUpdateChecker.DownloadState.Downloading
-    if (downloading != null) {
-        val fraction by animateFloatAsState(downloading.fraction, label = "download")
-        Spacer(Modifier.height(16.dp))
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .height(4.dp)
-                .clip(RoundedCornerShape(2.dp))
-                .background(Color.White.copy(alpha = 0.12f)),
-        ) {
-            Box(
-                Modifier
-                    .fillMaxWidth(fraction.coerceAtLeast(0.02f))
-                    .height(4.dp)
-                    .clip(RoundedCornerShape(2.dp))
-                    .background(Brush.horizontalGradient(listOf(KEY_HI, KEY))),
-            )
-        }
-    }
+private fun Actions(
+    update: AppUpdateChecker.UpdateInfo,
+    state: AppUpdateChecker.DownloadState,
+    onUpdateNow: () -> Unit,
+    onCancelDownload: () -> Unit,
+    onOpenReleasePage: () -> Unit,
+    onRemindLater: () -> Unit,
+) {
     if (state is AppUpdateChecker.DownloadState.Failed) {
-        Spacer(Modifier.height(12.dp))
+        Rule()
         Text(
             state.message,
-            style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
-            color = Color(0xFFFF6B6B),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = CARD_INSET, vertical = 10.dp),
+            style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp, lineHeight = 16.sp),
+            color = ERROR_TEXT,
+            textAlign = TextAlign.Center,
         )
     }
-}
-
-@Composable
-private fun PrimaryButton(label: String, onClick: () -> Unit) {
-    val interaction = remember { MutableInteractionSource() }
-    val pressed by interaction.collectIsPressedAsState()
-    val scale by animateFloatAsState(if (pressed) 0.97f else 1f, label = "press")
-    Box(
-        Modifier
-            .scale(scale)
-            .fillMaxWidth()
-            .height(50.dp)
-            .clip(RoundedCornerShape(25.dp))
-            .background(Brush.verticalGradient(listOf(KEY_HI, KEY)))
-            .clickable(interactionSource = interaction, indication = null, onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(label, style = MaterialTheme.typography.titleMedium.copy(fontSize = 16.sp, fontWeight = FontWeight.W700), color = Color.White)
+    if (state is AppUpdateChecker.DownloadState.Downloading) {
+        // The rule above the actions fills up as the download comes in.
+        val fraction by animateFloatAsState(state.fraction, label = "download")
+        Box(Modifier.fillMaxWidth().height(2.dp).background(RULE)) {
+            Box(Modifier.fillMaxWidth(fraction).height(2.dp).background(TEXT))
+        }
+        CardAction(stringResource(R.string.update_downloading_percent, (state.fraction * 100).toInt()), onClick = null)
+        Rule()
+        CardAction(stringResource(R.string.cancel), onCancelDownload)
+        return
+    }
+    Rule()
+    CardAction(
+        stringResource(
+            when (state) {
+                is AppUpdateChecker.DownloadState.Ready -> R.string.install_now
+                is AppUpdateChecker.DownloadState.Failed -> R.string.try_again
+                else -> R.string.download_now
+            },
+        ),
+        onUpdateNow,
+    )
+    if (state is AppUpdateChecker.DownloadState.Failed && update.apkUrl != null) {
+        Rule()
+        CardAction(stringResource(R.string.update_browser_download), onOpenReleasePage)
+    }
+    if (!update.mandatory) {
+        Rule()
+        CardAction(stringResource(R.string.remind_me_later), onRemindLater)
     }
 }
 
+/** A full-width text row, black on the glass; null [onClick] is a label, not a button. */
 @Composable
-private fun SecondaryButton(label: String, onClick: () -> Unit) {
+private fun CardAction(label: String, onClick: (() -> Unit)?) {
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     Box(
         Modifier
             .fillMaxWidth()
-            .height(46.dp)
-            .clip(RoundedCornerShape(23.dp))
-            .background(Color.White.copy(alpha = if (pressed) 0.16f else 0.09f))
-            .border(0.6.dp, CARD_STROKE, RoundedCornerShape(23.dp))
-            .clickable(interactionSource = interaction, indication = null, onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(label, style = MaterialTheme.typography.titleMedium.copy(fontSize = 15.sp, fontWeight = FontWeight.W600), color = TEXT)
-    }
-}
-
-@Composable
-private fun TextAction(label: String, onClick: () -> Unit) {
-    val interaction = remember { MutableInteractionSource() }
-    val pressed by interaction.collectIsPressedAsState()
-    Box(
-        Modifier
-            .fillMaxWidth()
-            .padding(top = 6.dp)
-            .height(40.dp)
-            .clip(RoundedCornerShape(20.dp))
-            .clickable(interactionSource = interaction, indication = null, onClick = onClick),
+            .height(CARD_ACTION_HEIGHT)
+            .background(if (pressed) Color.Black.copy(alpha = 0.08f) else Color.Transparent)
+            .clickable(
+                interactionSource = interaction,
+                indication = null,
+                enabled = onClick != null,
+                onClick = { onClick?.invoke() },
+            ),
         contentAlignment = Alignment.Center,
     ) {
         Text(
             label,
-            style = MaterialTheme.typography.bodyLarge.copy(fontSize = 15.sp, fontWeight = FontWeight.W500),
-            color = if (pressed) TEXT_MUTED.copy(alpha = 0.35f) else TEXT_MUTED,
+            style = MaterialTheme.typography.bodyLarge.copy(fontSize = 17.sp, fontWeight = FontWeight.W400),
+            color = if (onClick != null) TEXT else TEXT_MUTED,
         )
     }
+}
+
+/** [AlertRule] in the card's own black: the theme's onSurface is white in the dark one. */
+@Composable
+private fun Rule(modifier: Modifier = Modifier) {
+    Box(modifier.fillMaxWidth().height(0.5.dp).background(RULE))
 }
 
 /**

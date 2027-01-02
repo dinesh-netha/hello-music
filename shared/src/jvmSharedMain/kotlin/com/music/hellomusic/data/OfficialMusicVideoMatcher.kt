@@ -287,6 +287,9 @@ object OfficialMusicVideoMatcher {
         ) {
             return SourceTier.OFFICIAL_ARTIST
         }
+        // A duet's video is credited to everyone on it: "The Kid LAROI & Justin Bieber".
+        val credited = splitArtistNames(trimmed)
+        if (credited.size > 1 && wantedArtists.containsAll(credited)) return SourceTier.OFFICIAL_ARTIST
 
         if (OFFICIAL_DISTRIBUTORS.any { d -> normChannel == d || containsWholeTerm(normChannel, d) }) {
             return SourceTier.OFFICIAL_DISTRIBUTOR

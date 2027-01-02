@@ -80,13 +80,14 @@ class DspChain(
         spatial.process(block)
         equalizer.process(block)
         transition.process(block)
+        KaraokeVocalReducer.process(block, currentSampleRate)
         // The equaliser leaves its overs in place for the stages after it to
         // see; the loudness stage's limiter is what catches whatever survives.
         // Spatial width, transition filtering and echo can all push the mix
         // past full scale; keep the end-of-chain limiter engaged for them too.
         loudness.holdLimiter = dspNeedsLimiter(
             equalizerShaping = equalizer.isShaping,
-            spatialEnabled = spatial.enabled,
+            spatialEnabled = spatial.enabled || KaraokeVocalReducer.enabled,
             transitionFiltering = transition.isFiltering,
             echoEngaged = transition.isEchoing,
         )

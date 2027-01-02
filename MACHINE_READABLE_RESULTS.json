@@ -1,0 +1,77 @@
+{
+  "project": "Hello Music",
+  "commit": "b5be34b",
+  "timestampUtc": "2026-12-21T20:11:36Z",
+  "hostOs": "Microsoft Windows NT 10.0.26300.0",
+  "artifacts": {
+    "androidUniversalApk": {
+      "file": "dist/HelloMusic-1.1.4.apk",
+      "bytes": 86599164
+    },
+    "androidArm64Apk": {
+      "file": "dist/HelloMusic-1.1.4-arm64.apk",
+      "bytes": 46006701
+    },
+    "windowsInstallerExe": {
+      "file": "release-windows/Hello Music_2.0.3_x64-setup.exe",
+      "bytes": 48055572
+    },
+    "windowsPortableExe": {
+      "file": "release-windows/Hello Music (portable).exe",
+      "bytes": 50228736
+    }
+  },
+  "suites": {
+    "webTypecheck": {
+      "command": "npm run typecheck",
+      "status": "PASS",
+      "trials": 3,
+      "samplesSeconds": [2.108, 1.359, 1.371],
+      "medianSeconds": 1.371,
+      "p95Seconds": 2.108
+    },
+    "webVitest": {
+      "command": "npm test -- --run",
+      "status": "PASS",
+      "trials": 3,
+      "samplesSeconds": [4.269, 3.679, 3.587],
+      "medianSeconds": 3.679,
+      "p95Seconds": 4.269,
+      "filesPassed": 42,
+      "testsPassed": 377
+    },
+    "webProdBuild": {
+      "command": "npm run build",
+      "status": "PASS",
+      "trials": 3,
+      "samplesSeconds": [2.666, 2.558, 2.388],
+      "medianSeconds": 2.558,
+      "p95Seconds": 2.666
+    },
+    "goBackend": {
+      "command": "go test -count=1 ./...",
+      "status": "PASS",
+      "trials": 3,
+      "samplesSeconds": [15.665, 12.427, 12.1],
+      "medianSeconds": 12.427,
+      "p95Seconds": 15.665,
+      "packagesPassed": 7
+    },
+    "androidUnit": {
+      "command": ".\\gradlew.bat :app:testProdDebugUnitTest",
+      "status": "PASS",
+      "trials": 3,
+      "samplesSeconds": [36.597, 5.281, 4.546],
+      "medianSeconds": 5.281,
+      "p95Seconds": 36.597
+    },
+    "appleXcode": {
+      "status": "BLOCKED",
+      "reason": "Windows 11 host lacks macOS, Xcode, and Apple provisioning profiles"
+    },
+    "physicalAndroidDeviceMetrics": {
+      "status": "PENDING",
+      "reason": "Requires attached physical Android device via adb (see tools/android-device-benchmark.ps1)"
+    }
+  }
+}

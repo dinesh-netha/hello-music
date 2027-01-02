@@ -11,6 +11,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
@@ -25,6 +26,7 @@ import androidx.tv.material3.darkColorScheme
 import com.music.hellomusic.R
 import com.music.hellomusic.data.settings.AppSettings
 import com.music.hellomusic.data.settings.TvSettings
+import kotlin.math.min
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Immutable palette data class — one instance per theme variant
@@ -73,6 +75,44 @@ data class TvColorPalette(
     val canvasBottom: Color = Color(0xFF101012),
     // Whether the canvas picks up a tint from the playing song's artwork
     val tintsCanvas: Boolean = true,
+)
+
+// ─────────────────────────────────────────────────────────────────────────────
+// 0. Daylight Palette (ice blue, pearl and lavender — the TV's default look)
+// ─────────────────────────────────────────────────────────────────────────────
+
+val TvDaylightPalette = TvColorPalette(
+    accentRed = Color(0xFFFA2D48),
+    accentRedGlow = Color(0x33FA2D48),
+    accentPink = Color(0xFFFF375F),
+    accentPurple = Color(0xFF8E5BD8),
+    accentBlue = Color(0xFF0A6CFF),
+
+    background = Color(0xFFD5DCEA),
+    backgroundElevated = Color(0xFFE6EAF2),
+    surface = Color(0xFFE6EAF2),
+    surfaceVariant = Color(0xFFC9D0DD),
+    surfaceFocused = Color(0xFFFFFFFF),
+    surfaceSelected = Color(0xFFB9C1D0),
+
+    textPrimary = Color(0xFF17181C),
+    textSecondary = Color(0xFF585C67),
+    textMuted = Color(0xFF7B808C),
+
+    borderSubtle = Color(0xFFC4CBD8),
+    borderFocused = Color(0xFFFFFFFF),
+    borderFocusedWhite = Color(0xFFFFFFFF),
+
+    scrimDark = Color(0xCC000000),
+    glassOverlay = Color(0x668B96AB),
+    glassOverlayFocused = Color(0xFFFFFFFF),
+
+    backgroundGradient = Brush.verticalGradient(listOf(Color(0xFFD6E3F8), Color(0xFFC6C5CD))),
+
+    isDark = false,
+    canvasTop = Color(0xFFD6E3F8),
+    canvasBottom = Color(0xFFC6C5CD),
+    tintsCanvas = false,
 )
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -463,61 +503,154 @@ fun createTvTypography(palette: TvColorPalette): Typography = Typography(
     ),
 )
 
+/**
+ * The layout grid, in the dp space of a 1080p panel (960 × 540 dp, so one dp is
+ * two pixels at 1080p and four at 4K). [HelloMusicTvTheme] normalises every
+ * panel to that canvas, so these numbers hold at 720p, 1080p, 1440p and 4K.
+ */
 object TvDimensions {
-    val SafeMarginHorizontal = 38.dp
+    val SafeMarginHorizontal = 40.dp
     val SafeMarginVertical = 22.dp
-    val CardSpacing = 16.dp
+    val CardSpacing = 20.dp
     val ShelfSpacing = 24.dp
-    val TopNavBarHeight = 51.dp
 
-    /** Where scrolling content starts so its first row clears the floating tab bar. */
-    val ContentTop = 69.dp
+    /** The navigation capsule: its distance from the top edge, and its height. */
+    val NavTop = 22.dp
+    val NavHeight = 36.dp
 
-    val NavigationRailWidth = 61.dp
-    val NavigationRailExpandedWidth = 176.dp
+    /** Where scrolling content starts so its first row clears the floating navigation bar. */
+    val ContentTop = 74.dp
+
+    /** Four of these, with the spacing between, span the screen's content width. */
+    val FeaturedWidth = 205.dp
+    val FeaturedPanel = 72.dp
+
+    /** Five of these span the content width and leave the edge of a sixth in view. */
+    val CardWidth = 156.dp
+    /** Three 16:9 (or large square) cards and the edge of a fourth. */
+    val WideCardWidth = 272.dp
+    val CardRadius = 7.dp
+    val FeaturedRadius = 8.dp
 }
 
 /**
- * tvOS "materials" on a dark canvas. Everything is white at an alpha so the same
- * values read correctly on every theme, and nothing here needs a theme lookup.
+ * The colours of everything laid over a canvas, for one kind of canvas. Pages use
+ * the theme's; the player and alerts are always over dark, so they ask for
+ * [TvDarkTone] whatever the theme is — see [TvOnDark].
  */
+@Immutable
+data class TvTone(
+    val isDark: Boolean,
+    val fill: Color,
+    val fillStrong: Color,
+    val fillSelected: Color,
+    val onFill: Color,
+    val bar: Color,
+    val onBar: Color,
+    val wash: Color,
+    val placeholder: Color,
+    val hairline: Color,
+    val textPrimary: Color,
+    val textSecondary: Color,
+    val textTertiary: Color,
+)
+
+val TvDarkTone = TvTone(
+    isDark = true,
+    fill = Color.White.copy(alpha = 0.12f),
+    fillStrong = Color.White.copy(alpha = 0.20f),
+    fillSelected = Color.White.copy(alpha = 0.28f),
+    onFill = Color.White,
+    bar = Color.White.copy(alpha = 0.13f),
+    onBar = Color.White.copy(alpha = 0.82f),
+    wash = Color.White.copy(alpha = 0.06f),
+    placeholder = Color(0xFF2E2F33),
+    hairline = Color.White.copy(alpha = 0.10f),
+    textPrimary = Color.White,
+    textSecondary = Color.White.copy(alpha = 0.60f),
+    textTertiary = Color.White.copy(alpha = 0.38f),
+)
+
+/** Over the daylight canvas: near-black type, and mid-grey controls carrying white glyphs. */
+val TvLightTone = TvTone(
+    isDark = false,
+    fill = Color(0xFF70747F).copy(alpha = 0.78f),
+    fillStrong = Color(0xFF5C606B).copy(alpha = 0.86f),
+    fillSelected = Color(0xFF5F636D).copy(alpha = 0.72f),
+    onFill = Color.White,
+    bar = Color(0xFF8B96AB).copy(alpha = 0.40f),
+    onBar = Color(0xFF2B2E36),
+    wash = Color.White.copy(alpha = 0.34f),
+    placeholder = Color(0xFFB9C0CC),
+    hairline = Color.Black.copy(alpha = 0.09f),
+    textPrimary = Color(0xFF17181C),
+    textSecondary = Color(0xFF26282F).copy(alpha = 0.70f),
+    textTertiary = Color(0xFF26282F).copy(alpha = 0.46f),
+)
+
+val LocalTvTone = compositionLocalOf { TvDarkTone }
+
+/** Content laid over something dark — artwork, the player, an alert — whatever the theme. */
+@Composable
+fun TvOnDark(content: @Composable () -> Unit) {
+    CompositionLocalProvider(LocalTvTone provides TvDarkTone, content = content)
+}
+
+/** The materials and type colours for whatever canvas is behind; see [TvTone]. */
 object TvGlass {
-    /** Resting fill for buttons, rows, the tab bar's capsule. */
-    val Fill = Color.White.copy(alpha = 0.10f)
-    /** Resting fill for a primary button, a touch brighter than [Fill]. */
-    val FillStrong = Color.White.copy(alpha = 0.18f)
+    /** Resting fill for buttons. */
+    val Fill: Color @Composable @ReadOnlyComposable get() = LocalTvTone.current.fill
+    /** Resting fill for a primary button, a touch stronger than [Fill]. */
+    val FillStrong: Color @Composable @ReadOnlyComposable get() = LocalTvTone.current.fillStrong
     /** The selected-but-unfocused tab or segment. */
-    val FillSelected = Color.White.copy(alpha = 0.28f)
-    /** The tab bar's own capsule. */
-    val Bar = Color.White.copy(alpha = 0.08f)
+    val FillSelected: Color @Composable @ReadOnlyComposable get() = LocalTvTone.current.fillSelected
+    /** Glyphs and labels on any of the three fills above. */
+    val OnFill: Color @Composable @ReadOnlyComposable get() = LocalTvTone.current.onFill
+    /** The navigation capsule, and what's written on it. */
+    val Bar: Color @Composable @ReadOnlyComposable get() = LocalTvTone.current.bar
+    val OnBar: Color @Composable @ReadOnlyComposable get() = LocalTvTone.current.onBar
+    /** The faint resting surface under list rows and placeholders. */
+    val Wash: Color @Composable @ReadOnlyComposable get() = LocalTvTone.current.wash
     /** Placeholder behind artwork that hasn't loaded. */
-    val Placeholder = Color(0xFF2E2F33)
-    val Hairline = Color.White.copy(alpha = 0.10f)
+    val Placeholder: Color @Composable @ReadOnlyComposable get() = LocalTvTone.current.placeholder
+    val Hairline: Color @Composable @ReadOnlyComposable get() = LocalTvTone.current.hairline
 
     /** The focused platter: tvOS inverts a focused control to white. */
     val Platter = Color.White
     val OnPlatter = Color(0xFF0C0C0E)
     val OnPlatterSecondary = Color(0xFF0C0C0E).copy(alpha = 0.60f)
 
-    val TextPrimary = Color.White
-    val TextSecondary = Color.White.copy(alpha = 0.60f)
-    val TextTertiary = Color.White.copy(alpha = 0.38f)
+    val TextPrimary: Color @Composable @ReadOnlyComposable get() = LocalTvTone.current.textPrimary
+    val TextSecondary: Color @Composable @ReadOnlyComposable get() = LocalTvTone.current.textSecondary
+    val TextTertiary: Color @Composable @ReadOnlyComposable get() = LocalTvTone.current.textTertiary
 
-    /** Apple Music red, kept for the few places that mean "music": playing, liked. */
+    /** Hello Music red, kept for the few places that mean "music": playing, liked. */
     val AppleRed = Color(0xFFFA2D48)
     val Destructive = Color(0xFFFF453A)
 }
 
 /** The 10-foot type ramp, in the dp space of a 1080p panel (960 × 540 dp). */
 object TvType {
-    val LargeTitle = TextStyle(fontFamily = TvSFProDisplay, fontWeight = FontWeight.W700, fontSize = 29.sp, lineHeight = 34.sp, letterSpacing = (-0.3).sp)
-    val Title = TextStyle(fontFamily = TvSFProDisplay, fontWeight = FontWeight.W700, fontSize = 22.sp, lineHeight = 27.sp, letterSpacing = (-0.3).sp)
-    val Headline = TextStyle(fontFamily = TvSFProDisplay, fontWeight = FontWeight.W600, fontSize = 16.sp, lineHeight = 20.sp)
-    val Body = TextStyle(fontFamily = TvSFProDisplay, fontWeight = FontWeight.W500, fontSize = 14.sp, lineHeight = 18.sp)
-    val Callout = TextStyle(fontFamily = TvSFProDisplay, fontWeight = FontWeight.W400, fontSize = 13.sp, lineHeight = 18.sp)
-    val CardTitle = TextStyle(fontFamily = TvSFProDisplay, fontWeight = FontWeight.W500, fontSize = 12.sp, lineHeight = 15.sp)
-    val Caption = TextStyle(fontFamily = TvSFProDisplay, fontWeight = FontWeight.W400, fontSize = 11.sp, lineHeight = 14.sp)
-    val Tab = TextStyle(fontFamily = TvSFProDisplay, fontWeight = FontWeight.W600, fontSize = 13.sp, lineHeight = 17.sp)
+    private fun style(weight: FontWeight, size: Double, line: Double, tracking: Double = 0.0) = TextStyle(
+        fontFamily = TvSFProDisplay,
+        fontWeight = weight,
+        fontSize = size.sp,
+        lineHeight = line.sp,
+        letterSpacing = tracking.sp,
+    )
+
+    val LargeTitle = style(FontWeight.W700, 29.0, 34.0, -0.3)
+    val Title = style(FontWeight.W700, 22.0, 27.0, -0.3)
+    /** Section headings: 38px at 1080p. */
+    val Headline = style(FontWeight.W700, 19.0, 23.0, -0.1)
+    val Body = style(FontWeight.W500, 14.0, 18.0)
+    val Callout = style(FontWeight.W400, 13.0, 18.0)
+    /** Card titles: 27px at 1080p. */
+    val CardTitle = style(FontWeight.W500, 13.5, 17.0)
+    /** Metadata: 23px at 1080p. */
+    val Caption = style(FontWeight.W400, 11.5, 15.0)
+    /** Navigation: 27px at 1080p. */
+    val Tab = style(FontWeight.W500, 13.5, 17.0)
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -530,6 +663,12 @@ val LocalTvFontFamily = compositionLocalOf { TvSFProDisplay }
 // Theme wrapper — reacts directly to TvSettings.tvTheme
 // ─────────────────────────────────────────────────────────────────────────────
 
+private const val TV_CANVAS_WIDTH = 960f
+private const val TV_CANVAS_HEIGHT = 540f
+
+/** Rows have fixed heights; past this, larger system type would be cut off in them. */
+private const val MAX_FONT_SCALE = 1.2f
+
 @Composable
 fun HelloMusicTvTheme(
     content: @Composable () -> Unit,
@@ -540,7 +679,8 @@ fun HelloMusicTvTheme(
     val palette = when (tvThemeId.lowercase()) {
         "pure_black", "oled", "pure_black_oled" -> TvOledPalette
         "midnight" -> TvMidnightPalette
-        else -> TvDarkPalette // Dynamic Artwork (default) — light/white mode removed
+        "dynamic_artwork" -> TvDarkPalette
+        else -> TvDaylightPalette
     }
 
     val colorScheme = darkColorScheme(
@@ -563,16 +703,24 @@ fun HelloMusicTvTheme(
         createTvTypography(palette)
     }
 
-    // Apply user DPI scale by overriding LocalDensity for the entire TV UI tree
+    // Lay every panel out on the same 960 × 540 dp canvas whatever density it
+    // reports, then apply the user's own scale. The type follows the density, so
+    // only the system's font scale is left to apply to it.
     val baseDensity = LocalDensity.current
-    val scaledDensity = remember(baseDensity, tvUiScale) {
-        Density(density = baseDensity.density * tvUiScale, fontScale = baseDensity.fontScale * tvUiScale)
+    val window = LocalWindowInfo.current.containerSize
+    val scaledDensity = remember(baseDensity, window, tvUiScale) {
+        val fit = min(window.width / TV_CANVAS_WIDTH, window.height / TV_CANVAS_HEIGHT)
+        Density(
+            density = (if (fit > 0f) fit else baseDensity.density) * tvUiScale,
+            fontScale = baseDensity.fontScale.coerceAtMost(MAX_FONT_SCALE),
+        )
     }
 
     CompositionLocalProvider(
         LocalTvColors provides palette,
         LocalTvFontFamily provides TvSFProDisplay,
         LocalDensity provides scaledDensity,
+        LocalTvTone provides if (palette.isDark) TvDarkTone else TvLightTone,
     ) {
         MaterialTheme(
             colorScheme = colorScheme,

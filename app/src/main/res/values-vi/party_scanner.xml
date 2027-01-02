@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="party_scan_hint">Quét mã QR của chủ phòng để tham gia bữa tiệc.</string>
+    <string name="party_scan_gallery">Quét QR từ Thư viện ảnh</string>
+    <string name="party_scan_manual">Nhập mã thủ công</string>
+    <string name="party_join_code">Tham gia bằng mã</string>
+    <string name="party_join_confirm">Tham gia bữa tiệc</string>
+    <string name="party_scan_torch_on">Bật đèn pin</string>
+    <string name="party_scan_torch_off">Tắt đèn pin</string>
+    <string name="party_scan_success">Đã quét lời mời</string>
+    <string name="party_scan_invalid">Đó không phải mã QR bữa tiệc Hello Music. Hãy thử lại lời mời của chủ phòng.</string>
+    <string name="party_scan_no_qr">Không tìm thấy mã QR đọc được. Hãy thử ảnh rõ hơn.</string>
+    <string name="party_scan_denied">Cho phép truy cập máy ảnh để quét mã, hoặc chọn một ảnh.</string>
+    <string name="party_scan_unavailable">Máy ảnh không khả dụng. Đóng các ứng dụng máy ảnh khác rồi thử lại.</string>
+    <string name="party_scan_settings">Mở cài đặt ứng dụng</string>
+    <string name="party_scan_lookup">Đang tìm bữa tiệc…</string>
+    <string name="party_scan_expired">Lời mời này đã hết hạn hoặc bữa tiệc đã kết thúc. Hãy xin chủ phòng mã mới.</string>
+    <string name="party_scan_network">Không thể kết nối tới bữa tiệc. Kiểm tra kết nối internet rồi thử lại.</string>
+    <string name="party_scan_already">Bạn đã ở trong bữa tiệc này.</string>
+    <string name="party_scan_host_away">Chủ phòng đang mất kết nối. Bạn có thể chờ rồi thử lại, hoặc tham gia cùng những người nghe còn lại.</string>
+    <string name="party_scan_server_confirm">Hãy chắc chắn bạn tin tưởng máy chủ bữa tiệc này trước khi kết nối.\n\n%1$s\n\nXem trước bữa tiệc %2$s?</string>
+    <string name="party_scan_preview">Xem trước bữa tiệc</string>
+    <string name="party_share_invite">Chia sẻ lời mời</string>
+    <string name="party_enlarge_qr">Phóng to mã QR bữa tiệc</string>
+    <string name="party_host_title">Bữa tiệc của %1$s</string>
+    <string name="party_code_label">Mã bữa tiệc · %1$s</string>
+    <string name="party_guest_name">Người nghe</string>
+</resources>

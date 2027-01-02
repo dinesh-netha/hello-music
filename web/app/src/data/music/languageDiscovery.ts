@@ -130,6 +130,14 @@ export async function fetchLanguageDiscovery(selected: readonly LanguageId[]): P
   return { madeForYou, trending, popular, discover };
 }
 
+/** Songs of the given kinds ("90s hit", "folk"), mixed, for a listener whose languages aren't known yet. */
+export async function fetchOpeningMix(kinds: readonly string[]): Promise<Track[]> {
+  const lists = await Promise.all(
+    kinds.map((k) => searchSongs(`${k} songs`).then(filterSuggestedTracks).catch(() => [] as Track[])),
+  );
+  return interleaveUniqueTracks(lists, new Set(), SECTION_LIMIT * 2);
+}
+
 export function totalSongsInSections(sections: HomeSongSections | null | undefined): number {
   if (!sections) return 0;
   return sections.madeForYou.length + sections.trending.length + sections.popular.length + sections.discover.length;

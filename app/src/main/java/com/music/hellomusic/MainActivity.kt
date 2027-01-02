@@ -19,6 +19,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedContentTransitionScope.SlideDirection
 import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.CubicBezierEasing
@@ -72,7 +73,6 @@ import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.CloudOff
 import androidx.compose.material.icons.rounded.History
-import androidx.compose.material.icons.rounded.IosShare
 import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Sort
@@ -80,8 +80,6 @@ import androidx.compose.material.icons.rounded.Upgrade
 import com.music.hellomusic.data.listentogether.ServerConnectionState
 import com.music.hellomusic.ui.haptics.Haptic
 import com.music.hellomusic.ui.haptics.rememberHaptics
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -127,7 +125,10 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.music.hellomusic.auth.DiscordLoginScreen
 import com.music.hellomusic.auth.SpotifyLoginScreen
@@ -148,6 +149,7 @@ import com.music.hellomusic.data.model.PlaybackSourceType
 import com.music.hellomusic.data.model.SearchFilter
 import com.music.hellomusic.data.model.SearchResult
 import com.music.hellomusic.data.model.ShelfItem
+import com.music.hellomusic.data.model.PlaylistPrivacy
 import com.music.hellomusic.data.model.Song
 import com.music.hellomusic.data.model.isUnresolvedSpotify
 import com.music.hellomusic.data.model.UiState
@@ -161,25 +163,30 @@ import kotlinx.coroutines.withContext
 import com.music.hellomusic.data.model.durationMillis
 import com.music.hellomusic.data.scrobbling.LastFM
 import com.music.hellomusic.data.settings.AppSettings
+import androidx.compose.foundation.gestures.ScrollableState
+import androidx.compose.foundation.lazy.grid.LazyGridState
+import com.music.hellomusic.data.settings.LibraryPins
+import com.music.hellomusic.data.library.PinKind
+import com.music.hellomusic.data.library.PinnedItem
+import com.music.hellomusic.data.library.toSong
 import com.music.hellomusic.data.settings.BitPerfectMode
 import com.music.hellomusic.ui.AddonBlockedAlert
-import com.music.hellomusic.island.IslandPermission
-import com.music.hellomusic.ui.IslandPermissionAlert
-import com.music.hellomusic.data.settings.LibrarySort
 import com.music.hellomusic.data.settings.ThemeMode
 import com.music.hellomusic.ui.components.AccountProfileSelector
 import com.music.hellomusic.ui.components.DacVolumeHud
 import com.music.hellomusic.ui.components.DacVolumeKeys
 import com.music.hellomusic.ui.components.LocalPlayingBarsMotion
+import com.music.hellomusic.ui.components.SongSwipe
 import com.music.hellomusic.ui.components.handleDacVolumeKey
 import com.music.hellomusic.ui.components.VolumeHud
 import com.music.hellomusic.ui.navigation.AppDestination
 import com.music.hellomusic.ui.navigation.AppRoute
 import com.music.hellomusic.ui.screens.EqualizerPresetPage
 import com.music.hellomusic.ui.screens.DynamicIslandSettingsScreen
+import com.music.hellomusic.ui.screens.SettingsChoiceKind
 import com.music.hellomusic.ui.screens.SettingsChoicePage
 import com.music.hellomusic.ui.components.SpotifyImportAlert
-import com.music.hellomusic.ui.screens.WearOsScreen
+import com.music.hellomusic.ui.screens.DrivingModeScreen
 import com.music.hellomusic.ui.screens.DriveBackupScreen
 import com.music.hellomusic.ui.screens.DriveDevicesScreen
 import com.music.hellomusic.ui.screens.DriveBackupAlerts
@@ -190,10 +197,20 @@ import com.music.hellomusic.ui.screens.DiscordDialogHost
 import com.music.hellomusic.ui.screens.DiscordScreen
 import com.music.hellomusic.ui.screens.EqualizerScreen
 import com.music.hellomusic.ui.screens.HistoryScreen
-import com.music.hellomusic.ui.screens.LibraryReplayEntry
-import com.music.hellomusic.ui.screens.libraryDeviceItems
+import com.music.hellomusic.ui.screens.MOMENTS_BROWSE_ID
 import com.music.hellomusic.ui.screens.SPOTIFY_BROWSE_ID
-import com.music.hellomusic.ui.screens.libraryLinks
+import com.music.hellomusic.ui.screens.ArtistPageButtons
+import com.music.hellomusic.ui.screens.LibrarySortButton
+import com.music.hellomusic.ui.screens.LibraryActions
+import com.music.hellomusic.ui.screens.LibraryShelfPage
+import com.music.hellomusic.ui.screens.LibraryTab
+import com.music.hellomusic.ui.screens.LibraryTabButtons
+import com.music.hellomusic.ui.screens.LibraryTabHeading
+import com.music.hellomusic.ui.screens.LibraryTabMenus
+import com.music.hellomusic.ui.screens.rememberLibraryTabState
+import com.music.hellomusic.ui.screens.MOMENTS_BROWSE_ID
+import com.music.hellomusic.ui.screens.localizeShelfTitle
+import com.music.hellomusic.ui.screens.togglePin
 import com.music.hellomusic.ui.screens.CACHE_FOLDER_BROWSE_ID
 import com.music.hellomusic.ui.screens.ListenTogetherScreen
 import com.music.hellomusic.ui.screens.PartyServerEditor
@@ -263,7 +280,9 @@ import com.music.hellomusic.ui.components.ProvideSongInfoOpener
 import com.music.hellomusic.ui.components.SongInfoOverlay
 import com.music.hellomusic.ui.components.menuAnchor
 import com.music.hellomusic.ui.components.IosMenuPopover
+import com.music.hellomusic.ui.components.PlayerSongSheet
 import com.music.hellomusic.ui.components.SongActionsMenu
+import com.music.hellomusic.ui.components.SongLibraryRow
 import com.music.hellomusic.ui.components.HeldContextMenu
 import com.music.hellomusic.ui.components.HeldItem
 import androidx.media3.session.MediaController
@@ -272,6 +291,9 @@ import com.music.hellomusic.playback.rememberMediaController
 import com.music.hellomusic.playback.rememberPlayerState
 import com.music.hellomusic.playback.setQueueDragActive
 import com.music.hellomusic.ui.MainViewModel
+import com.music.hellomusic.ui.ImportedHistoryRefresh
+import com.music.hellomusic.ui.LyricsFollowPlayer
+import com.music.hellomusic.ui.LocalPagesFollowTheirSources
 import com.music.hellomusic.ui.SearchSource
 import com.music.hellomusic.ui.components.BottomFadeScrim
 import com.music.hellomusic.ui.components.TopFadeBlur
@@ -280,6 +302,7 @@ import com.music.hellomusic.ui.components.BottomTab
 import com.music.hellomusic.ui.components.FLOATING_BAR_MAX_WIDTH
 import com.music.hellomusic.ui.components.FloatingBottomBar
 import com.music.hellomusic.ui.components.GlassNavBar
+import com.music.hellomusic.ui.components.playerDockTabs
 import com.music.hellomusic.ui.components.floatingtabbar.rememberFloatingTabBarScrollConnection
 import com.music.hellomusic.ui.components.FrostedTopBar
 import com.music.hellomusic.ui.components.LastfmLoginAlert
@@ -292,16 +315,17 @@ import com.music.hellomusic.ui.components.backdrop.backdrops.rememberSnapshotBac
 import com.music.hellomusic.ui.components.backdrop.backdrops.snapshotBackdropSource
 import com.music.hellomusic.ui.components.isGlassSupported
 import com.music.hellomusic.data.sources.SourceConfig
-import com.music.hellomusic.data.sources.SourceKind
 import com.music.hellomusic.data.sources.SourceRegistry
 import com.music.hellomusic.ui.components.ChoiceAlert
 import com.music.hellomusic.ui.components.ListenBrainzTokenAlert
 import com.music.hellomusic.ui.components.MiniPlayer
 import com.music.hellomusic.ui.components.QueueActionNotice
 import com.music.hellomusic.ui.components.QueueActionNoticeHost
+import com.music.hellomusic.ui.components.PinnedTitleBackdrop
 import com.music.hellomusic.ui.components.TopBarAccountButton
 import com.music.hellomusic.ui.screens.SegmentedControl
 import com.music.hellomusic.ui.components.SearchField
+import com.music.hellomusic.ui.components.SettingsTheme
 import com.music.hellomusic.sharedui.resources.Res as SharedRes
 import com.music.hellomusic.sharedui.resources.search_hint
 import com.music.hellomusic.sharedui.resources.search_addons_hint
@@ -314,6 +338,7 @@ import com.music.hellomusic.ui.components.AppLanguageDialog
 import com.music.hellomusic.ui.components.TranslationLanguageDialog
 import com.music.hellomusic.ui.components.LyricsSourcesDialog
 import com.music.hellomusic.ui.components.ServerEditorHost
+import com.music.hellomusic.ui.components.HelloMomentsOverlayHost
 import com.music.hellomusic.ui.components.UpdateAvailableDialog
 import com.music.hellomusic.ui.components.WebDavConflictAlert
 import com.music.hellomusic.ui.components.FieldConfig
@@ -325,7 +350,12 @@ import com.music.hellomusic.data.model.TopPick
 import com.music.hellomusic.data.model.TopPickKind
 import com.music.hellomusic.data.model.TopPickMood
 import com.music.hellomusic.ui.screens.MoodGridPage
+import com.music.hellomusic.ui.screens.MoodMixHost
+import com.music.hellomusic.ui.screens.MoodMixListStates
+import com.music.hellomusic.ui.screens.moodOfSource
+import com.music.hellomusic.ui.player.LyricsShareEntry
 import com.music.hellomusic.ui.player.NowPlayingScreen
+import com.music.hellomusic.ui.player.lyricsShareAvailable
 import com.music.hellomusic.ui.player.rememberMiniAutoMixArtwork
 import com.music.hellomusic.ui.player.QueueBulkAction
 import kotlinx.coroutines.CompletableDeferred
@@ -356,6 +386,11 @@ import com.music.hellomusic.ui.player.LocalPlayerDock
 import com.music.hellomusic.ui.player.PlayerDock
 import com.music.hellomusic.ui.screens.DetailScreen
 import com.music.hellomusic.ui.screens.sortedForDetail
+import com.music.hellomusic.data.cinema.CinemaLanguage
+import com.music.hellomusic.ui.components.HelloCinemaExploreSection
+import com.music.hellomusic.ui.components.HelloCinemaSheetBus
+import com.music.hellomusic.ui.components.HelloCinemaSheetHost
+import com.music.hellomusic.ui.components.rememberCinemaSearchLauncher
 import com.music.hellomusic.ui.screens.ExploreScreen
 import com.music.hellomusic.ui.screens.LocalFolder
 import com.music.hellomusic.ui.screens.LocalFolderState
@@ -371,14 +406,11 @@ import com.music.hellomusic.data.settings.LibraryViewType
 import com.music.hellomusic.data.settings.LocalMusicSort
 import com.music.hellomusic.ui.screens.HomeScreen
 import com.music.hellomusic.ui.screens.MixesScreen
-import com.music.hellomusic.ui.screens.LibraryGridPage
-import com.music.hellomusic.ui.screens.LibraryScreen
 import com.music.hellomusic.ui.screens.MoodGenrePlaylistsScreen
 import com.music.hellomusic.ui.screens.SearchScreen
 import com.music.hellomusic.data.settings.SongSort
 import com.music.hellomusic.ui.onboarding.OnboardingScreen
 import com.music.hellomusic.ui.replay.ReplayScreen
-import com.music.hellomusic.ui.replay.cards
 import com.music.hellomusic.ui.replay.ReplayShareSheet
 import com.music.hellomusic.ui.replay.ReplayStories
 import com.music.hellomusic.ui.replay.ReplayStoryPage
@@ -386,7 +418,8 @@ import com.music.hellomusic.ui.replay.rememberReplayState
 import com.music.hellomusic.ui.theme.HelloMusicTheme
 import com.music.hellomusic.ui.theme.rememberArtworkPalette
 import com.music.hellomusic.data.canvas.AppleArtistArtRepository
-import com.music.hellomusic.data.canvas.keyColors
+import com.music.hellomusic.data.canvas.clipColors
+import com.music.hellomusic.data.model.artistPhoto
 import com.music.hellomusic.ui.theme.SystemBarIcons
 import com.music.hellomusic.ui.utils.guardSheetFromContentTouches
 import com.music.hellomusic.ui.utils.rememberIosOverscrollFactory
@@ -400,11 +433,11 @@ import kotlinx.coroutines.delay
 import java.util.Locale
 
 /** A full first screen of a native YouTube Music radio before AutoPlay tops it up. */
-/** How much of an artist page's header scrolls away before the top fade begins. */
-private const val TOP_FADE_START = 0.55f
-
-/** How much of the header's height the fade takes to reach full strength. */
-private const val TOP_FADE_RAMP = 0.3f
+/**
+ * How much of the row under an artist's name — Play and its neighbours — is
+ * off the top of the screen before the top fade begins.
+ */
+private const val ARTIST_TOP_FADE_START = 0.5f
 
 private const val INITIAL_RADIO_TRACKS = 24
 
@@ -441,6 +474,25 @@ class MainActivity : AppCompatActivity() {
         JamInviteLink.consume(intent)
         // Likewise for a link tapped or shared from another app — see [MusicLink].
         MusicLink.consume(intent)
+        // Settings no longer offers the icon picker, so anyone who had picked one
+        // goes back to the default. Off the main thread: it asks the system about
+        // every icon.
+        kotlin.concurrent.thread(name = "default-app-icon") {
+            runCatching {
+                if (AppIcon.current(applicationContext) != AppIcon.Default) {
+                    AppIcon.apply(applicationContext, AppIcon.Default)
+                }
+            }
+        }
+        // Here as well as at boot: the phone may have refused it then, and the
+        // access it needs may have been granted only now.
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                com.music.hellomusic.data.wallpaper.LockWallpaper.config.collect {
+                    if (it.active) com.music.hellomusic.ui.lockscreen.LockWallpaperService.startIfWanted(this@MainActivity)
+                }
+            }
+        }
         setContent {
             val theme by AppSettings.themeMode.collectAsStateWithLifecycle()
             val appFont by AppSettings.appFont.collectAsStateWithLifecycle()
@@ -607,10 +659,10 @@ private fun HelloMusicApp(
     // app in the background or Now Playing pulled up over the page.
     val appForeground = com.music.hellomusic.ui.rememberIsForeground()
     val artworkMotion = appForeground && !showNowPlaying
-    // Top Picks turns over each hour; coming back to the app after a
-    // turn-over is an open too.
+    // Home has new songs each time the app is opened, and coming back to it
+    // after a while is an open too.
     LaunchedEffect(appForeground) {
-        if (appForeground) viewModel.refreshTopPicksIfStale()
+        if (appForeground) viewModel.onAppReopened() else viewModel.onAppLeft()
     }
     // Where the two ends of opening and closing the player meet: the mini
     // player's cover reports itself here, the sheet its offset, and the player
@@ -691,7 +743,6 @@ private fun HelloMusicApp(
     // and the mini player, like every other alert in the app.
     var editingSource by remember { mutableStateOf<SourceConfig?>(null) }
     var choosingSourceQuality by remember { mutableStateOf<SourceConfig?>(null) }
-    var confirmJioSaavn by remember { mutableStateOf(false) }
     var confirmBitPerfect by remember { mutableStateOf<BitPerfectMode?>(null) }
     var confirmFixedVolume by remember { mutableStateOf(false) }
     // Google Drive backup's questions, asked in the frosted alert like the rest.
@@ -704,7 +755,7 @@ private fun HelloMusicApp(
     }
     var editingPartyServer by remember { mutableStateOf(false) }
     var editingSignatureApi by remember { mutableStateOf(false) }
-    var librarySortMenuOpen by remember { mutableStateOf(false) }
+
     var showLyricsSources by remember { mutableStateOf(false) }
     var showAppLanguage by remember { mutableStateOf(false) }
     var showTranslationLanguage by remember { mutableStateOf(false) }
@@ -881,8 +932,22 @@ private fun HelloMusicApp(
         if (reorderTarget?.browseId != detail?.browseId) reorderTarget = null
     }
 
+    val detailListStates = remember { mutableMapOf<String, LazyListState>() }
+    // At the top of an artist's page the status bar lies on their photograph,
+    // so there it is the photograph its icons have to be read on.
+    val artistPhotoUnderBar = detail?.takeIf { it.type == BrowseType.ARTIST }
+        ?.let { com.music.hellomusic.ui.screens.ArtistOpenings.shownOn(it.browseId) }
+    val photoTopLuminance = com.music.hellomusic.ui.theme.rememberArtworkTopBandLuminance(artistPhotoUnderBar)
+    val artistScroll = detail?.takeIf { it.type == BrowseType.ARTIST }?.let { detailListStates[it.browseId] }
+    val overDarkPhoto by remember(artistScroll, photoTopLuminance) {
+        derivedStateOf {
+            photoTopLuminance != null && photoTopLuminance < 0.3f &&
+                (artistScroll == null || artistScroll.firstVisibleItemIndex == 0)
+        }
+    }
+
     SystemBarIcons(
-        dark = !darkTheme && !showNowPlaying && route != AppRoute.Replay && replayStory == null && !onboardingVisible,
+        dark = !darkTheme && !overDarkPhoto && !showNowPlaying && route != AppRoute.Replay && replayStory == null && !onboardingVisible,
     )
 
     val homeState by viewModel.home.collectAsStateWithLifecycle()
@@ -901,6 +966,14 @@ private fun HelloMusicApp(
         } else {
             homeState
         }
+    }
+    val homeChips by viewModel.homeChips.collectAsStateWithLifecycle()
+    val homeChip by viewModel.homeChip.collectAsStateWithLifecycle()
+    val homeMoodFeed by viewModel.homeMoodFeed.collectAsStateWithLifecycle()
+    val homeMoodLoadingMore by viewModel.homeMoodLoadingMore.collectAsStateWithLifecycle()
+    val visibleHomeMoodFeed = remember(homeMoodFeed, hideHomeVideos) {
+        val loaded = homeMoodFeed as? UiState.Success
+        if (loaded != null && hideHomeVideos) UiState.Success(loaded.data.withoutVideos()) else homeMoodFeed
     }
     val homeLoadingMore by viewModel.homeLoadingMore.collectAsStateWithLifecycle()
     val homeRecentlyPlayedLoading by viewModel.homeRecentlyPlayedLoading.collectAsStateWithLifecycle()
@@ -943,7 +1016,6 @@ private fun HelloMusicApp(
     val mixesState by viewModel.mixes.collectAsStateWithLifecycle()
     val selectedMoodGenre by viewModel.selectedMoodGenre.collectAsStateWithLifecycle()
     val moodGenreShelves by viewModel.moodGenreShelves.collectAsStateWithLifecycle()
-    val libraryState by viewModel.library.collectAsStateWithLifecycle()
     val filter by viewModel.filter.collectAsStateWithLifecycle()
     val searchSource by viewModel.searchSource.collectAsStateWithLifecycle()
     val libraryResults by viewModel.libraryResults.collectAsStateWithLifecycle()
@@ -1036,20 +1108,25 @@ private fun HelloMusicApp(
     var detailSearching by rememberSaveable(topDetail?.browseId) { mutableStateOf(false) }
     val likeStatuses by viewModel.likeStatuses.collectAsStateWithLifecycle()
     // A device file's heart is the device's Liked playlist, not a YouTube
-    // rating: the file has no identity there to rate. One rule for every
+    // rating: the file has no identity there to rate. Signed out, a streamed
+    // song's is too, there being no account to rate it with. One rule for every
     // surface that draws a heart — the player and the track menu alike.
     val offlineLiked by OfflinePlaylists.liked.collectAsStateWithLifecycle()
     val offlinePlaylists by OfflinePlaylists.playlists.collectAsStateWithLifecycle()
     val offlinePlaylistGroups = remember(offlinePlaylists) { offlinePlaylists.map { it.toGroup() } }
     val likeStatusOf: (Song) -> LikeStatus = { song ->
-        val uri = song.localUri
         when {
-            uri != null -> if (uri in offlineLiked) LikeStatus.LIKE else LikeStatus.INDIFFERENT
+            song.localUri != null || !signedIn ->
+                if (OfflinePlaylists.isLiked(song, offlineLiked)) LikeStatus.LIKE else LikeStatus.INDIFFERENT
             else -> likeStatuses[song.videoId] ?: LikeStatus.INDIFFERENT
         }
     }
     val toggleLikeOf: (Song) -> Unit = { song ->
-        if (song.localUri != null) OfflinePlaylists.toggleLike(song) else viewModel.toggleLike(song.videoId)
+        if (song.localUri != null || !signedIn) {
+            OfflinePlaylists.toggleLike(song)
+        } else {
+            viewModel.toggleLike(song.videoId)
+        }
     }
     // Which tracks are being held on YouTube's own upload, so the player's menu
     // offers the way back out of a revert rather than the revert again.
@@ -1059,39 +1136,16 @@ private fun HelloMusicApp(
     val playlistsLoading by viewModel.playlistsLoading.collectAsStateWithLifecycle()
 
     // The Downloads page is a snapshot of the folder, taken when it was opened.
-    // Saving a track or deleting one while it is on screen changes what belongs
-    // on it — and now that the page groups by artist and album, a stale list is
-    // stale counts and a missing row in three places rather than one. So it is
-    // taken again whenever the record of what's on disk changes.
-    val savedDownloads by Downloads.saved.collectAsStateWithLifecycle()
-    val localMusicFolderUri by AppSettings.localMusicFolderUri.collectAsStateWithLifecycle()
-    val filterNonMusicAudio by AppSettings.filterNonMusicAudio.collectAsStateWithLifecycle()
     val webdavUrl by AppSettings.webdavUrl.collectAsStateWithLifecycle()
     val smbHost by AppSettings.smbHost.collectAsStateWithLifecycle()
-    val librarySort by AppSettings.librarySort.collectAsStateWithLifecycle()
+
     // The releases those files were asked for as — read here rather than in the
     // page so the Downloads folder recomposes when one is added, the same way it
     // does when a file is.
     val savedCollections by Downloads.collections.collectAsStateWithLifecycle()
-    // The playlists and albums among them, for the Library page's On Device
-    // shelf. Read off both records: the collection record is what says a
-    // release was downloaded whole, and what is on disk is what says it still
-    // has anything left to open.
-    val downloadedReleases = remember(savedCollections, savedDownloads) {
-        Downloads.savedReleases()
-    }
     // Playlists imported without (or instead of) a YouTube Music account live
     // in the app's own store, and sit on the same shelf as the downloaded ones.
     val localPlaylists by com.music.hellomusic.data.spotify.LocalPlaylistStore.playlists.collectAsStateWithLifecycle()
-    val localPlaylistItems = localPlaylists.map { playlist ->
-        ShelfItem(
-            title = playlist.title,
-            subtitle = stringResource(R.string.local_playlist_subtitle, playlist.songs.size),
-            thumbnailUrl = playlist.songs.firstOrNull { !it.thumbnailUrl.isNullOrBlank() }?.thumbnailUrl,
-            videoId = null,
-            browseId = playlist.browseId,
-        )
-    }
     // What a browse id is recorded under in Downloads.collections, when it names
     // a release downloaded whole — see BrowseTarget.downloadId. A downloaded
     // playlist's own page and its card both carry the id under the
@@ -1100,47 +1154,7 @@ private fun HelloMusicApp(
     val downloadIdFor: (String?) -> String? = { id ->
         id?.let { Downloads.recordIdOf(it) ?: it }?.takeIf { it in savedCollections }
     }
-    LaunchedEffect(savedDownloads, savedCollections, topDetail?.browseId) {
-        val openPage = topDetail ?: return@LaunchedEffect
-        val open = openPage.browseId
-        // A downloaded playlist's page is a snapshot of the same folder and goes
-        // stale for the same reasons — and it is the one page a delete can empty
-        // out entirely, which is worth saying rather than leaving rows behind
-        // that play nothing.
-        // An album or artist out of one of those folders goes stale with it.
-        val folder = LocalGroups.folderOf(open) ?: open
-        if (openPage.songs !is UiState.Loading &&
-            (folder == "local:downloads" || folder == CACHE_FOLDER_BROWSE_ID || Downloads.recordIdOf(open) != null ||
-                com.music.hellomusic.data.spotify.LocalPlaylistStore.getPlaylist(open) != null)
-        ) {
-            viewModel.reloadLocalDetail(open)
-        }
-    }
-    // An offline playlist's page is the store's, and follows it: a track
-    // removed from its menu, or a like from the player, leaves no stale row.
-    // Apart from the effect above so a like never re-lists the Downloads folder.
-    LaunchedEffect(topDetail?.browseId, offlinePlaylists) {
-        val openPage = topDetail ?: return@LaunchedEffect
-        if (openPage.songs !is UiState.Loading && OfflinePlaylists.isOfflinePlaylist(openPage.browseId)) {
-            viewModel.reloadLocalDetail(openPage.browseId)
-        }
-    }
-    LaunchedEffect(localMusicFolderUri, filterNonMusicAudio) {
-        val open = topDetail?.browseId
-        if (open == "local:all" || LocalGroups.folderOf(open) == "local:all") {
-            viewModel.reloadLocalDetail(open!!)
-        }
-    }
-    LaunchedEffect(webdavUrl) {
-        if (topDetail?.browseId == com.music.hellomusic.data.webdav.WebDavConfig.BROWSE_ID) {
-            viewModel.reloadLocalDetail(com.music.hellomusic.data.webdav.WebDavConfig.BROWSE_ID)
-        }
-    }
-    LaunchedEffect(smbHost) {
-        if (topDetail?.browseId == com.music.hellomusic.data.smb.SmbConfig.BROWSE_ID) {
-            viewModel.reloadLocalDetail(com.music.hellomusic.data.smb.SmbConfig.BROWSE_ID)
-        }
-    }
+    LocalPagesFollowTheirSources(viewModel, topDetail)
     val controller = rememberMediaController()
     val player = rememberPlayerState(controller)
     val queueUndo by QueueScreenUndo.notice.collectAsStateWithLifecycle()
@@ -1172,6 +1186,10 @@ private fun HelloMusicApp(
     val showQueueNotice: (String) -> Unit = { message ->
         queueNoticeId += 1
         queueNotice = QueueActionNotice(queueNoticeId, message)
+    }
+    val showCapsuleNotice: (String) -> Unit = { message ->
+        queueNoticeId += 1
+        queueNotice = QueueActionNotice(queueNoticeId, message, capsule = true)
     }
     LaunchedEffect(queueNotice?.id) {
         val shown = queueNotice ?: return@LaunchedEffect
@@ -1244,49 +1262,25 @@ private fun HelloMusicApp(
     // Optimistically updated track for instant UI updates when switching versions
     var optimisticVersionSong by remember { mutableStateOf<Song?>(null) }
 
-    // Lyrics follow whatever is playing; duration lands a beat after the track.
-    // Keyed on the lyric settings too, so turning a source on or off, reordering
-    // them or changing the syllable preference applies to the track already
-    // playing rather than only the next one.
-    val syncedLyricsEnabled by AppSettings.syncedLyrics.collectAsStateWithLifecycle()
-    val lyricsSources by AppSettings.lyricsSources.collectAsStateWithLifecycle()
-    val lyricsSourceOrder by AppSettings.lyricsSourceOrder.collectAsStateWithLifecycle()
-    val prioritizeSyllableSync by AppSettings.prioritizeSyllableSync.collectAsStateWithLifecycle()
-    LaunchedEffect(
-        player.song?.videoId, player.durationMs, syncedLyricsEnabled, lyricsSources,
-        lyricsSourceOrder, prioritizeSyllableSync,
-    ) {
-        player.song?.let {
-            viewModel.loadLyrics(
-                it.videoId,
-                it.title,
-                it.artist,
-                // The player's own length, and the catalogue's where it has
-                // none yet. Paused, ExoPlayer never finishes preparing the
-                // track it was skipped to, so it reports no duration at all —
-                // and a lookup that waits for one waits for ever, which left
-                // the lyrics of a paused track loading until it was played.
-                player.durationMs.takeIf { ms -> ms > 0L } ?: it.durationMillis(),
-                it.albumName,
-                it.localUri,
-            )
-        }
-    }
+    LyricsFollowPlayer(viewModel, player)
 
     val homeListState = rememberLazyListState()
     val exploreListState = rememberLazyListState()
     val moodGenreListState = rememberLazyListState()
-    val libraryListState = rememberLazyListState()
+    val libraryTab = rememberLibraryTabState()
     val historyListState = rememberLazyListState()
-    val libraryShowAllGridState = rememberLazyGridState()
+    // Per opening, so one category's place is not the next one's.
+    val libraryShowAllId = navigator.entries.lastOrNull { it.route is AppRoute.LibraryShowAll }?.id
+    val libraryShowAllGridState = remember(libraryShowAllId) { LazyGridState() }
     val moodsGridState = rememberLazyGridState()
     val searchListState = rememberLazyListState()
     val mixesListState = rememberLazyListState()
-    val currentListState = when (selectedTab) {
+    // The Library alone is a grid.
+    val currentListState: ScrollableState = when (selectedTab) {
         TAB_HOME -> homeListState
         TAB_EXPLORE -> if (selectedMoodGenre == null) exploreListState else moodGenreListState
         TAB_RADIO -> mixesListState
-        TAB_LIBRARY -> libraryListState
+        TAB_LIBRARY -> libraryTab.gridState
         else -> searchListState
     }
 
@@ -1328,8 +1322,11 @@ private fun HelloMusicApp(
     }
     val scrolled by remember(currentListState) {
         derivedStateOf {
-            currentListState.firstVisibleItemIndex > 0 ||
-                currentListState.firstVisibleItemScrollOffset > 24
+            when (val list = currentListState) {
+                is LazyListState -> list.firstVisibleItemIndex > 0 || list.firstVisibleItemScrollOffset > 24
+                is LazyGridState -> list.firstVisibleItemIndex > 0 || list.firstVisibleItemScrollOffset > 24
+                else -> false
+            }
         }
     }
 
@@ -1346,6 +1343,11 @@ private fun HelloMusicApp(
     // to where it was.
     val replayEntryId = navigator.entries.lastOrNull { it.route == AppRoute.Replay }?.id
     val replayListState = remember(replayEntryId, replayLandingPage) { LazyListState() }
+    // One set of scroll positions per opening of a mood, held past
+    // anything opened from it so back returns to where the page was.
+    val moodMixListStates = remember(navigator.entries.lastOrNull { it.route is AppRoute.MoodMix }?.id) {
+        MoodMixListStates()
+    }
     val replayScrolled by remember(replayListState) {
         derivedStateOf {
             replayListState.firstVisibleItemIndex > 0 ||
@@ -1360,7 +1362,6 @@ private fun HelloMusicApp(
     // can leave the incoming album attached to the disappearing artist/grid
     // layout and unable to consume scroll gestures. Keep one state per page
     // while it is on the navigation stack instead.
-    val detailListStates = remember { mutableMapOf<String, LazyListState>() }
     val detailListState = topDetail?.browseId?.let { browseId ->
         detailListStates.getOrPut(browseId) { LazyListState() }
     } ?: remember { LazyListState() }
@@ -1810,7 +1811,10 @@ private fun HelloMusicApp(
      */
     val openTopPick: (TopPick, String) -> Unit = { pick, label ->
         val browseId = pick.browseId
-        if (pick.kind == TopPickKind.LATEST_RELEASE && browseId != null) {
+        if (pick.kind == TopPickKind.HELLO_CINEMA) {
+            val lang = CinemaLanguage.fromIdOrNull(pick.cinemaLanguageId) ?: CinemaLanguage.TELUGU
+            HelloCinemaSheetBus.open(lang)
+        } else if (pick.kind == TopPickKind.LATEST_RELEASE && browseId != null) {
             viewModel.openDetail(
                 browseId = browseId,
                 title = pick.title,
@@ -1843,17 +1847,10 @@ private fun HelloMusicApp(
             }
         }
     }
-    /**
-     * A Find Your Mood tile, on Home or on its Show all grid: that mood's
-     * station, steered by the same scene words the Mood for You card was
-     * built with.
-     */
-    val playMood: (TopPickMood, String) -> Unit = { mood, title ->
-        val hints = topPicks?.firstOrNull { it.kind == TopPickKind.MOOD }?.hints
-        openTopPick(
-            if (hints != null) TopPicks.moodStation(mood, hints) else TopPicks.moodStation(mood),
-            title,
-        )
+    /** A Find Your Mood tile, on Home or on its Show all grid: that mood's songs, picked for this listener. */
+    val openMood: (TopPickMood, String) -> Unit = { mood, title ->
+        viewModel.openMoodMix(mood)
+        navigator.push(AppRoute.MoodMix(mood, title))
     }
     val addToQueue: (Song) -> Unit = { song ->
         scope.launch {
@@ -1917,8 +1914,11 @@ private fun HelloMusicApp(
             }
         }
     }
-    val onSongSwipe: (Song) -> Unit = { song ->
-        if (AppSettings.swipeToPlayNext.value) playNext(song) else addToQueue(song)
+    val onSongSwipe: (Song, SongSwipe) -> Unit = { song, swipe ->
+        when (swipe) {
+            SongSwipe.PLAY_NEXT -> playNext(song)
+            SongSwipe.ADD_TO_QUEUE -> addToQueue(song)
+        }
     }
 
     /**
@@ -2304,10 +2304,31 @@ private fun HelloMusicApp(
         }
         viewModel.setSearchSource(source)
     }
+    val openCinemaSearch = rememberCinemaSearchLauncher(
+        query = query,
+        results = results,
+        onNavigateAndSearch = { cinemaQuery ->
+            navigator.clear()
+            viewModel.closeMoodGenre()
+            viewModel.closeDetail()
+            selectedTab = TAB_SEARCH
+            onSearchSourceChange(SearchSource.YOUTUBE)
+            viewModel.onFilterChange(SearchFilter.SONGS)
+            viewModel.searchFor(cinemaQuery)
+        },
+        onPlayFirstSong = { firstSong ->
+            playRadio(firstSong, QueueSource("Hello Cinema", PlaybackSourceType.SEARCH))
+        },
+    )
+    var showMyMomentsOverlay by remember { mutableStateOf(false) }
     // Shared by the Library tab itself and by a shelf's "Show all" page, so a
     // card opens the same way from either.
     val onLibraryItemClick: (ShelfItem) -> Unit = { item ->
         item.browseId?.let { id ->
+            if (id == MOMENTS_BROWSE_ID) {
+                showMyMomentsOverlay = true
+                return@let
+            }
             if (id == SPOTIFY_BROWSE_ID) {
                 navigator.push(AppRoute.Spotify)
                 return@let
@@ -2327,6 +2348,26 @@ private fun HelloMusicApp(
             )
         }
     }
+    val librarySourceLabel = stringResource(R.string.library)
+    val libraryActions = LibraryActions(
+        viewModel = viewModel,
+        navigator = navigator,
+        openItem = onLibraryItemClick,
+        holdItem = onShelfLongPress,
+        playSong = { song -> playRadio(song, QueueSource(librarySourceLabel, PlaybackSourceType.BROWSE)) },
+        newPlaylist = { creatingPlaylist = true },
+        importSpotify = { showSpotifyImportDialog = true },
+        signIn = { webSession = WebSessionMode.SIGN_IN },
+        openReplay = {
+            replayLandingPage = ReplayStoryPage.INTRO
+            navigator.push(AppRoute.Replay)
+        },
+        openAccounts = { anchor ->
+            accountMenuAnchor = anchor
+            if (signedIn) viewModel.loadChannels()
+            showAccountSelector = true
+        },
+    )
     // Takes a list so a single tap on an album/playlist header can queue the
     // whole thing — the permission dance only needs to happen once for the
     // batch, not once per track.
@@ -2546,66 +2587,39 @@ private fun HelloMusicApp(
     // washed in an artwork's colour instead. Off a detail page this resolves
     // to the theme's background anyway, which is exactly right there.
     //
-    // An artist page is coloured from Apple's art when it has some, so this has
-    // to read the same source the page does or the bars stay the YouTube photo's
-    // colour while the page beneath them has moved on.
+    // An artist page is coloured from their photograph, or from Apple's clip while
+    // it plays one, so this has to read the same source the page does or the bars
+    // stay one colour while the page beneath them has moved on.
     val appleArtVersion by AppleArtistArtRepository.updates.collectAsStateWithLifecycle()
     val detailApple = remember(topDetail?.browseId, topDetail?.type, appleArtVersion) {
         topDetail?.takeIf { it.type == BrowseType.ARTIST }
             ?.let { AppleArtistArtRepository.cached(it.browseId) }
     }
+    val detailClips by AppSettings.animatedCanvas.collectAsStateWithLifecycle()
+    val topArtistPhoto = topDetail?.takeIf { it.type == BrowseType.ARTIST }
+        ?.let { com.music.hellomusic.ui.screens.ArtistOpenings.shownOn(it.browseId) }
     val detailPalette = rememberArtworkPalette(
-        imageUrl = detailApple?.heroUrl ?: topDetail?.thumbnailUrl,
-        keyColors = detailApple?.keyColors(),
+        imageUrl = topDetail?.let { if (it.type == BrowseType.ARTIST) topArtistPhoto ?: it.thumbnailUrl.artistPhoto() else it.thumbnailUrl },
+        keyColors = detailApple?.clipColors(detailClips),
+        // The bars take an artist's colours as their picture goes up, with the page.
+        hold = topDetail?.type == BrowseType.ARTIST && topArtistPhoto == null,
+        dark = (topDetail?.type == BrowseType.ARTIST) || darkTheme,
     )
 
-    // One set of numbers for the cards, the page, the stories and the shared
-    // picture, so they cannot disagree. Read while any of them is on screen —
-    // which includes the Library tab, since the cards live at the top of it.
-    // See [rememberReplayState].
-    val replayOpen = route == AppRoute.Replay || replayStory != null || showReplayShare ||
-        (selectedTab == TAB_LIBRARY && detail == null && route == null)
+    // One set of numbers for the page, the stories and the shared picture, so
+    // they cannot disagree. Read while any of them is on screen. See
+    // [rememberReplayState].
+    val replayOpen = route == AppRoute.Replay || replayStory != null || showReplayShare
     val replayPageOpen = replayEntryId != null || replayStory != null || showReplayShare
     val (replay, setReplayPeriod) = rememberReplayState(replayOpen, replayPageOpen)
-    // The year the Home button offers. Read only while Home or the story is up.
+    // The year its story tells. Read only while that is up.
     val replayYear = com.music.hellomusic.ui.replay.year.rememberReplayYear(
-        active = selectedTab == TAB_HOME || yearStoryOpen,
+        active = yearStoryOpen,
     )
-    val replayYearDescription = replayYear?.let {
-        stringResource(R.string.replay_year_open, it.year.toString())
-    }
-    val replayYearBadge = remember(replayYear, replayYearDescription) {
-        replayYear?.let { year ->
-            com.music.hellomusic.ui.screens.ReplayYearBadge(
-                year = year.year,
-                artworkUrl = year.data.summary.songs.firstOrNull()?.song?.thumbnailUrl,
-                contentDescription = replayYearDescription.orEmpty(),
-                onOpen = { yearStoryOpen = true },
-            )
-        }
-    }
     // The story has its own soundtrack: whatever was playing stops for it, and
     // stays stopped after, rather than coming back in under the last card.
     LaunchedEffect(yearStoryOpen) { if (yearStoryOpen) controller?.pause() }
-    val importedHistoryState by com.music.hellomusic.data.stats.ImportedHistoryStore.state.collectAsStateWithLifecycle()
-    val spotifyToken by AppSettings.spotifySpdcToken.collectAsStateWithLifecycle()
-    val replayCards = remember(replay.summary, spotifyToken, importedHistoryState.revision) {
-        replay.summary?.cards(context).orEmpty()
-    }
-    LaunchedEffect(signedIn, activeAccountId, spotifyToken) {
-        if (!signedIn && spotifyToken.isBlank()) return@LaunchedEffect
-        while (true) {
-            if (signedIn) {
-                com.music.hellomusic.data.stats.ImportedHistoryStore.refreshYtmHistory(
-                    activeAccountId ?: "ytm",
-                )
-            }
-            if (spotifyToken.isNotBlank()) {
-                com.music.hellomusic.data.stats.ImportedHistoryStore.refreshSpotifyHistory()
-            }
-            kotlinx.coroutines.delay(15L * 60_000L)
-        }
-    }
+    ImportedHistoryRefresh(signedIn, activeAccountId)
 
     // ---- The track in the player ----
     // Whatever started this track knew its title and its artwork, but rarely
@@ -2748,7 +2762,6 @@ private fun HelloMusicApp(
             repeatMode = player.repeatMode,
             shuffleEnabled = shuffleEnabled,
             autoplayEnabled = autoplayEnabled,
-            signedIn = signedIn,
             likeStatus = likeStatusOf(song),
             onToggleLike = { toggleLikeOf(song) },
             // The service owns both the queue and the Shuffle state. Keeping
@@ -2843,11 +2856,13 @@ private fun HelloMusicApp(
                 menuFromQueue = false
                 menuFromPlayer = true
                 songMenuOrigin = null
-                songMenuAnchor = MenuAnchor.consume()
-                songActions = song
-                // Taken on the frame the menu opens on, which is long anyway,
-                // rather than on one of its spring's.
+                // Taken so the next menu does not find it, and dropped: this
+                // one rises from the bottom of the screen, not off the button.
+                MenuAnchor.consume()
+                songMenuAnchor = null
+                // What the sheet's frost blurs.
                 if (!AppSettings.reduceDynamicBlur.value && !playerLiveCanvas) playerBackdrop.capture()
+                songActions = song
             },
             // Pushed over whatever page is under the player, so back from it
             // returns there.
@@ -2922,6 +2937,7 @@ private fun HelloMusicApp(
                     PlaybackSourceType.HOME -> {
                         viewModel.closeMoodGenre()
                         selectedTab = TAB_HOME
+                        moodOfSource(sourceId)?.let { openMood(it, sourceTitle) }
                     }
                     PlaybackSourceType.SEARCH -> {
                         viewModel.closeMoodGenre()
@@ -2962,6 +2978,18 @@ private fun HelloMusicApp(
                 dismissPlayer()
                 navigator.pushAll(AppRoute.Settings, AppRoute.ListenTogether)
             },
+            onAudioQualitySettings = {
+                dismissPlayer()
+                // The page for the connection in use, which is the one that
+                // decided what is playing.
+                val metered = AppSettings.meteredConnection.value == true
+                navigator.pushAll(
+                    AppRoute.Settings,
+                    AppRoute.SettingsChoice(
+                        if (metered) SettingsChoiceKind.AUDIO_QUALITY_CELLULAR else SettingsChoiceKind.AUDIO_QUALITY_WIFI,
+                    ),
+                )
+            },
             onClearQueue = {
                 // Keep what's playing and context/autoplay; drop user-queued tracks.
                 controller?.let { c ->
@@ -2972,14 +3000,17 @@ private fun HelloMusicApp(
     }
 
     // One step back, from anywhere: the page on top of the stack, then a mood
-    // or genre opened inside Explore, then any tab but Home back to Home. Only
+    // or genre opened inside Explore, then any tab but Home back to Home, then
+    // the mood Home is filtered by. Only
     // Home itself hands back to the system, which is what actually closes or
     // minimizes the app. The gesture and the bar's back button both come here,
     // so they can never disagree about what is on top.
     val canGoBack = navigator.entries.isNotEmpty() || detailStack.isNotEmpty() ||
-        selectedMoodGenre != null || selectedTab != TAB_HOME
+        selectedMoodGenre != null || selectedTab != TAB_HOME || homeChip != null
     val goBack: () -> Unit = {
-        if (!navigator.pop() && !viewModel.closeMoodGenre()) selectedTab = TAB_HOME
+        if (!navigator.pop() && !viewModel.closeMoodGenre()) {
+            if (selectedTab == TAB_HOME) viewModel.closeHomeChip() else selectedTab = TAB_HOME
+        }
     }
 
     Box(
@@ -3081,10 +3112,23 @@ private fun HelloMusicApp(
                         val libraryTab = AppDestination.Tab(TAB_LIBRARY)
                         fun AppDestination.isShowAll() =
                             (this as? AppDestination.Route)?.entry?.route is AppRoute.LibraryShowAll
+                        fun AppDestination.isSettingsPage() =
+                            (this as? AppDestination.Route)?.entry?.route?.isSettingsPage == true
+                        fun AppDestination.entryId() = (this as? AppDestination.Route)?.entry?.id ?: 0L
                         val libraryShowAllSwap = (initial.isShowAll() && target == libraryTab) ||
                             (target.isShowAll() && initial == libraryTab)
                         if (tabSwap || libraryShowAllSwap) {
                             EnterTransition.None togetherWith ExitTransition.None
+                        } else if (initial.isSettingsPage() && target.isSettingsPage() && !reducePlayerMotion) {
+                            // Deeper into Settings comes in from the end, back
+                            // out from the start. Entries are numbered as they
+                            // are pushed, so the higher one is the deeper.
+                            val deeper = target.entryId() > initial.entryId()
+                            val towards = if (deeper) SlideDirection.Start else SlideDirection.End
+                            (slideIntoContainer(towards, tween(280, easing = FastOutSlowInEasing)) { it / 6 } +
+                                fadeIn(tween(200, delayMillis = 40))) togetherWith
+                                (slideOutOfContainer(towards, tween(280, easing = FastOutSlowInEasing)) { it / 6 } +
+                                    fadeOut(tween(120)))
                         } else {
                             fadeIn(tween(180)) togetherWith fadeOut(tween(180))
                         }
@@ -3159,26 +3203,30 @@ private fun HelloMusicApp(
                                 contentPadding = listPadding,
                             )
                         } else if (pageRoute is AppRoute.LibraryShowAll) {
-                            pageRoute.shelf.let { shelf ->
-                                LibraryGridPage(
-                                    shelf = shelf,
-                                    gridState = libraryShowAllGridState,
-                                    onItemClick = onLibraryItemClick,
-                                    onItemLongPress = onBrowseLongPress,
-                                    // Only the Playlists shelf can grow one — see
-                                    // [PlaylistShelf].
-                                    onNewPlaylist = if (shelf.title == YtMusicRepository.PLAYLISTS_SHELF) {
-                                        { creatingPlaylist = true }
-                                    } else {
-                                        null
-                                    },
-                                    contentPadding = listPadding,
-                                )
-                            }
+                            LibraryShelfPage(
+                                title = pageRoute.shelf.title,
+                                gridState = libraryShowAllGridState,
+                                viewModel = viewModel,
+                                signedIn = signedIn,
+                                actions = libraryActions,
+                                contentPadding = listPadding,
+                            )
                         } else if (pageRoute == AppRoute.Moods) {
                             MoodGridPage(
                                 gridState = moodsGridState,
-                                onClick = playMood,
+                                onClick = openMood,
+                                contentPadding = listPadding,
+                            )
+                        } else if (pageRoute is AppRoute.MoodMix) {
+                            MoodMixHost(
+                                route = pageRoute,
+                                viewModel = viewModel,
+                                listStates = moodMixListStates,
+                                currentSong = player.song,
+                                isPlaying = player.isPlaying,
+                                onPlay = { songs, index, source -> playFrom(songs, index, source) },
+                                onSongMenu = openSongMenu,
+                                onSongSwipe = onSongSwipe,
                                 contentPadding = listPadding,
                             )
                         } else if (pageRoute == AppRoute.Replay) {
@@ -3259,15 +3307,12 @@ private fun HelloMusicApp(
                                 contentPadding = listPadding,
                                 onEditSource = { editingSource = it },
                                 onChooseSourceQuality = { choosingSourceQuality = it },
-                                onConfirmJioSaavn = { confirmJioSaavn = true },
                             )
                         } else if (pageRoute == AppRoute.Downloads) {
                             DownloadManagerPage(
                                 onCleared = { navigator.pop() },
                                 contentPadding = listPadding,
                             )
-                        } else if (pageRoute == AppRoute.WearOs) {
-                            WearOsScreen(contentPadding = listPadding)
                         } else if (pageRoute == AppRoute.DriveBackup) {
                             DriveBackupScreen(
                                 contentPadding = listPadding,
@@ -3281,6 +3326,16 @@ private fun HelloMusicApp(
                                 contentPadding = listPadding,
                                 onConfirmRestore = { driveAlerts.restore = it },
                                 onDone = { navigator.pop() },
+                            )
+                        } else if (pageRoute == AppRoute.DrivingMode) {
+                            DrivingModeScreen(
+                                song = player.song,
+                                isPlaying = player.isPlaying,
+                                onPlayPause = { togglePlayPause() },
+                                onPrevious = { controller?.seekToPrevious() },
+                                onNext = { controller?.seekToNextMediaItem() },
+                                onClose = { navigator.pop() },
+                                contentPadding = listPadding,
                             )
                         } else if (pageRoute == AppRoute.ListenTogether) {
                             ListenTogetherScreen(
@@ -3312,10 +3367,17 @@ private fun HelloMusicApp(
                             DynamicIslandSettingsScreen(
                                 contentPadding = listPadding,
                             )
+                        } else if (pageRoute == AppRoute.Wallpaper) {
+                            com.music.hellomusic.ui.screens.WallpaperSettingsScreen(
+                                contentPadding = listPadding,
+                            )
                         } else if (pageRoute is AppRoute.SettingsChoice) {
                             SettingsChoicePage(
                                 choice = pageRoute.choice,
                                 onChosen = { navigator.pop() },
+                                onAboutLossless = {
+                                    navigator.push(AppRoute.SettingsChoice(SettingsChoiceKind.ABOUT_LOSSLESS))
+                                },
                                 onConfirmBitPerfect = { confirmBitPerfect = it },
                                 contentPadding = listPadding,
                             )
@@ -3324,7 +3386,13 @@ private fun HelloMusicApp(
                             // one screen, each showing its own share of the rows.
                             SettingsScreen(
                                 section = (pageRoute as? AppRoute.SettingsSection)?.category,
-                                onOpenSection = { navigator.push(AppRoute.SettingsSection(it)) },
+                                onOpenSection = {
+                                    // Wallpaper has a page of its own rather than rows of this one.
+                                    navigator.push(
+                                        if (it == com.music.hellomusic.ui.screens.SettingsCategory.WALLPAPER) AppRoute.Wallpaper
+                                        else AppRoute.SettingsSection(it),
+                                    )
+                                },
                                 onOpenChoice = { navigator.push(AppRoute.SettingsChoice(it)) },
                                 windowWidth = windowWidth,
                                 signedIn = signedIn,
@@ -3346,7 +3414,9 @@ private fun HelloMusicApp(
                                 onTranslationLanguage = { showTranslationLanguage = true },
                                 onSources = { navigator.push(AppRoute.Sources) },
                                 onListenTogether = { navigator.push(AppRoute.ListenTogether) },
-                                onWearOs = { navigator.push(AppRoute.WearOs) },
+                                onDrivingMode = { navigator.push(AppRoute.DrivingMode) },
+                                onCinemaSearch = openCinemaSearch,
+                                onCheckUpdates = { showUpdateDialog = true },
                                 onSpotifyCanvasAuth = { showSpotifyCanvasAuth = true },
                                 onAppLanguage = { showAppLanguage = true },
                                 onEditSignatureApi = { editingSignatureApi = true },
@@ -3479,127 +3549,132 @@ private fun HelloMusicApp(
                             }
                             // This page's songs being rearranged, drawn in place of its list.
                             val reordering = reorderTarget?.takeIf { it.browseId == page.browseId }
-                            DetailScreen(
-                                page = page,
-                                currentSong = player.song,
-                                isPlaying = player.isPlaying,
-                                listState = pageDetailListState,
-                                activeShelf = detailActiveShelf,
-                                onActiveShelfChange = { shelf ->
-                                    if (shelf != null) navigator.push(AppRoute.ArtistShelf(page.browseId, shelf))
-                                    else navigator.pop()
-                                },
-                                // Album/playlist playback hands the page snapshot to
-                                // the service, which then owns continuation loading.
-                                onSongClick = ::playDetailSongs,
-                                onSongLongPress = { openSongMenu(withAlbum(it)) },
-                                onSongSwipe = { onSongSwipe(withAlbum(it)) },
-                                onPlay = { songs ->
-                                    if (songs.isNotEmpty()) {
-                                        // Play is the release in order, so a shuffle left on
-                                        // from the last queue goes off before this one is built.
-                                        QueueShuffle.disableForNextQueue()
-                                        playDetailSongs(songs, 0)
-                                    }
-                                },
-                                onShuffle = { songs ->
-                                    if (songs.isNotEmpty()) {
-                                        // Shuffle goes on first so the queue is built shuffled
-                                        // as it is set — the random pick here only decides
-                                        // which track leads it.
-                                        QueueShuffle.enableForNextQueue()
-                                        playDetailSongs(songs, songs.indices.random())
-                                    }
-                                },
-                                onSectionItemClick = { item ->
-                                    val video = shelfSong(item)?.takeIf { item.browseId == null }
-                                    if (video != null) {
-                                        // An artist's Videos shelf plays, from the page it is on.
-                                        playRadio(video, QueueSource(page.title, PlaybackSourceType.BROWSE, page.browseId))
+                            run {
+                                DetailScreen(
+                                    page = page,
+                                    currentSong = player.song,
+                                    isPlaying = player.isPlaying,
+                                    listState = pageDetailListState,
+                                    activeShelf = detailActiveShelf,
+                                    onActiveShelfChange = { shelf ->
+                                        if (shelf != null) navigator.push(AppRoute.ArtistShelf(page.browseId, shelf))
+                                        else navigator.pop()
+                                    },
+                                    // Album/playlist playback hands the page snapshot to
+                                    // the service, which then owns continuation loading.
+                                    onSongClick = ::playDetailSongs,
+                                    onSongLongPress = { openSongMenu(withAlbum(it)) },
+                                    onSongSwipe = { song, swipe -> onSongSwipe(withAlbum(song), swipe) },
+                                    onPlay = { songs ->
+                                        if (songs.isNotEmpty()) {
+                                            // Play is the release in order, so a shuffle left on
+                                            // from the last queue goes off before this one is built.
+                                            QueueShuffle.disableForNextQueue()
+                                            playDetailSongs(songs, 0)
+                                        }
+                                    },
+                                    onShuffle = { songs ->
+                                        if (songs.isNotEmpty()) {
+                                            // Shuffle goes on first so the queue is built shuffled
+                                            // as it is set — the random pick here only decides
+                                            // which track leads it.
+                                            QueueShuffle.enableForNextQueue()
+                                            playDetailSongs(songs, songs.indices.random())
+                                        }
+                                    },
+                                    onSectionItemClick = { item ->
+                                        val video = shelfSong(item)?.takeIf { item.browseId == null }
+                                        if (video != null) {
+                                            // An artist's Videos shelf plays, from the page it is on.
+                                            playRadio(video, QueueSource(page.title, PlaybackSourceType.BROWSE, page.browseId))
+                                        } else {
+                                            item.browseId?.let { id ->
+                                                viewModel.openDetail(
+                                                    browseId = id,
+                                                    title = item.title,
+                                                    subtitle = item.subtitle,
+                                                    thumbnailUrl = item.thumbnailUrl,
+                                                    type = BrowseType.ALBUM,
+                                                )
+                                            }
+                                        }
+                                    },
+                                    onSectionItemLongPress = onShelfLongPress,
+                                    // Only the page on its way in answers to the bar's
+                                    // search button; one fading out keeps its list whole.
+                                    searching = detailSearching && page.browseId == detail?.browseId,
+                                    onSearchingChange = { detailSearching = it },
+                                    onArtistClick = { id, name ->
+                                        viewModel.openDetail(id, name, "Artist", null, BrowseType.ARTIST)
+                                    },
+                                    onAddSuggested = { song -> viewModel.addSuggestedSong(page.browseId, song) },
+                                    // Saving is an account action, so it isn't offered to a
+                                    // guest at all — same as the like and add-to-playlist rows
+                                    // in the track menu.
+                                    onToggleLibrary = if (signedIn) {
+                                        { viewModel.toggleLibrary(page.browseId) }
                                     } else {
-                                        item.browseId?.let { id ->
-                                            viewModel.openDetail(
-                                                browseId = id,
-                                                title = item.title,
-                                                subtitle = item.subtitle,
-                                                thumbnailUrl = item.thumbnailUrl,
-                                                type = BrowseType.ALBUM,
+                                        null
+                                    },
+                                    // Same rule for the artist page's subscribe circle:
+                                    // a channel subscription is the account's, so a
+                                    // guest is never shown the button.
+                                    onToggleSubscription = if (signedIn) {
+                                        { viewModel.toggleSubscription(page.browseId) }
+                                    } else {
+                                        null
+                                    },
+                                    releaseLibrary = releaseLibrary,
+                                    onLoadReleaseLibrary = viewModel::loadReleaseLibrary,
+                                    onToggleReleaseLibrary = if (signedIn) {
+                                        viewModel::toggleReleaseLibrary
+                                    } else {
+                                        null
+                                    },
+                                    songSort = songSort,
+                                    folder = folder,
+                                    contentPadding = listPadding,
+                                    reorder = if (reordering != null) {
+                                        { palette ->
+                                            ReorderPlaylistPage(
+                                                playlist = reordering,
+                                                entries = reorderEntries,
+                                                saving = reorderSaving,
+                                                palette = palette,
+                                                contentPadding = PaddingValues(
+                                                    bottom = listPadding.calculateBottomPadding(),
+                                                ),
+                                                onClose = { reorderTarget = null },
+                                                onSave = { reordered ->
+                                                    val original = (reorderEntries as? UiState.Success)?.data.orEmpty()
+                                                    reorderSaving = true
+                                                    viewModel.reorderPlaylist(reordering, original, reordered) { saved ->
+                                                        reorderSaving = false
+                                                        showQueueNotice(
+                                                            context.getString(
+                                                                if (saved) R.string.playlist_reordered else R.string.reorder_failed,
+                                                            ),
+                                                        )
+                                                        if (saved && reorderTarget == reordering) reorderTarget = null
+                                                    }
+                                                },
                                             )
                                         }
-                                    }
-                                },
-                                onSectionItemLongPress = onShelfLongPress,
-                                // Only the page on its way in answers to the bar's
-                                // search button; one fading out keeps its list whole.
-                                searching = detailSearching && page.browseId == detail?.browseId,
-                                onSearchingChange = { detailSearching = it },
-                                onArtistClick = { id, name ->
-                                    viewModel.openDetail(id, name, "Artist", null, BrowseType.ARTIST)
-                                },
-                                onAddSuggested = { song -> viewModel.addSuggestedSong(page.browseId, song) },
-                                // Saving is an account action, so it isn't offered to a
-                                // guest at all — same as the like and add-to-playlist rows
-                                // in the track menu.
-                                onToggleLibrary = if (signedIn) {
-                                    { viewModel.toggleLibrary(page.browseId) }
-                                } else {
-                                    null
-                                },
-                                // Same rule for the artist page's subscribe circle:
-                                // a channel subscription is the account's, so a
-                                // guest is never shown the button.
-                                onToggleSubscription = if (signedIn) {
-                                    { viewModel.toggleSubscription(page.browseId) }
-                                } else {
-                                    null
-                                },
-                                releaseLibrary = releaseLibrary,
-                                onLoadReleaseLibrary = viewModel::loadReleaseLibrary,
-                                onToggleReleaseLibrary = if (signedIn) {
-                                    viewModel::toggleReleaseLibrary
-                                } else {
-                                    null
-                                },
-                                songSort = songSort,
-                                folder = folder,
-                                contentPadding = listPadding,
-                                reorder = if (reordering != null) {
-                                    { palette ->
-                                        ReorderPlaylistPage(
-                                            playlist = reordering,
-                                            entries = reorderEntries,
-                                            saving = reorderSaving,
-                                            palette = palette,
-                                            contentPadding = PaddingValues(
-                                                bottom = listPadding.calculateBottomPadding(),
-                                            ),
-                                            onClose = { reorderTarget = null },
-                                            onSave = { reordered ->
-                                                val original = (reorderEntries as? UiState.Success)?.data.orEmpty()
-                                                reorderSaving = true
-                                                viewModel.reorderPlaylist(reordering, original, reordered) { saved ->
-                                                    reorderSaving = false
-                                                    showQueueNotice(
-                                                        context.getString(
-                                                            if (saved) R.string.playlist_reordered else R.string.reorder_failed,
-                                                        ),
-                                                    )
-                                                    if (saved && reorderTarget == reordering) reorderTarget = null
-                                                }
-                                            },
-                                        )
-                                    }
-                                } else {
-                                    null
-                                },
-                            )
+                                    } else {
+                                        null
+                                    },
+                                )
+                            }
                         } else when ((destination as? AppDestination.Tab)?.index ?: selectedTab) {
                             TAB_HOME -> HomeScreen(
-                                state = visibleHomeState,
+                                state = if (homeChip == null) visibleHomeState else visibleHomeMoodFeed,
+                                chips = homeChips,
+                                selectedChip = homeChip,
+                                onChipClick = viewModel::toggleHomeChip,
                                 listState = homeListState,
                                 currentSong = player.song,
                                 isPlaying = player.isPlaying,
-                                title = stringResource(R.string.listen_now),
+                                title = stringResource(R.string.home),
                                 signedIn = signedIn,
                                 onSignIn = { webSession = WebSessionMode.SIGN_IN },
                                 onItemClick = { item, shelfTitle ->
@@ -3622,24 +3697,24 @@ private fun HelloMusicApp(
                                     }
                                 },
                                 onItemLongPress = onShelfLongPress,
-                                onRetry = viewModel::loadHome,
+                                onRetry = if (homeChip == null) viewModel::loadHome else viewModel::retryHomeMood,
                                 refreshing = MainViewModel.Feed.HOME in refreshing,
                                 onRefresh = { viewModel.refresh(MainViewModel.Feed.HOME) },
                                 pullState = homePull,
                                 contentPadding = listPadding,
-                                onLoadMore = viewModel::loadMoreHome,
-                                loadingMore = homeLoadingMore,
-                                recentlyPlayedLoading = homeRecentlyPlayedLoading && !hideRecents,
+                                onLoadMore = if (homeChip == null) viewModel::loadMoreHome else viewModel::loadMoreHomeMood,
+                                loadingMore = if (homeChip == null) homeLoadingMore else homeMoodLoadingMore,
+                                recentlyPlayedLoading = homeRecentlyPlayedLoading && !hideRecents && homeChip == null,
                                 topPicks = topPicks,
                                 topPicksLoading = topPicksLoading,
                                 listenerName = account?.name,
-                                // Neither shelf is drawn without its callback.
-                                onTopPickClick = openTopPick.takeUnless { hideTopPicks },
-                                onMoodClick = playMood.takeUnless { hideHomeMoods },
+                                // Neither shelf is drawn without its callback. A mood
+                                // button's page is that mood's songs alone.
+                                onTopPickClick = openTopPick.takeUnless { hideTopPicks || homeChip != null },
+                                onMoodClick = openMood.takeUnless { hideHomeMoods || homeChip != null },
                                 onMoodsShowAll = { navigator.push(AppRoute.Moods) },
                                 // Nothing on Home is seen while the greeting covers it.
                                 artworkMotion = artworkMotion,
-                                replayYear = replayYearBadge,
                                 onTopPickLongPress = { pick ->
                                     pick.browseId?.let { browseId ->
                                         onShelfLongPress(
@@ -3696,6 +3771,9 @@ private fun HelloMusicApp(
                                 onRefresh = { viewModel.refresh(MainViewModel.Feed.EXPLORE) },
                                 pullState = explorePull,
                                 contentPadding = listPadding,
+                                headerContent = {
+                                    HelloCinemaExploreSection(onCinemaSearch = openCinemaSearch)
+                                },
                             )
                             TAB_SEARCH -> SearchScreen(
                                 query = query,
@@ -3905,44 +3983,13 @@ private fun HelloMusicApp(
                                 pullState = mixesPull,
                                 contentPadding = listPadding,
                             )
-                            else -> LibraryScreen(
+                            else -> LibraryTab(
+                                state = libraryTab,
+                                viewModel = viewModel,
                                 signedIn = signedIn,
-                                state = libraryState,
-                                listState = libraryListState,
-                                onShelfItemClick = onLibraryItemClick,
-                                // Every shelf here has a menu behind it now — the account's
-                                // own playlists get rename and delete on top of what a saved
-                                // album or a Liked Music card gets. Holding an artist still
-                                // does nothing; see [onBrowseLongPress].
-                                onShelfItemLongPress = onBrowseLongPress,
-                                onNewPlaylist = { creatingPlaylist = true },
-                                onImportSpotifyPlaylist = { showSpotifyImportDialog = true },
-                                onShowAll = { shelf -> navigator.push(AppRoute.LibraryShowAll(shelf)) },
-                                replay = {
-                                    LibraryReplayEntry(
-                                        cards = replayCards,
-                                        loading = replay.loading,
-                                        importing = importedHistoryState.importing,
-                                        signedIn = signedIn,
-                                        spotifyConnected = spotifyToken.isNotBlank(),
-                                        holder = account?.name.orEmpty(),
-                                        holderAvatarUrl = account?.thumbnailUrl,
-                                        memberSince = replay.memberSince,
-                                        onSignIn = { webSession = WebSessionMode.SIGN_IN },
-                                        onOpenReplay = { page ->
-                                            replayLandingPage = page
-                                            navigator.push(AppRoute.Replay)
-                                        },
-                                    )
-                                },
-                                onSignIn = { webSession = WebSessionMode.SIGN_IN },
-                                onRetry = viewModel::loadLibrary,
-                                refreshing = MainViewModel.Feed.LIBRARY in refreshing,
-                                onRefresh = { viewModel.refresh(MainViewModel.Feed.LIBRARY) },
+                                actions = libraryActions,
                                 pullState = libraryPull,
                                 contentPadding = listPadding,
-                                links = libraryLinks(),
-                                deviceItems = libraryDeviceItems(downloadedReleases) + localPlaylistItems,
                             )
                         }
                     }
@@ -3960,7 +4007,9 @@ private fun HelloMusicApp(
                             pageContent()
                         } else {
                             pageKeysSeen += key
-                            pageStates.SaveableStateProvider(key, pageContent)
+                            pageStates.SaveableStateProvider(key) {
+                                if (pageRoute?.isSettingsPage == true) SettingsTheme(pageContent) else pageContent()
+                            }
                         }
                     }
                 }
@@ -3974,7 +4023,12 @@ private fun HelloMusicApp(
                         detail.type == BrowseType.ARTIST) &&
                     !isLocalDetail
                 val chromePageColor = if (isDetailVisible) {
-                    detailPalette.background
+                    if (detail?.type == BrowseType.ARTIST) {
+                        com.music.hellomusic.ui.screens.ArtistOpenings.atmosphereOn(detail.browseId)?.background
+                            ?: com.music.hellomusic.ui.screens.artistPageColor(detailPalette.wash)
+                    } else {
+                        detailPalette.background
+                    }
                 } else {
                     MaterialTheme.colorScheme.background
                 }
@@ -3986,33 +4040,46 @@ private fun HelloMusicApp(
                 // stands in, turned upside down, so both edges share its curve
                 // and colour.
                 // On an artist page the photograph and logo run up under the status
-                // bar, and either across them would only muddy them. It comes in as
-                // the page scrolls past that header, when content starts passing
-                // under the bar and needs the cover.
+                // bar, and either across them would only muddy them. The name and the
+                // buttons under it leave past the top edge sharp, so it comes in only
+                // as the last of those go, for the rows that follow.
                 //
-                // Home's wordmark sits up there too, lifted under the bar by
+                // Home's heading sits up there too, lifted under the bar by
                 // HOME_TITLE_LIFT, and at rest the fade washed it out. It is held
                 // off the same way, from the first pixel of scroll rather than
-                // partway through, since the wordmark is the top of its heading.
+                // partway through.
                 val artistListState = detail
                     ?.takeIf { isDetailVisible && it.type == BrowseType.ARTIST }
                     ?.let { detailListStates.getOrPut(it.browseId) { LazyListState() } }
                 val homeHeadingVisible = route == null && detail == null && selectedTab == TAB_HOME
                 val headerListState = artistListState ?: homeListState.takeIf { homeHeadingVisible }
-                val fadeStart = if (artistListState != null) TOP_FADE_START else 0f
-                val fadeRamp = if (artistListState != null) TOP_FADE_RAMP else 1f
-                val topFadeAlpha by remember(headerListState, fadeStart, fadeRamp) {
+                // The item the fade comes in over: the header itself, or on an
+                // artist page the row of buttons after it.
+                val fadeItem = if (artistListState != null) 1 else 0
+                val fadeStart = if (artistListState != null) ARTIST_TOP_FADE_START else 0f
+                val topFadeAlpha by remember(headerListState, fadeItem, fadeStart) {
                     derivedStateOf {
                         val list = headerListState ?: return@derivedStateOf 1f
-                        if (list.firstVisibleItemIndex > 0) return@derivedStateOf 1f
-                        val header = list.layoutInfo.visibleItemsInfo
-                            .firstOrNull { it.index == 0 }?.size?.toFloat()
+                        val first = list.firstVisibleItemIndex
+                        if (first != fadeItem) return@derivedStateOf if (first > fadeItem) 1f else 0f
+                        val height = list.layoutInfo.visibleItemsInfo
+                            .firstOrNull { it.index == fadeItem }?.size?.toFloat()
                             ?: return@derivedStateOf 0f
-                        ((list.firstVisibleItemScrollOffset - header * fadeStart) /
-                            (header * fadeRamp)).coerceIn(0f, 1f)
+                        ((list.firstVisibleItemScrollOffset - height * fadeStart) /
+                            (height * (1f - fadeStart))).coerceIn(0f, 1f)
                     }
                 }
-                if (reduceDynamicBlur || !glassActive || !progressiveBlur) {
+                val settingsPage = route?.isSettingsPage == true
+                val blurTopEdge = !reduceDynamicBlur && glassActive && progressiveBlur
+                if (settingsPage) {
+                    // Its title stays up in the bar and has to be readable there.
+                    PinnedTitleBackdrop(
+                        hazeState = hazeState,
+                        pageColor = chromePageColor,
+                        blurred = blurTopEdge,
+                        modifier = Modifier.align(Alignment.TopCenter),
+                    )
+                } else if (!blurTopEdge) {
                     BottomFadeScrim(
                         pageColor = chromePageColor,
                         modifier = Modifier
@@ -4030,353 +4097,315 @@ private fun HelloMusicApp(
                     )
                 }
 
-                FrostedTopBar(
-                    title = when (route) {
-                        AppRoute.Spotify -> stringResource(R.string.spotify)
-                        AppRoute.Downloads -> stringResource(R.string.downloads)
-                        AppRoute.Discord -> "Discord"
-                        AppRoute.History -> stringResource(R.string.history)
-                        is AppRoute.LibraryShowAll -> route.shelf.title
-                        is AppRoute.ArtistShelf -> route.shelf.title
-                        AppRoute.Moods -> stringResource(R.string.find_your_mood)
-                        AppRoute.AccountScrobbling -> stringResource(R.string.account_scrobbling)
-                        AppRoute.Sources -> stringResource(R.string.sources)
-                        AppRoute.ListenTogether -> stringResource(R.string.listen_together)
-                        AppRoute.WearOs -> stringResource(R.string.wear_os_page_title)
-                        AppRoute.DriveBackup -> stringResource(R.string.drive_backup_title)
-                        AppRoute.DriveDevices -> stringResource(R.string.drive_devices_title)
-                        AppRoute.Equalizer -> stringResource(R.string.equalizer)
-                        AppRoute.Settings -> stringResource(R.string.settings)
-                        is AppRoute.SettingsSection -> stringResource(route.category.title)
-                        is AppRoute.SettingsChoice -> stringResource(route.choice.title)
-                        AppRoute.EqualizerPresets -> stringResource(R.string.equalizer_preset)
-                        AppRoute.DynamicIslandSettings -> stringResource(R.string.dynamic_island)
-                        AppRoute.Replay -> stringResource(R.string.replay)
-                        null -> when {
-                            detail != null && detailActiveShelf != null -> detailActiveShelf?.title.orEmpty()
-                            detail != null -> detail.title
-                            selectedMoodGenre != null -> selectedMoodGenre?.title.orEmpty()
-                            else -> tabs[selectedTab].let {
-                                if (it.label == "Play") stringResource(R.string.listen_now) else it.label
+                val onLibraryTab = selectedTab == TAB_LIBRARY && route == null && detail == null &&
+                    selectedMoodGenre == null
+                val barTitle = when (route) {
+                    AppRoute.Spotify -> stringResource(R.string.spotify)
+                    AppRoute.Downloads -> stringResource(R.string.downloads)
+                    AppRoute.Discord -> stringResource(R.string.discord)
+                    AppRoute.History -> stringResource(R.string.history)
+                    is AppRoute.LibraryShowAll -> localizeShelfTitle(route.shelf.title)
+                    is AppRoute.ArtistShelf -> route.shelf.title
+                    AppRoute.Moods -> stringResource(R.string.find_your_mood)
+                    is AppRoute.MoodMix -> route.title
+                    AppRoute.AccountScrobbling -> stringResource(R.string.account_integrations)
+                    AppRoute.Sources -> stringResource(R.string.source)
+                    AppRoute.ListenTogether -> stringResource(R.string.listen_together)
+                    AppRoute.DrivingMode -> "Drive View"
+                    AppRoute.DriveBackup -> stringResource(R.string.drive_backup_title)
+                    AppRoute.DriveDevices -> stringResource(R.string.drive_devices_title)
+                    AppRoute.Equalizer -> stringResource(R.string.equalizer)
+                    AppRoute.Settings -> stringResource(R.string.settings)
+                    is AppRoute.SettingsSection -> stringResource(route.category.title)
+                    is AppRoute.SettingsChoice -> stringResource(route.choice.title)
+                    AppRoute.EqualizerPresets -> stringResource(R.string.equalizer_preset)
+                    AppRoute.DynamicIslandSettings -> stringResource(R.string.dynamic_island)
+                    AppRoute.Wallpaper -> stringResource(R.string.wallpaper)
+                    AppRoute.Replay -> stringResource(R.string.replay)
+                    null -> when {
+                        detail != null && detailActiveShelf != null -> detailActiveShelf?.title.orEmpty()
+                        detail != null -> detail.title
+                        selectedMoodGenre != null -> selectedMoodGenre?.title.orEmpty()
+                        else -> tabs[selectedTab].let {
+                            if (it.label == "Play") stringResource(R.string.listen_now) else it.label
+                        }
+                    }
+                }
+                run {
+                    FrostedTopBar(
+                        title = barTitle,
+                        pinnedTitle = barTitle.takeIf { settingsPage },
+                        // Every page, in either material, uses separated floating
+                        // circles over the shared gradient — no full-width pane.
+                        transparentBackdrop = true,
+                        artworkPageChrome = true,
+                        backButtonHazeState = hazeState,
+                        trailingTitle = if (detail != null && detailActiveShelf != null) detail.title else null,
+                        // Search has no large in-list header to hand the title back to —
+                        // the field takes that space — so its bar title is always up.
+                        scrolled = {
+                            when {
+                                // The page leads with its own large "Replay", so the bar
+                                // stays out of the way until that has been scrolled off.
+                                route == AppRoute.Replay -> replayScrolled
+                                // Likewise: its name leads the page.
+                                route is AppRoute.MoodMix -> moodMixListStates.scrolled
+                                route is AppRoute.LibraryShowAll -> libraryShowAllGridState.firstVisibleItemIndex > 0
+                                route != null -> true
+                                detail != null && detailActiveShelf != null -> true
+                                detail != null -> detailScrolled
+                                selectedMoodGenre != null -> true
+                                // Its heading is in the bar already, at every size.
+                                selectedTab == TAB_LIBRARY -> false
+                                else -> scrolled || selectedTab == TAB_SEARCH
                             }
-                        }
-                    },
-                    // Every page, in either material, uses separated floating
-                    // circles over the shared gradient — no full-width pane.
-                    transparentBackdrop = true,
-                    artworkPageChrome = true,
-                    backButtonHazeState = hazeState,
-                    trailingTitle = if (detail != null && detailActiveShelf != null) detail.title else null,
-                    // Search has no large in-list header to hand the title back to —
-                    // the field takes that space — so its bar title is always up.
-                    scrolled = {
-                        when {
-                            // The page leads with its own large "Replay", so the bar
-                            // stays out of the way until that has been scrolled off.
-                            route == AppRoute.Replay -> replayScrolled
-                            route != null -> true
-                            detail != null && detailActiveShelf != null -> true
-                            detail != null -> detailScrolled
-                            selectedMoodGenre != null -> true
-                            else -> scrolled || selectedTab == TAB_SEARCH
-                        }
-                    },
-                    refreshing = currentFeed != null && currentFeed in refreshing,
-                    pullFraction = { currentPull?.distanceFraction ?: 0f },
-                    // The same step the back gesture takes — see [goBack] —
-                    // offered on anything pushed over a tab.
-                    onBack = when {
-                        route != null || detail != null || selectedMoodGenre != null -> goBack
-                        else -> null
-                    },
-                    modifier = Modifier.align(Alignment.TopCenter),
-                    // Only on the Search tab itself, not on anything pushed over it.
-                    accessory = if (
-                        selectedTab == TAB_SEARCH && route == null && detail == null && selectedMoodGenre == null
-                    ) {
-                        {
-                            // The search field lives up here in the bar, beside the
-                            // account photo, so it answers the nav bar's Search tap
-                            // itself: focus and keyboard, the way the page used to.
-                            val keyboard = LocalSoftwareKeyboardController.current
-                            LaunchedEffect(searchFocusRequested) {
-                                if (searchFocusRequested) {
-                                    searchFieldFocus.requestFocus()
-                                    keyboard?.show()
-                                    searchFocusRequested = false
-                                }
-                            }
-                            SearchField(
-                                query = query,
-                                onQueryChange = viewModel::onQueryChange,
-                                onSubmit = viewModel::submitSearch,
-                                focusRequester = searchFieldFocus,
-                                placeholder = org.jetbrains.compose.resources.stringResource(
-                                    if (searchSource == SearchSource.LIBRARY) {
-                                        SharedRes.string.search_library_hint
-                                    } else if (searchSource == SearchSource.ADDONS) {
-                                        SharedRes.string.search_addons_hint
-                                    } else {
-                                        SharedRes.string.search_hint
-                                    },
-                                ),
-                            )
-                        }
-                    } else null,
-                    actions = {
-                        // This is intentionally scoped to Listen together: the
-                        // round-trip time is meaningful while coordinating a
-                        // party, but would be noise in the rest of the app.
-                        if (route == AppRoute.ListenTogether) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier.padding(horizontal = 8.dp),
-                            ) {
-                                when (val state = partyServerStatus) {
-                                    is ServerConnectionState.CustomFallback -> {
-                                        Icon(
-                                            Icons.Rounded.CloudOff,
-                                            contentDescription = stringResource(R.string.listen_together_top_bar_fallback, stringResource(R.string.listen_together_ping, state.latencyMs)),
-                                            tint = MaterialTheme.colorScheme.error,
-                                            modifier = Modifier.size(14.dp),
-                                        )
-                                        Spacer(Modifier.width(4.dp))
-                                        Text(
-                                            text = stringResource(R.string.listen_together_ping, state.latencyMs),
-                                            style = MaterialTheme.typography.labelMedium,
-                                            color = MaterialTheme.colorScheme.error,
-                                            maxLines = 1,
-                                        )
-                                    }
-                                    is ServerConnectionState.CustomOnline -> {
-                                        Text(
-                                            text = stringResource(R.string.listen_together_ping, state.latencyMs),
-                                            style = MaterialTheme.typography.labelMedium,
-                                            color = MaterialTheme.colorScheme.onSurface,
-                                            maxLines = 1,
-                                        )
-                                    }
-                                    is ServerConnectionState.DefaultOnline -> {
-                                        Text(
-                                            text = stringResource(R.string.listen_together_ping, state.latencyMs),
-                                            style = MaterialTheme.typography.labelMedium,
-                                            color = MaterialTheme.colorScheme.onSurface,
-                                            maxLines = 1,
-                                        )
-                                    }
-                                    ServerConnectionState.Checking -> {
-                                        Text(
-                                            text = stringResource(R.string.listen_together_server_checking),
-                                            style = MaterialTheme.typography.labelMedium,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            maxLines = 1,
-                                        )
-                                    }
-                                    ServerConnectionState.Offline -> {
-                                        Text(
-                                            text = stringResource(R.string.listen_together_server_offline_dash),
-                                            style = MaterialTheme.typography.labelMedium,
-                                            color = MaterialTheme.colorScheme.error,
-                                            maxLines = 1,
-                                        )
+                        },
+                        refreshing = currentFeed != null && currentFeed in refreshing,
+                        pullFraction = { currentPull?.distanceFraction ?: 0f },
+                        // The same step the back gesture takes — see [goBack] —
+                        // offered on anything pushed over a tab.
+                        onBack = when {
+                            route != null || detail != null || selectedMoodGenre != null -> goBack
+                            else -> null
+                        },
+                        modifier = Modifier.align(Alignment.TopCenter),
+                        // Only on the Search tab itself, not on anything pushed over it.
+                        accessory = if (
+                            selectedTab == TAB_SEARCH && route == null && detail == null && selectedMoodGenre == null
+                        ) {
+                            {
+                                // The search field lives up here in the bar, beside the
+                                // account photo, so it answers the nav bar's Search tap
+                                // itself: focus and keyboard, the way the page used to.
+                                val keyboard = LocalSoftwareKeyboardController.current
+                                LaunchedEffect(searchFocusRequested) {
+                                    if (searchFocusRequested) {
+                                        searchFieldFocus.requestFocus()
+                                        keyboard?.show()
+                                        searchFocusRequested = false
                                     }
                                 }
+                                SearchField(
+                                    query = query,
+                                    onQueryChange = viewModel::onQueryChange,
+                                    onSubmit = viewModel::submitSearch,
+                                    focusRequester = searchFieldFocus,
+                                    placeholder = org.jetbrains.compose.resources.stringResource(
+                                        if (searchSource == SearchSource.LIBRARY) {
+                                            SharedRes.string.search_library_hint
+                                        } else if (searchSource == SearchSource.ADDONS) {
+                                            SharedRes.string.search_addons_hint
+                                        } else {
+                                            SharedRes.string.search_hint
+                                        },
+                                    ),
+                                )
                             }
-                        }
-                        // Only worth surfacing where there's room for it and it won't
-                        // be mistaken for a per-page action — Home, at rest.
-                        if (route == null && detail == null && selectedTab == TAB_HOME) {
-                            updateNotice?.let { update ->
-                                IconButton(onClick = { showUpdateDialog = true }) {
-                                    Icon(
-                                        // An arrow rising out of a bar, not the
-                                        // little phone-with-an-arrow: at 24dp the
-                                        // handset outline is mush, and the glyph
-                                        // has to read as "newer version" rather
-                                        // than as "something about your device".
-                                        Icons.Rounded.Upgrade,
-                                        contentDescription = stringResource(R.string.update_available, update.version),
-                                        tint = MaterialTheme.colorScheme.primary,
-                                    )
-                                }
-                            }
-                        }
-                        // None on Settings or the pages opened from it: those are
-                        // about the account, and the photo would only reopen them.
-                        if (!(route != null && AppRoute.Settings in navigator)) {
-                            // Left of the account photo, and only on Library itself:
-                            // a history is a record of what was played, which reads
-                            // as that tab's business rather than every tab's.
-                            if (route == null && detail == null && selectedTab == TAB_LIBRARY) {
-                                IconButton(
-                                    onClick = {
-                                        navigator.push(AppRoute.History)
-                                        viewModel.loadHistory()
-                                    },
+                        } else null,
+                        heading = if (onLibraryTab) {
+                            { LibraryTabHeading(libraryTab) }
+                        } else null,
+                        pillActions = !onLibraryTab,
+                        actions = {
+                            // This is intentionally scoped to Listen together: the
+                            // round-trip time is meaningful while coordinating a
+                            // party, but would be noise in the rest of the app.
+                            if (route == AppRoute.ListenTogether) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier.padding(horizontal = 8.dp),
                                 ) {
-                                    Icon(
-                                        Icons.Rounded.History,
-                                        contentDescription = stringResource(R.string.listening_history),
-                                        tint = MaterialTheme.colorScheme.onSurface,
-                                    )
-                                }
-                            }
-                            // Left of the account photo, and only on a Library
-                            // "Show all" grid — the same control the Downloads
-                            // folder offers (see `LocalSearchField`), adapted to
-                            // the one thing a playlist or album card carries: a
-                            // title.
-                            if (route is AppRoute.LibraryShowAll) {
-                                Box {
-                                    IconButton(onClick = { librarySortMenuOpen = true }) {
-                                        Icon(
-                                            Icons.Rounded.Sort,
-                                            contentDescription = stringResource(R.string.sort_library),
-                                            tint = MaterialTheme.colorScheme.onSurface,
-                                        )
-                                    }
-                                    DropdownMenu(
-                                        expanded = librarySortMenuOpen,
-                                        onDismissRequest = { librarySortMenuOpen = false },
-                                    ) {
-                                        LibrarySort.entries.forEach { option ->
-                                            DropdownMenuItem(
-                                                text = { Text(option.localizedLabel()) },
-                                                trailingIcon = if (option == librarySort) {
-                                                    { Icon(Icons.Rounded.Check, contentDescription = null) }
-                                                } else null,
-                                                onClick = {
-                                                    AppSettings.setLibrarySort(option)
-                                                    librarySortMenuOpen = false
-                                                },
+                                    when (val state = partyServerStatus) {
+                                        is ServerConnectionState.CustomFallback -> {
+                                            Icon(
+                                                Icons.Rounded.CloudOff,
+                                                contentDescription = stringResource(R.string.listen_together_top_bar_fallback, stringResource(R.string.listen_together_ping, state.latencyMs)),
+                                                tint = MaterialTheme.colorScheme.error,
+                                                modifier = Modifier.size(14.dp),
+                                            )
+                                            Spacer(Modifier.width(4.dp))
+                                            Text(
+                                                text = stringResource(R.string.listen_together_ping, state.latencyMs),
+                                                style = MaterialTheme.typography.labelMedium,
+                                                color = MaterialTheme.colorScheme.error,
+                                                maxLines = 1,
+                                            )
+                                        }
+                                        is ServerConnectionState.CustomOnline -> {
+                                            Text(
+                                                text = stringResource(R.string.listen_together_ping, state.latencyMs),
+                                                style = MaterialTheme.typography.labelMedium,
+                                                color = MaterialTheme.colorScheme.onSurface,
+                                                maxLines = 1,
+                                            )
+                                        }
+                                        is ServerConnectionState.DefaultOnline -> {
+                                            Text(
+                                                text = stringResource(R.string.listen_together_ping, state.latencyMs),
+                                                style = MaterialTheme.typography.labelMedium,
+                                                color = MaterialTheme.colorScheme.onSurface,
+                                                maxLines = 1,
+                                            )
+                                        }
+                                        ServerConnectionState.Checking -> {
+                                            Text(
+                                                text = stringResource(R.string.listen_together_server_checking),
+                                                style = MaterialTheme.typography.labelMedium,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                maxLines = 1,
+                                            )
+                                        }
+                                        ServerConnectionState.Offline -> {
+                                            Text(
+                                                text = stringResource(R.string.listen_together_server_offline_dash),
+                                                style = MaterialTheme.typography.labelMedium,
+                                                color = MaterialTheme.colorScheme.error,
+                                                maxLines = 1,
                                             )
                                         }
                                     }
                                 }
                             }
-                            // Sort, only on an album or playlist page or a device
-                            // folder — an artist page has no single track list to
-                            // reorder. A folder's opens its own menu: its sort
-                            // orders, and list or grid for its tabs.
-                            //
-                            // Search and the overflow flank it, as the share and
-                            // "…" pair do on Apple Music's album page: the header
-                            // below is left with just the sleeve, the title and
-                            // Shuffle / Play / Add.
-                            if ((isReleaseDetail || isLocalDetail) && detail != null) {
-                                val releaseSongs = (detail.songs as? UiState.Success)?.data.orEmpty()
-                                if (releaseSongs.isNotEmpty()) {
-                                    IconButton(onClick = { detailSearching = !detailSearching }) {
+                            // Only worth surfacing where there's room for it and it won't
+                            // be mistaken for a per-page action — Home, at rest.
+                            if (route == null && detail == null && selectedTab == TAB_HOME) {
+                                updateNotice?.let { update ->
+                                    IconButton(onClick = { showUpdateDialog = true }) {
                                         Icon(
-                                            if (detailSearching) Icons.Rounded.Close else HelloMusicIcons.Search,
+                                            // An arrow rising out of a bar, not the
+                                            // little phone-with-an-arrow: at 24dp the
+                                            // handset outline is mush, and the glyph
+                                            // has to read as "newer version" rather
+                                            // than as "something about your device".
+                                            Icons.Rounded.Upgrade,
+                                            contentDescription = stringResource(R.string.update_available, update.version),
+                                            tint = MaterialTheme.colorScheme.primary,
+                                        )
+                                    }
+                                }
+                            }
+                            // None on Settings or the pages opened from it: those are
+                            // about the account, and the photo would only reopen them.
+                            if (!(route != null && AppRoute.Settings in navigator)) {
+                                // Left of the account photo, and only on a Library
+                                // "Show all" grid — the same control the Downloads
+                                // folder offers (see `LocalSearchField`), adapted to
+                                // the one thing a playlist or album card carries: a
+                                // title.
+                                if (route is AppRoute.LibraryShowAll) {
+                                    LibrarySortButton()
+                                }
+                                // Sort, only on an album or playlist page or a device
+                                // folder — an artist page has no single track list to
+                                // reorder. A folder's opens its own menu: its sort
+                                // orders, and list or grid for its tabs.
+                                //
+                                // Search and the overflow flank it, as the share and
+                                // "…" pair do on Apple Music's album page: the header
+                                // below is left with just the sleeve, the title and
+                                // Shuffle / Play / Add.
+                                if ((isReleaseDetail || isLocalDetail) && detail != null) {
+                                    val releaseSongs = (detail.songs as? UiState.Success)?.data.orEmpty()
+                                    if (releaseSongs.isNotEmpty()) {
+                                        IconButton(onClick = { detailSearching = !detailSearching }) {
+                                            Icon(
+                                                if (detailSearching) Icons.Rounded.Close else HelloMusicIcons.Search,
+                                                contentDescription = stringResource(
+                                                    if (detailSearching) R.string.close_search else R.string.search_this_list,
+                                                ),
+                                                tint = MaterialTheme.colorScheme.onSurface,
+                                            )
+                                        }
+                                    }
+                                    // The menu itself is [FrostedSortMenu], composed
+                                    // with the app's other frosted overlays further
+                                    // down — in the main hierarchy, where the haze
+                                    // can see the content it blurs.
+                                    IconButton(
+                                        onClick = { if (isLocalDetail) folderMenuOpen = true else songSortMenuOpen = true },
+                                    ) {
+                                        Icon(
+                                            Icons.Rounded.Sort,
                                             contentDescription = stringResource(
-                                                if (detailSearching) R.string.close_search else R.string.search_this_list,
+                                                if (isLocalDetail) R.string.sort_music else R.string.sort_songs,
                                             ),
                                             tint = MaterialTheme.colorScheme.onSurface,
                                         )
                                     }
-                                }
-                                // The menu itself is [FrostedSortMenu], composed
-                                // with the app's other frosted overlays further
-                                // down — in the main hierarchy, where the haze
-                                // can see the content it blurs.
-                                IconButton(
-                                    onClick = { if (isLocalDetail) folderMenuOpen = true else songSortMenuOpen = true },
-                                ) {
-                                    Icon(
-                                        Icons.Rounded.Sort,
-                                        contentDescription = stringResource(
-                                            if (isLocalDetail) R.string.sort_music else R.string.sort_songs,
-                                        ),
-                                        tint = MaterialTheme.colorScheme.onSurface,
-                                    )
-                                }
-                                if (isReleaseDetail && releaseSongs.isNotEmpty()) {
-                                    // The page's own tracks, in the order the page
-                                    // shows them, so the sheet has them already and
-                                    // Play, Shuffle and Open are the buttons beside
-                                    // the one that opened it rather than rows on it.
-                                    // Download lives in the sheet too — and the
-                                    // tracks arrive stamped with the album they came
-                                    // off, which is what the download record groups
-                                    // them under.
-                                    IconButton(
-                                        modifier = Modifier.menuAnchor(),
-                                        onClick = {
-                                            openBrowseMenu(BrowseTarget(
-                                                browseId = detail.browseId,
-                                                title = detail.title,
-                                                subtitle = detail.subtitle,
-                                                thumbnailUrl = detail.thumbnailUrl,
-                                                type = detail.type,
-                                                songs = releaseSongs.sortedForDetail(songSort).map { song ->
-                                                    if (detail.type == BrowseType.ALBUM) {
-                                                        song.copy(albumName = song.albumName ?: detail.title)
-                                                    } else {
-                                                        song
-                                                    }
-                                                },
-                                                fromCard = false,
-                                                downloadId = downloadIdFor(detail.browseId),
-                                            ))
-                                        },
-                                    ) {
-                                        Icon(
-                                            Icons.Rounded.MoreHoriz,
-                                            contentDescription = stringResource(R.string.more),
-                                            tint = MaterialTheme.colorScheme.onSurface,
-                                        )
-                                    }
-                                }
-                            }
-                            // Left of the account photo, on an artist page: iOS's
-                            // share glyph, sending the artist's channel link — the
-                            // one YouTube Music itself shares for an artist.
-                            if (detail != null && !isLocalDetail && detail.type == BrowseType.ARTIST &&
-                                detailActiveShelf == null && detail.browseId.startsWith("UC")
-                            ) {
-                                IconButton(
-                                    onClick = {
-                                        val sendIntent = Intent(Intent.ACTION_SEND).apply {
-                                            type = "text/plain"
-                                            putExtra(
-                                                Intent.EXTRA_TEXT,
-                                                "https://music.youtube.com/channel/${detail.browseId}",
+                                    if (isReleaseDetail && releaseSongs.isNotEmpty()) {
+                                        // The page's own tracks, in the order the page
+                                        // shows them, so the sheet has them already and
+                                        // Play, Shuffle and Open are the buttons beside
+                                        // the one that opened it rather than rows on it.
+                                        // Download lives in the sheet too — and the
+                                        // tracks arrive stamped with the album they came
+                                        // off, which is what the download record groups
+                                        // them under.
+                                        IconButton(
+                                            modifier = Modifier.menuAnchor(),
+                                            onClick = {
+                                                openBrowseMenu(BrowseTarget(
+                                                    browseId = detail.browseId,
+                                                    title = detail.title,
+                                                    subtitle = detail.subtitle,
+                                                    thumbnailUrl = detail.thumbnailUrl,
+                                                    type = detail.type,
+                                                    songs = releaseSongs.sortedForDetail(songSort).map { song ->
+                                                        if (detail.type == BrowseType.ALBUM) {
+                                                            song.copy(albumName = song.albumName ?: detail.title)
+                                                        } else {
+                                                            song
+                                                        }
+                                                    },
+                                                    fromCard = false,
+                                                    downloadId = downloadIdFor(detail.browseId),
+                                                ))
+                                            },
+                                        ) {
+                                            Icon(
+                                                Icons.Rounded.MoreHoriz,
+                                                contentDescription = stringResource(R.string.more),
+                                                tint = MaterialTheme.colorScheme.onSurface,
                                             )
                                         }
-                                        context.startActivity(Intent.createChooser(sendIntent, detail.title))
-                                    },
-                                ) {
-                                    Icon(
-                                        Icons.Rounded.IosShare,
-                                        contentDescription = stringResource(R.string.share),
-                                        tint = MaterialTheme.colorScheme.onSurface,
-                                    )
+                                    }
                                 }
+                                // Left of the account photo, on an artist page: iOS's
+                                // share glyph, sending the artist's channel link — the
+                                // one YouTube Music itself shares for an artist — and
+                                // Pin, as artist cards have no menu of their own.
+                                if (detail != null && !isLocalDetail && detail.type == BrowseType.ARTIST &&
+                                    detailActiveShelf == null && detail.browseId.startsWith("UC")
+                                ) {
+                                    ArtistPageButtons(detail.browseId, detail.title, detail.thumbnailUrl, onNotice = showCapsuleNotice)
+                                }
+                                // Left of the account photo, and only there while
+                                // there is a batch to report on — see
+                                // [TopBarDownloadButton], which decides that for
+                                // itself rather than being told. Not on the page it
+                                // opens, where it would only lead back to itself.
+                                if (route != AppRoute.Downloads) {
+                                    TopBarDownloadButton(onClick = { navigator.push(AppRoute.Downloads) })
+                                }
+                                // Not on a release page, whose pill already carries
+                                // three of its own controls — Apple Music leaves the
+                                // profile off its album pages too.
+                                // Nor on the Library, whose ⋮ has it.
+                                if (onLibraryTab) {
+                                    LibraryTabButtons(libraryTab, libraryActions, hazeState)
+                                } else if (!isReleaseDetail) TopBarAccountButton(
+                                    account = account,
+                                    onClick = {
+                                        accountMenuAnchor = MenuAnchor.consume()
+                                        if (signedIn) viewModel.loadChannels()
+                                        showAccountSelector = true
+                                    },
+                                    onSwipeProfile = { forward -> viewModel.stepProfile(forward) },
+                                )
                             }
-                            // Left of the account photo, and only there while
-                            // there is a batch to report on — see
-                            // [TopBarDownloadButton], which decides that for
-                            // itself rather than being told. Not on the page it
-                            // opens, where it would only lead back to itself.
-                            if (route != AppRoute.Downloads) {
-                                TopBarDownloadButton(onClick = { navigator.push(AppRoute.Downloads) })
-                            }
-                            // Not on a release page, whose pill already carries
-                            // three of its own controls — Apple Music leaves the
-                            // profile off its album pages too.
-                            if (!isReleaseDetail) TopBarAccountButton(
-                                account = account,
-                                onClick = {
-                                    accountMenuAnchor = MenuAnchor.consume()
-                                    if (signedIn) viewModel.loadChannels()
-                                    showAccountSelector = true
-                                },
-                                onSwipeProfile = { forward -> viewModel.stepProfile(forward) },
-                            )
-                        }
-                    },
-                )
+                        },
+                    )
+                }
 
                 // Drawn before the bars so their own glass reads on top of it.
                 BottomFadeScrim(
@@ -4423,72 +4452,36 @@ private fun HelloMusicApp(
                     haptics.play(Haptic.Select)
                     scrollJob?.cancel()
                     scrollJob = scrollScope.launch {
-                        currentListState.scrollToTopEased()
+                        when (val list = currentListState) {
+                            is LazyListState -> list.scrollToTopEased()
+                            is LazyGridState -> list.scrollToTopEased()
+                        }
                     }
                 }
 
                 val miniArtwork = rememberMiniAutoMixArtwork(player.song, player.queue, player.queueIndex)
-                if (glassActive) Column(
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .widthIn(max = FLOATING_BAR_MAX_WIDTH)
-                        .fillMaxWidth()
-                        .onSizeChanged { floatingBarsHeight.intValue = it.height },
-                ) {
-                    QueueActionNoticeHost(queueNotice)
-                    // Liquid glass replaces the two stacked bars with the single
-                    // component they are stacked to imitate: the now playing
-                    // controls dock into the tab bar rather than riding above it,
-                    // and the pair folds together on scroll. See [GlassNavBar].
-                    GlassNavBar(
-                        tabs = tabs,
-                        selectedIndex = selectedTab,
-                        onTabSelected = onTabSelected,
-                        scrollConnection = navBarScroll,
-                        song = player.song,
-                        isPlaying = player.isPlaying,
-                        isLoading = playPauseBusy,
-                        animationsActive = !showNowPlaying,
-                        onPlayPause = {
-                            togglePlayPause()
-                        },
-                        onNext = { controller?.seekToNextMediaItem() },
-                        onPrevious = { controller?.seekToPrevious() },
-                        onExpand = if (reducePlayerMotion) {
-                            { showNowPlaying = true }
-                        } else {
-                            playerSheetMotion::open
-                        },
-                        controlsLocked = controlsLocked,
-                        onBlockedControl = showHostOnlyNotice,
-                        dock = activeDock,
-                        pull = playerSheetMotion.takeIf { !reducePlayerMotion },
-                        modifier = Modifier.fillMaxWidth(),
-                        onActiveTabTap = onActiveTabTap,
-                        autoMixArtwork = miniArtwork,
-                    )
-                } else Column(
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        // Capped and centred rather than run to the page's edges
-                        // — see [FLOATING_BAR_MAX_WIDTH]. It sits on the Column
-                        // rather than on each bar so the two are held to the same
-                        // width and keep the shared left and right edge they have
-                        // on a phone. Before fillMaxWidth, so the fill has
-                        // already been bounded by the time it is applied.
-                        .widthIn(max = FLOATING_BAR_MAX_WIDTH)
-                        .fillMaxWidth()
-                        .onSizeChanged { floatingBarsHeight.intValue = it.height },
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    QueueActionNoticeHost(queueNotice)
-                    player.song?.let { song ->
-                        MiniPlayer(
-                            song = song,
+                run {
+                    if (glassActive) Column(
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .widthIn(max = FLOATING_BAR_MAX_WIDTH)
+                            .fillMaxWidth()
+                            .onSizeChanged { floatingBarsHeight.intValue = it.height },
+                    ) {
+                        QueueActionNoticeHost(queueNotice)
+                        // Liquid glass replaces the two stacked bars with the single
+                        // component they are stacked to imitate: the now playing
+                        // controls dock into the tab bar rather than riding above it,
+                        // and the pair folds together on scroll. See [GlassNavBar].
+                        GlassNavBar(
+                            tabs = tabs,
+                            selectedIndex = selectedTab,
+                            onTabSelected = onTabSelected,
+                            scrollConnection = navBarScroll,
+                            song = player.song,
                             isPlaying = player.isPlaying,
                             isLoading = playPauseBusy,
                             animationsActive = !showNowPlaying,
-                            hazeState = hazeState,
                             onPlayPause = {
                                 togglePlayPause()
                             },
@@ -4504,17 +4497,59 @@ private fun HelloMusicApp(
                             dock = activeDock,
                             pull = playerSheetMotion.takeIf { !reducePlayerMotion },
                             modifier = Modifier.fillMaxWidth(),
+                            onActiveTabTap = onActiveTabTap,
                             autoMixArtwork = miniArtwork,
                         )
-                        Spacer(Modifier.height(8.dp))
+                    } else Column(
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            // Capped and centred rather than run to the page's edges
+                            // — see [FLOATING_BAR_MAX_WIDTH]. It sits on the Column
+                            // rather than on each bar so the two are held to the same
+                            // width and keep the shared left and right edge they have
+                            // on a phone. Before fillMaxWidth, so the fill has
+                            // already been bounded by the time it is applied.
+                            .widthIn(max = FLOATING_BAR_MAX_WIDTH)
+                            .fillMaxWidth()
+                            .onSizeChanged { floatingBarsHeight.intValue = it.height },
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        QueueActionNoticeHost(queueNotice)
+                        player.song?.let { song ->
+                            MiniPlayer(
+                                song = song,
+                                isPlaying = player.isPlaying,
+                                isLoading = playPauseBusy,
+                                animationsActive = !showNowPlaying,
+                                hazeState = hazeState,
+                                onPlayPause = {
+                                    togglePlayPause()
+                                },
+                                onNext = { controller?.seekToNextMediaItem() },
+                                onPrevious = { controller?.seekToPrevious() },
+                                onExpand = if (reducePlayerMotion) {
+                                    { showNowPlaying = true }
+                                } else {
+                                    playerSheetMotion::open
+                                },
+                                controlsLocked = controlsLocked,
+                                onBlockedControl = showHostOnlyNotice,
+                                dock = activeDock,
+                                pull = playerSheetMotion.takeIf { !reducePlayerMotion },
+                                modifier = Modifier.fillMaxWidth(),
+                                autoMixArtwork = miniArtwork,
+                            )
+                            Spacer(Modifier.height(8.dp))
+                        }
+                        FloatingBottomBar(
+                            tabs = tabs,
+                            selectedIndex = selectedTab,
+                            hazeState = hazeState,
+                            onTabSelected = onTabSelected,
+                            modifier = Modifier.playerDockTabs(activeDock),
+                            onActiveTabTap = onActiveTabTap,
+                        )
                     }
-                    FloatingBottomBar(
-                        tabs = tabs,
-                        selectedIndex = selectedTab,
-                        hazeState = hazeState,
-                        onTabSelected = onTabSelected,
-                        onActiveTabTap = onActiveTabTap,
-                    )
                 }
             }
 
@@ -4529,7 +4564,8 @@ private fun HelloMusicApp(
         Isolated {
             val pageMenuUp =
                 (songActions != null && songMenuOrigin == null && !(menuFromPlayer && playerRaised)) ||
-                    (browseActions != null && browseMenuOrigin == null && !browseRenameInSheet)
+                    (browseActions != null && browseMenuOrigin == null && !browseRenameInSheet) ||
+                    libraryTab.menuOpen
             LaunchedEffect(pageMenuUp, reduceDynamicBlur) {
                 if (pageMenuUp && !reduceDynamicBlur && isGlassSupported()) {
                     pageBackdrop.capture()
@@ -4544,7 +4580,8 @@ private fun HelloMusicApp(
         // One body for every frame the track menu comes in: the panel hung off
         // a ⋮ or the player's ⋯, and the one a held row lifts into. Every
         // callback below is the same in each; only the frame differs.
-        val songMenuBody: @Composable (Song) -> Unit = { heldSong ->
+        // [asSheet] is the player's own ⋯, which opens [BottomRiseSheet].
+        val songMenuBody: @Composable (Song, Boolean) -> Unit = { heldSong, asSheet ->
             // Set by whoever opened it — see [menuFromPlayer]. It cannot be
             // read off the player's own visibility any more, because on a
             // tablet the player is visible whatever the menu was opened from.
@@ -4715,9 +4752,31 @@ private fun HelloMusicApp(
                 value = song.localUri == null &&
                     withContext(Dispatchers.IO) { AudioCache.holds(song.videoId) }
             }
+            val accountMenu by viewModel.songMenu.collectAsStateWithLifecycle()
+            val accountMenuLoading by viewModel.songMenuLoading.collectAsStateWithLifecycle()
+            val pinnedIds by LibraryPins.ids.collectAsStateWithLifecycle()
             SongActionsMenu(
                 song = song,
                 fromQueue = fromQueue,
+                asSheet = asSheet,
+                isPinned = song.videoId in pinnedIds,
+                // Stays open, like a rating: the row turns into its opposite.
+                onTogglePin = { togglePin(context, PinnedItem.of(song)) },
+                librarySaved = when {
+                    accountMenuLoading -> SongLibraryRow.LOADING
+                    accountMenu?.libraryToggleToken == null -> null
+                    accountMenu?.inLibrary == true -> SongLibraryRow.SAVED
+                    else -> SongLibraryRow.NOT_SAVED
+                },
+                onToggleLibrary = viewModel::toggleSongLibrary,
+                // The player opens its lyrics and starts the pick, so only for
+                // the track it is showing, and only once that has lyrics.
+                onShareLyrics = {
+                    songActions = null
+                    LyricsShareEntry.open()
+                }.takeIf {
+                    asSheet && lyricsShareAvailable && !lyrics.isNullOrEmpty() && song.videoId == player.song?.videoId
+                },
                 signedIn = signedIn,
                 likeStatus = likeStatusOf(song),
                 onPlayNext = { playNext(song); songActions = null },
@@ -4770,7 +4829,7 @@ private fun HelloMusicApp(
                         viewModel.removeFromPlaylist(it.browseId, song)
                     }
                 } ?: detail?.browseId
-                    ?.takeIf { !fromPlayer && song.localUri != null && OfflinePlaylists.isOfflinePlaylist(it) }
+                    ?.takeIf { !fromPlayer && OfflinePlaylists.isOfflinePlaylist(it) }
                     ?.let { id ->
                         {
                             songActions = null
@@ -5039,10 +5098,10 @@ private fun HelloMusicApp(
                             }
                         }
                         .guardSheetFromContentTouches(nowPlayingSheetState)
-                        // The sheet fills the window, so its height is the
-                        // whole of its travel: hidden sits that far down.
+                        // The sheet fills the window. Its travel ends at the mini
+                        // player where there is one — see [PlayerDock.sheetTravel].
                         .onSizeChanged {
-                            playerDock.sheetTravel = it.height.toFloat()
+                            playerDock.sheetHeight = it.height.toFloat()
                             playerSheetMotion.laidOut = true
                         },
                 ) {
@@ -5082,13 +5141,28 @@ private fun HelloMusicApp(
                         },
                     ) {
                         IosMenuPopover(
-                            item = songActions?.takeIf { songMenuOrigin == null && menuFromPlayer },
+                            item = songActions?.takeIf { songMenuOrigin == null && menuFromPlayer && menuFromQueue },
                             anchor = songMenuAnchor,
                             onDismiss = { songActions = null },
                             backdrop = if (playerLiveCanvas) livePlayerBackdrop else playerBackdrop,
                             hazeState = playerMenuHaze,
                         ) { song ->
-                            songMenuBody(song)
+                            songMenuBody(song, false)
+                        }
+                    }
+                    ProvideSongInfoOpener(
+                        onOpen = { target ->
+                            if (!AppSettings.reduceDynamicBlur.value && !playerLiveCanvas) playerBackdrop.capture()
+                            songActions = null
+                            songInfoOverlayTarget = target
+                        },
+                    ) {
+                        PlayerSongSheet(
+                            song = songActions?.takeIf { songMenuOrigin == null && menuFromPlayer && !menuFromQueue },
+                            onDismiss = { songActions = null },
+                            backdrop = if (playerLiveCanvas) livePlayerBackdrop else playerBackdrop,
+                        ) { song ->
+                            songMenuBody(song, true)
                         }
                     }
                     if (menuFromPlayer) {
@@ -5118,7 +5192,7 @@ private fun HelloMusicApp(
                             }
                         },
                     ) { song ->
-                        songMenuBody(song)
+                        songMenuBody(song, false)
                     }
                 }
             }
@@ -5200,7 +5274,7 @@ private fun HelloMusicApp(
                     }
                 },
             ) { song ->
-                songMenuBody(song)
+                songMenuBody(song, false)
             }
             // A tap on a ⋮ — or on the player's ⋯ while the player is part of the
             // page, as on a tablet — hangs the same menu off that button. While the
@@ -5218,13 +5292,34 @@ private fun HelloMusicApp(
                 },
             ) {
                 IosMenuPopover(
-                    item = songActions?.takeIf { songMenuOrigin == null && !(menuFromPlayer && playerRaised) },
+                    item = songActions?.takeIf {
+                        songMenuOrigin == null && (!menuFromPlayer || (menuFromQueue && !playerRaised))
+                    },
                     anchor = songMenuAnchor,
                     onDismiss = { songActions = null },
                     backdrop = pageBackdrop,
                     hazeState = hazeState,
                 ) { song ->
-                    songMenuBody(song)
+                    songMenuBody(song, false)
+                }
+            }
+            // The player's ⋯ where the player is part of the page: the same
+            // sheet, from the bottom of the window.
+            ProvideSongInfoOpener(
+                onOpen = { target ->
+                    if (!AppSettings.reduceDynamicBlur.value) pageBackdrop.capture()
+                    songActions = null
+                    songInfoOverlayTarget = target
+                },
+            ) {
+                PlayerSongSheet(
+                    song = songActions?.takeIf {
+                        songMenuOrigin == null && menuFromPlayer && !menuFromQueue && !playerRaised
+                    },
+                    onDismiss = { songActions = null },
+                    backdrop = pageBackdrop,
+                ) { song ->
+                    songMenuBody(song, true)
                 }
             }
             // A closed menu forgets where it was held and what it hung off, so
@@ -5385,11 +5480,10 @@ private fun HelloMusicApp(
             BackHandler { showSpotifyImportDialog = false }
             SpotifyImportAlert(
                 hazeState = hazeState,
-                signedIn = signedIn,
-                onImported = { title, privacy, songs ->
+                onImported = { title, songs ->
                     viewModel.createPlaylistWithVideoIds(
                         title,
-                        privacy,
+                        PlaylistPrivacy.PRIVATE,
                         songs.map { it.videoId },
                         songs,
                     ) { browseId, pTitle, savedLocally ->
@@ -5454,12 +5548,28 @@ private fun HelloMusicApp(
             // "local:all", …) are neither.
             val downloadable = remote ||
                 target.browseId?.startsWith("local:playlist:sp_local_") == true
-            val pinnedPlaylists by AppSettings.pinnedPlaylists.collectAsStateWithLifecycle()
+            val pinnedIds by LibraryPins.ids.collectAsStateWithLifecycle()
             // Device playlists and directories have nowhere on the Library
             // page to be pinned to that would still mean anything off-device.
-            val pinnableId = target.browseId?.takeIf {
-                target.type == BrowseType.PLAYLIST &&
-                    !it.startsWith(OfflinePlaylists.PREFIX) && !it.startsWith(LocalGroups.PREFIX)
+            val pin = target.browseId?.takeIf {
+                !it.startsWith(OfflinePlaylists.PREFIX) && !it.startsWith(LocalGroups.PREFIX) &&
+                    it != YtMusicRepository.LIBRARY_SONGS
+            }?.let { id ->
+                val kind = when (target.type) {
+                    BrowseType.PLAYLIST -> PinKind.PLAYLIST
+                    BrowseType.ALBUM -> PinKind.ALBUM
+                    BrowseType.ARTIST -> PinKind.ARTIST
+                    else -> null
+                }
+                kind?.let {
+                    PinnedItem(
+                        kind = it,
+                        id = id,
+                        title = target.title,
+                        subtitle = if (it == PinKind.ALBUM) InnertubeParser.artistFromSubtitle(target.subtitle) else "",
+                        thumbnailUrl = target.thumbnailUrl,
+                    )
+                }
             }
             // One of the offline player's own playlists, which are the user's
             // to rename and delete — all but Liked, which is the app's.
@@ -5565,20 +5675,10 @@ private fun HelloMusicApp(
                             browseActions = null
                         }
                     },
-                isPinned = pinnableId != null && pinnableId in pinnedPlaylists,
-                onTogglePin = pinnableId?.let { id ->
+                isPinned = pin != null && pin.id in pinnedIds,
+                onTogglePin = pin?.let {
                     {
-                        val nowPinned = AppSettings.togglePinnedPlaylist(id)
-                        if (!nowPinned && id !in pinnedPlaylists) {
-                            Toast.makeText(
-                                context,
-                                context.getString(
-                                    R.string.pinned_playlist_limit,
-                                    AppSettings.MAX_PINNED_PLAYLISTS,
-                                ),
-                                Toast.LENGTH_SHORT,
-                            ).show()
-                        }
+                        togglePin(context, it)
                         browseActions = null
                     }
                 },
@@ -5708,91 +5808,37 @@ private fun HelloMusicApp(
             }
         }
 
-        // ---- Welcome (once; under the sign-in WebView it can open) ----
-        // There from the first frame, so no way in; on the way out it drops
-        // like a dismissed sheet onto the app it was standing in front of.
-        AnimatedVisibility(
-            visibleState = onboardingShown,
-            enter = EnterTransition.None,
-            exit = slideOutVertically(
-                tween<IntOffset>(durationMillis = 560, easing = OnboardingDismissEasing),
-            ) { it },
-        ) {
-            OnboardingScreen(
-                signedIn = signedIn,
-                initialName = remember {
-                    ListenTogether.nickname().ifBlank { account?.name.orEmpty() }
-                },
-                onNameChosen = ListenTogether::setNickname,
-                onSignIn = { webSession = WebSessionMode.SIGN_IN },
-                onFinish = AppSettings::setOnboardingComplete,
-            )
-        }
+        LibraryTabMenus(libraryTab, viewModel, signedIn, libraryActions, pageBackdrop, hazeState)
 
-        // ---- Google sign-in (device account picker -> instant WebView MergeSession) ----
-        webSession?.let { mode ->
-            YtMusicSignInOverlay(
-                mode = mode,
-                initialCookie = if (mode == WebSessionMode.SWITCH_CHANNEL) {
-                    googleAccounts.firstOrNull { it.accountId == activeAccountId }?.cookie
-                } else null,
-                onClose = { webSession = null },
-                onCaptured = { session, onDone ->
-                    viewModel.onWebSession(session, mode) { accepted ->
-                        onDone(accepted)
-                        if (accepted) {
-                            webSession = null
-                            if (mode == WebSessionMode.SIGN_IN) {
-                                navigator.clear()
-                                selectedTab = TAB_LIBRARY
-                            }
-                        }
-                    }
-                },
-            )
-        }
+        HelloRootSessionOverlays(
+            onboardingShown = onboardingShown,
+            signedIn = signedIn,
+            accountName = account?.name.orEmpty(),
+            webSession = webSession,
+            initialSwitchCookie = googleAccounts.firstOrNull { it.accountId == activeAccountId }?.cookie,
+            viewModel = viewModel,
+            controller = controller,
+            showMyMomentsOverlay = showMyMomentsOverlay,
+            onDismissMyMoments = { showMyMomentsOverlay = false },
+            onWebSessionChange = { webSession = it },
+            onSignInSuccess = {
+                navigator.clear()
+                selectedTab = TAB_LIBRARY
+            },
+            onPlayMomentRadio = { song ->
+                playRadio(song, QueueSource("My Moments", PlaybackSourceType.BROWSE))
+            },
+        )
 
         // ---- Update available (held until the welcome is done) ----
         // A mandatory update keeps the popup up whatever was tapped before.
         if ((showUpdateDialog || updatePrompt?.mandatory == true) && onboardingComplete) {
             updateNotice?.let { update ->
-                UpdateAvailableDialog(
+                HelloUpdateDialogOverlay(
                     update = update,
-                    hazeState = hazeState,
-                    // A download in progress keeps running behind the closed
-                    // popup; the top bar's update icon reopens it onto
-                    // whatever state it reached.
-                    onRemindLater = {
-                        AppUpdateChecker.remindLater(update)
-                        showUpdateDialog = false
-                    },
-                    onClose = {
-                        AppUpdateChecker.dismiss(update)
-                        showUpdateDialog = false
-                    },
-                    onUpdateNow = {
-                        if (update.apkUrl != null) {
-                            installWhenReady = true
-                            when (val state = AppUpdateChecker.download.value) {
-                                is AppUpdateChecker.DownloadState.Ready -> {
-                                    installWhenReady = false
-                                    AppUpdateChecker.installApk(context, state.file)
-                                }
-                                is AppUpdateChecker.DownloadState.Downloading -> Unit
-                                else -> scope.launch { AppUpdateChecker.downloadApk(context) }
-                            }
-                        } else {
-                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(update.releaseUrl)))
-                        }
-                    },
-                    onCancelDownload = {
-                        installWhenReady = false
-                        AppUpdateChecker.cancelDownload()
-                    },
-                    onOpenReleasePage = {
-                        AppUpdateChecker.resetDownload()
-                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(update.releaseUrl)))
-                    },
+                    backdrop = pageBackdrop,
+                    onHideDialog = { showUpdateDialog = false },
+                    onInstallWhenReadyChange = { installWhenReady = it },
                 )
             }
         }
@@ -6161,22 +6207,6 @@ private fun HelloMusicApp(
             )
         }
 
-        if (confirmJioSaavn) {
-            ConfirmationAlert(
-                hazeState = hazeState,
-                title = stringResource(R.string.enable_jiosaavn),
-                description = stringResource(R.string.jiosaavn_mismatch_warning),
-                confirmLabel = stringResource(R.string.enable_anyway),
-                onConfirm = {
-                    SourceRegistry.configs.value
-                        .firstOrNull { it.kind == SourceKind.JIOSAAVN }
-                        ?.let { SourceRegistry.setEnabled(it.id, true) }
-                    confirmJioSaavn = false
-                },
-                onDismiss = { confirmJioSaavn = false },
-            )
-        }
-
         confirmBitPerfect?.let { mode ->
             ConfirmationAlert(
                 hazeState = hazeState,
@@ -6212,8 +6242,6 @@ private fun HelloMusicApp(
                 onDismiss = { confirmFixedVolume = false },
             )
         }
-
-        IslandPermissionAlert(hazeState)
 
         StartupPermissionsPrompt(hazeState)
 
@@ -6263,13 +6291,6 @@ private fun tween(durationMillis: Int) =
     androidx.compose.animation.core.tween<Float>(durationMillis)
 
 @Composable
-private fun LibrarySort.localizedLabel(): String = when (this) {
-    LibrarySort.DEFAULT -> stringResource(R.string.sort_default)
-    LibrarySort.TITLE_ASC -> stringResource(R.string.sort_title_ascending)
-    LibrarySort.TITLE_DESC -> stringResource(R.string.sort_title_descending)
-}
-
-@Composable
 private fun HelloMusicSecondaryOverlays(
     hazeState: HazeState,
     pageBackdrop: com.music.hellomusic.ui.components.backdrop.Backdrop,
@@ -6306,10 +6327,14 @@ private fun HelloMusicSecondaryOverlays(
 ) {
     if (showLyricsSources) {
         BackHandler(onBack = onDismissLyricsSources)
-        LyricsSourcesDialog(
-            hazeState = hazeState,
-            onDismiss = onDismissLyricsSources,
-        )
+        // This and the two language lists below are opened from Settings alone,
+        // so they are drawn in its colours.
+        SettingsTheme {
+            LyricsSourcesDialog(
+                hazeState = hazeState,
+                onDismiss = onDismissLyricsSources,
+            )
+        }
     }
 
     if (songSortMenuOpen) {
@@ -6392,18 +6417,22 @@ private fun HelloMusicSecondaryOverlays(
 
     if (showAppLanguage) {
         BackHandler(onBack = onDismissAppLanguage)
-        AppLanguageDialog(
-            hazeState = hazeState,
-            onDismiss = onDismissAppLanguage,
-        )
+        SettingsTheme {
+            AppLanguageDialog(
+                hazeState = hazeState,
+                onDismiss = onDismissAppLanguage,
+            )
+        }
     }
 
     if (showTranslationLanguage) {
         BackHandler(onBack = onDismissTranslationLanguage)
-        TranslationLanguageDialog(
-            hazeState = hazeState,
-            onDismiss = onDismissTranslationLanguage,
-        )
+        SettingsTheme {
+            TranslationLanguageDialog(
+                hazeState = hazeState,
+                onDismiss = onDismissTranslationLanguage,
+            )
+        }
     }
 }
 
@@ -6669,8 +6698,8 @@ private val DETAIL_TITLE_DROP = 320.dp
  */
 private val PLAYER_PULL_FLING_VELOCITY = 400.dp
 
-/** M3's own scrim strength, which the player's dim stands in for. */
-private const val PLAYER_SCRIM_ALPHA = 0.32f
+/** The dim behind the player once it is all the way up: black, as Apple Music's. */
+private const val PLAYER_SCRIM_ALPHA = 1f
 
 /**
  * [content] in a recompose scope of its own, so state read inside it
@@ -6703,6 +6732,12 @@ private const val TAB_EXPLORE = 1
 private const val TAB_RADIO = 2
 private const val TAB_LIBRARY = 3
 private const val TAB_SEARCH = 4
+
+/** As the list's below: near the top at once if it is far down, then the rest of the way eased. */
+private suspend fun LazyGridState.scrollToTopEased() {
+    if (firstVisibleItemIndex > FAR_LIST_THRESHOLD) scrollToItem(FAR_LIST_THRESHOLD)
+    animateScrollToItem(0)
+}
 
 /**
  * Smoothly scroll a LazyList back to the top with eased deceleration.
@@ -6752,3 +6787,156 @@ private suspend fun LazyListState.scrollToTopEased() {
 
 /** Safely converts a nullable Float to non-null, defaulting to 0f for null. */
 private fun Float?.orZero(): Float = this ?: 0f
+
+@Composable
+private fun HelloUpdateDialogOverlay(
+    update: AppUpdateChecker.UpdateInfo,
+    backdrop: com.music.hellomusic.ui.components.backdrop.backdrops.SnapshotBackdrop,
+    onHideDialog: () -> Unit,
+    onInstallWhenReadyChange: (Boolean) -> Unit,
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    UpdateAvailableDialog(
+        update = update,
+        backdrop = backdrop,
+        onRemindLater = {
+            AppUpdateChecker.remindLater(update)
+            onHideDialog()
+        },
+        onUpdateNow = {
+            if (update.apkUrl != null) {
+                onInstallWhenReadyChange(true)
+                when (val state = AppUpdateChecker.download.value) {
+                    is AppUpdateChecker.DownloadState.Ready -> {
+                        onInstallWhenReadyChange(false)
+                        AppUpdateChecker.installApk(context, state.file)
+                    }
+                    is AppUpdateChecker.DownloadState.Downloading -> Unit
+                    else -> scope.launch { AppUpdateChecker.downloadApk(context) }
+                }
+            } else {
+                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(update.releaseUrl)))
+            }
+        },
+        onCancelDownload = {
+            onInstallWhenReadyChange(false)
+            AppUpdateChecker.cancelDownload()
+        },
+        onOpenReleasePage = {
+            AppUpdateChecker.resetDownload()
+            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(update.releaseUrl)))
+        },
+    )
+}
+
+@Composable
+private fun HelloRootSessionOverlays(
+    onboardingShown: MutableTransitionState<Boolean>,
+    signedIn: Boolean,
+    accountName: String,
+    webSession: WebSessionMode?,
+    initialSwitchCookie: String?,
+    viewModel: MainViewModel,
+    controller: MediaController?,
+    showMyMomentsOverlay: Boolean,
+    onDismissMyMoments: () -> Unit,
+    onWebSessionChange: (WebSessionMode?) -> Unit,
+    onSignInSuccess: () -> Unit,
+    onPlayMomentRadio: (Song) -> Unit,
+) {
+    val scope = rememberCoroutineScope()
+    AnimatedVisibility(
+        visibleState = onboardingShown,
+        enter = EnterTransition.None,
+        exit = slideOutVertically(
+            tween<IntOffset>(durationMillis = 560, easing = OnboardingDismissEasing),
+        ) { it },
+    ) {
+        OnboardingScreen(
+            signedIn = signedIn,
+            initialName = remember {
+                ListenTogether.nickname().ifBlank { accountName }
+            },
+            initialLanguages = remember { AppSettings.musicLanguages.value },
+            onNameChosen = ListenTogether::setNickname,
+            onLanguagesChosen = { languages ->
+                AppSettings.setMusicLanguages(languages)
+                viewModel.loadHome()
+            },
+            onSignIn = { onWebSessionChange(WebSessionMode.SIGN_IN) },
+            onFinish = AppSettings::setOnboardingComplete,
+        )
+    }
+
+    webSession?.let { mode ->
+        YtMusicSignInOverlay(
+            mode = mode,
+            initialCookie = if (mode == WebSessionMode.SWITCH_CHANNEL) initialSwitchCookie else null,
+            onClose = { onWebSessionChange(null) },
+            onCaptured = { session, onDone ->
+                viewModel.onWebSession(session, mode) { accepted ->
+                    onDone(accepted)
+                    if (accepted) {
+                        onWebSessionChange(null)
+                        if (mode == WebSessionMode.SIGN_IN) onSignInSuccess()
+                    }
+                }
+            },
+        )
+    }
+
+    HelloMomentsOverlayHost(
+        currentSong = controller?.currentMediaItem?.toSong(),
+        getCurrentPositionMs = { controller?.currentPosition ?: 0L },
+        getCurrentDurationMs = { controller?.duration?.takeIf { it > 0L } ?: 0L },
+        isPlaying = { controller?.isPlaying == true },
+        onPlayMoment = { moment ->
+            val activeSong = controller?.currentMediaItem?.toSong()
+            if (activeSong?.videoId == moment.videoId) {
+                controller?.seekTo(moment.startMs)
+                controller?.play()
+            } else {
+                val targetSong = Song(
+                    videoId = moment.videoId,
+                    title = moment.songTitle,
+                    artist = moment.artist,
+                    thumbnailUrl = moment.thumbnailUrl,
+                    fromAutoplay = false,
+                )
+                onPlayMomentRadio(targetSong)
+                scope.launch {
+                    kotlinx.coroutines.delay(450L)
+                    controller?.seekTo(moment.startMs)
+                }
+            }
+        },
+        onSeekTo = { pos -> controller?.seekTo(pos) },
+        onPlay = { controller?.play() },
+        onPause = { controller?.pause() },
+        showMyMoments = showMyMomentsOverlay,
+        onDismissMyMoments = onDismissMyMoments,
+    )
+
+    HelloCinemaSheetHost(
+        onPlayCinemaSongs = { songs, cinemaSel, shuffle ->
+            val activeController = controller ?: return@HelloCinemaSheetHost
+            val ordered = if (shuffle) songs.shuffled() else songs
+            if (ordered.isEmpty()) return@HelloCinemaSheetHost
+            val label = "Hello Cinema · ${cinemaSel.summaryLabel()}"
+            val tagged = ordered.map {
+                it.copy(
+                    radioName = label,
+                    playbackSource = label,
+                    playbackSourceType = PlaybackSourceType.HOME,
+                    playbackSourceId = "hello_cinema:${cinemaSel.language.name}",
+                )
+            }
+            scope.launch {
+                activeController.beginRadioQueue()
+                activeController.playSongs(tagged, 0)
+                activeController.commitRadioQueue()
+            }
+        },
+    )
+}

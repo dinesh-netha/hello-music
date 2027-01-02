@@ -10,8 +10,9 @@ import androidx.media3.datasource.TransferListener
 import com.music.hellomusic.data.TrackLog
 import com.music.hellomusic.data.listentogether.ListenTogether
 import com.music.hellomusic.data.model.Song
-import com.music.hellomusic.data.settings.AppSettings
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
@@ -19,7 +20,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
 
 /**
- * "Prefer music-only version": a music video is heard as its catalogue song,
+ * Every song starts as audio: a music video is heard as its catalogue song,
  * and never starts as the video first.
  *
  * [PlaybackService] converts the playing row and the next one, so a blend into
@@ -42,23 +43,26 @@ object MusicOnlyPlayback {
     private const val TAG = "HelloMusic"
 
     /** How long a row waits for its audio version before playing the video's own audio. */
-    const val ANSWER_TIMEOUT_MS = 15_000L
+    const val ANSWER_TIMEOUT_MS = 6_000L
 
     /** The hold's own limit, past [ANSWER_TIMEOUT_MS]: nothing may wait on the service forever. */
     private const val HOLD_LIMIT_MS = ANSWER_TIMEOUT_MS + 5_000L
 
-    /** Videos the listener switched to by hand from the player, which stay videos. */
+    /** The video the listener switched to by hand, for as long as it is the one playing. */
     private val kept = MutableStateFlow<Set<String>>(emptySet())
 
     /** Videos playing as themselves for now, because no audio version was found. */
+    /** @see kept */
+    val handPicked: StateFlow<Set<String>> = kept.asStateFlow()
+
     private val settled = MutableStateFlow<Set<String>>(emptySet())
 
     /** Never in a party, where everyone hears the one cut — see [ListenTogether]. */
     fun isActive(): Boolean =
-        AppSettings.preferMusicOnly.value && !ListenTogether.state.value.inParty
+        !ListenTogether.state.value.inParty
 
-    /** Whether [videoId], a music video, shows its picture rather than its artwork. */
-    fun showsPicture(videoId: String): Boolean = !isActive() || videoId in kept.value
+    /** Whether [videoId], a music video, is playing as one because the listener switched to it. */
+    fun showsPicture(videoId: String): Boolean = videoId in kept.value
 
     /** Whether this playback URI is a music video still owed its answer. */
     fun holds(uri: Uri): Boolean {
@@ -85,21 +89,13 @@ object MusicOnlyPlayback {
     /** The listener switched away from [videoId] by hand. */
     fun letGo(videoId: String) = kept.update { it - videoId }
 
-    /** The setting changed, so nothing decided under the old value stands. */
-    fun reset() {
-        kept.value = emptySet()
-        settled.value = emptySet()
-    }
+    /** [videoId] is playing now: a video picked by hand before it is audio again when it next comes round. */
+    fun onPlaying(videoId: String?) = kept.update { picked -> picked.filterTo(HashSet()) { it == videoId } }
 
     private suspend fun awaitAnswer(videoId: String) {
         withTimeoutOrNull(HOLD_LIMIT_MS) {
-            combine(
-                AppSettings.preferMusicOnly,
-                ListenTogether.state,
-                kept,
-                settled,
-            ) { on, party, keptNow, settledNow ->
-                !on || party.inParty || videoId in keptNow || videoId in settledNow
+            combine(ListenTogether.state, kept, settled) { party, keptNow, settledNow ->
+                party.inParty || videoId in keptNow || videoId in settledNow
             }.first { it }
         }
     }
@@ -142,6 +138,8 @@ object MusicOnlyPlayback {
  */
 fun Song.asMusicOnlyOf(video: Song): Song = copy(
     isVideoOrigin = false,
+    // The release's own cover, always; the video's frame only when there is none.
+    thumbnailUrl = thumbnailUrl?.takeIf { it.isNotBlank() } ?: video.thumbnailUrl,
     queueTier = video.queueTier,
     queueEntryId = video.queueEntryId,
     radioName = video.radioName,

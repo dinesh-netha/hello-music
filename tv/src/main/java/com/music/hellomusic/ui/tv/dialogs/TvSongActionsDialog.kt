@@ -15,6 +15,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
+import androidx.compose.material.icons.automirrored.rounded.PlaylistPlay
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.Album
 import androidx.compose.material.icons.rounded.Check
@@ -23,7 +24,6 @@ import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Person
-import androidx.compose.material.icons.rounded.PlaylistPlay
 import androidx.compose.material.icons.rounded.Radio
 import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material3.Text
@@ -122,7 +122,7 @@ fun TvSongActionMenuDialog(
 
     when (sheet) {
         SongSheet.Playlist -> {
-            TvAddToPlaylistDialog(song = song, viewModel = viewModel, onDismiss = onDismiss)
+            TvAddToPlaylistDialog(songs = listOf(song), viewModel = viewModel, onDismiss = onDismiss)
             return
         }
         SongSheet.Sleep -> {
@@ -165,7 +165,7 @@ fun TvSongActionMenuDialog(
             item {
                 TvListRow(
                     title = "Play Last",
-                    trailingIcon = Icons.Rounded.PlaylistPlay,
+                    trailingIcon = Icons.AutoMirrored.Rounded.PlaylistPlay,
                     onClick = {
                         mediaController?.addMediaItem(song.toMediaItem())
                         onDismiss()
@@ -274,17 +274,21 @@ private suspend fun MediaController.startStation(song: Song) {
     commitRadioQueue()
 }
 
-/** Picks one of the account's playlists for the song, or names a new one for it. */
+/** Picks one of the account's playlists for the songs, or names a new one for them. */
 @Composable
 fun TvAddToPlaylistDialog(
-    song: Song,
+    songs: List<Song>,
     viewModel: MainViewModel,
     onDismiss: () -> Unit,
+    /** What's being added, for the message: the song, or the page the songs are from. */
+    label: String = songs.firstOrNull()?.title.orEmpty(),
+    /** What a new playlist would be called to begin with. */
+    suggestedName: String = "",
 ) {
     val playlists by viewModel.playlists.collectAsState()
     val loading by viewModel.playlistsLoading.collectAsState()
     var creating by remember { mutableStateOf(false) }
-    var name by remember { mutableStateOf("") }
+    var name by remember { mutableStateOf(suggestedName) }
     var result by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(Unit) { if (playlists.isEmpty()) viewModel.loadPlaylists() }
 
@@ -295,13 +299,19 @@ fun TvAddToPlaylistDialog(
         }
         creating -> TvDialog(
             title = "New Playlist",
-            message = "It will be private, with this song in it.",
+            message = if (songs.size == 1) "It will be private, with this song in it." else "It will be private, with these ${songs.size} songs in it.",
             onDismissRequest = { creating = false },
         ) {
             val create = {
                 if (name.isNotBlank()) {
-                    viewModel.createPlaylist(name.trim(), PlaylistPrivacy.PRIVATE, song)
-                    result = "Added to “${name.trim()}”"
+                    viewModel.createPlaylistWithVideoIds(
+                        title = name.trim(),
+                        privacy = PlaylistPrivacy.PRIVATE,
+                        videoIds = songs.map { it.videoId },
+                        songs = songs,
+                    ) { _, title, savedLocally ->
+                        result = if (savedLocally) "Saved “$title” on this TV" else "Added to “$title”"
+                    }
                 }
             }
             TvTextField(
@@ -318,7 +328,7 @@ fun TvAddToPlaylistDialog(
             Spacer(modifier = Modifier.size(6.dp))
             TvDialogButton(text = "Cancel", onClick = { creating = false })
         }
-        else -> TvDialog(title = "Add to Playlist", message = song.title, onDismissRequest = onDismiss) {
+        else -> TvDialog(title = "Add to Playlist", message = label, onDismissRequest = onDismiss) {
             LazyColumn(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -345,7 +355,7 @@ fun TvAddToPlaylistDialog(
                         title = playlist.title,
                         value = playlist.subtitle.takeIf { it.isNotBlank() },
                         onClick = {
-                            viewModel.addToPlaylists(listOf(playlist), song) { added, already, _ ->
+                            viewModel.addSongsToPlaylists(listOf(playlist), songs) { added, already, _ ->
                                 result = when {
                                     added > 0 -> "Added to “${playlist.title}”"
                                     already > 0 -> "Already in “${playlist.title}”"
@@ -394,6 +404,63 @@ fun TvSleepTimerDialog(onDismiss: () -> Unit) {
                     onClick = {
                         SleepTimer.cancel()
                         onDismiss()
+                    },
+                )
+            }
+        }
+    }
+}
+
+/** The actions on a whole album, playlist or mix. */
+@Composable
+internal fun TvCollectionMenu(
+    title: String,
+    subtitle: String,
+    songs: List<Song>,
+    viewModel: MainViewModel,
+    mediaController: MediaController?,
+    onOpenArtist: (() -> Unit)?,
+    onDismiss: () -> Unit,
+) {
+    var adding by remember { mutableStateOf(false) }
+    if (adding) {
+        TvAddToPlaylistDialog(songs = songs, viewModel = viewModel, label = title, suggestedName = title, onDismiss = onDismiss)
+        return
+    }
+    TvDialog(title = title, message = subtitle.ifBlank { null }, onDismissRequest = onDismiss) {
+        Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            TvListRow(
+                title = "Play Next",
+                trailingIcon = Icons.AutoMirrored.Rounded.QueueMusic,
+                enabled = songs.isNotEmpty(),
+                modifier = Modifier.tvInitialFocus(songs.isNotEmpty()),
+                onClick = {
+                    mediaController?.let { it.addMediaItems(it.currentMediaItemIndex + 1, songs.map { song -> song.toMediaItem() }) }
+                    onDismiss()
+                },
+            )
+            TvListRow(
+                title = "Play Last",
+                trailingIcon = Icons.AutoMirrored.Rounded.PlaylistPlay,
+                enabled = songs.isNotEmpty(),
+                onClick = {
+                    mediaController?.addMediaItems(songs.map { it.toMediaItem() })
+                    onDismiss()
+                },
+            )
+            TvListRow(
+                title = "Add to Playlist…",
+                trailingIcon = Icons.AutoMirrored.Rounded.PlaylistAdd,
+                enabled = songs.isNotEmpty(),
+                onClick = { adding = true },
+            )
+            if (onOpenArtist != null) {
+                TvListRow(
+                    title = "Go to Artist",
+                    trailingIcon = Icons.Rounded.Person,
+                    onClick = {
+                        onDismiss()
+                        onOpenArtist()
                     },
                 )
             }

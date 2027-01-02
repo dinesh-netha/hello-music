@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { ServerClock } from './clock';
 import { cleanCode, inviteUrl, parseInvite } from './invite';
 import { EMPTY_PLAYBACK, type PartyMember, type PartyQueue, type PartyTrack } from './models';
-import { autoplaySupplierId, detectSingleMove, partyQueueIndexOf, partyUpcomingAfter } from './queueReading';
+import { autoplaySupplierId, detectSingleMove, partyQueueIndexOf, partyUpcomingAfter, partyWindow } from './queueReading';
 
 // ServerClockTest.kt, case for case.
 describe('ServerClock', () => {
@@ -86,6 +86,23 @@ describe('party queue reading', () => {
     expect(detectSingleMove(['a', 'b', 'c', 'd'], ['a', 'c', 'd', 'b'])).toEqual({ fromIndex: 1, toIndex: 3, videoId: 'b' });
     expect(detectSingleMove(['a', 'b', 'c', 'd'], ['b', 'a', 'd', 'c'])).toBeNull();
     expect(detectSingleMove(['a', 'b'], ['a', 'b'])).toBeNull();
+  });
+});
+
+describe('party window', () => {
+  const row = (videoId: string, tier = 'user') => ({ videoId, tier });
+
+  it('sends the last played songs, not the whole session', () => {
+    const queue = Array.from({ length: 300 }, (_, i) => row(`t${i}`));
+    const { items, index } = partyWindow(queue, 250, 25);
+    expect(items).toHaveLength(20 + 1 + 25);
+    expect(items[index]!.videoId).toBe('t250');
+    expect(items[0]!.videoId).toBe('t230');
+  });
+
+  it('keeps a short queue whole and leaves the album’s own rows out of what comes next', () => {
+    const queue = [row('a'), row('b', 'context'), row('c', 'context'), row('d'), row('e', 'autoplay')];
+    expect(partyWindow(queue, 1, 25)).toEqual({ items: [queue[0], queue[1], queue[3], queue[4]], index: 1 });
   });
 });
 

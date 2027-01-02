@@ -425,18 +425,31 @@ object ReplaySync {
 
     private fun syncedDir(context: Context) = File(context.filesDir, SYNCED_DIR)
 
-    private fun synced(context: Context, month: String): StoredBucket? =
-        File(syncedDir(context), "$month.json").takeIf { it.exists() }
-            ?.let { runCatching { BucketMath.decode(it.readBytes()) }.getOrNull() }
+    private const val MAX_GUNZIP_BYTES = 16 * 1024 * 1024
+    private val MONTH_REGEX = Regex("^\\d{4}-(0[1-9]|1[0-2])$")
 
-    private fun syncedHash(context: Context, month: String): String? =
-        File(syncedDir(context), "$month.json").takeIf { it.exists() }?.let { BucketMath.hash(it.readBytes()) }
+    private fun requireValidMonth(month: String): String {
+        require(MONTH_REGEX.matches(month)) { "Invalid replay sync month: $month" }
+        return month
+    }
+
+    private fun synced(context: Context, month: String): StoredBucket? {
+        val safeMonth = MONTH_REGEX.takeIf { it.matches(month) }?.let { month } ?: return null
+        return File(syncedDir(context), "$safeMonth.json").takeIf { it.exists() }
+            ?.let { runCatching { BucketMath.decode(it.readBytes()) }.getOrNull() }
+    }
+
+    private fun syncedHash(context: Context, month: String): String? {
+        val safeMonth = MONTH_REGEX.takeIf { it.matches(month) }?.let { month } ?: return null
+        return File(syncedDir(context), "$safeMonth.json").takeIf { it.exists() }?.let { BucketMath.hash(it.readBytes()) }
+    }
 
     private fun writeSynced(context: Context, month: String, bytes: ByteArray) {
+        val safeMonth = requireValidMonth(month)
         val dir = syncedDir(context).apply { mkdirs() }
-        val temporary = File(dir, "$month.json.tmp")
+        val temporary = File(dir, "$safeMonth.json.tmp")
         temporary.writeBytes(bytes)
-        val file = File(dir, "$month.json")
+        val file = File(dir, "$safeMonth.json")
         if (!temporary.renameTo(file)) {
             file.delete()
             temporary.renameTo(file)
@@ -448,5 +461,17 @@ object ReplaySync {
     private fun gzip(bytes: ByteArray): ByteArray =
         ByteArrayOutputStream().also { out -> GZIPOutputStream(out).use { it.write(bytes) } }.toByteArray()
 
-    private fun gunzip(bytes: ByteArray): ByteArray = GZIPInputStream(bytes.inputStream()).use { it.readBytes() }
+    private fun gunzip(bytes: ByteArray): ByteArray = GZIPInputStream(bytes.inputStream()).use { input ->
+        val out = ByteArrayOutputStream()
+        val buffer = ByteArray(8192)
+        var total = 0
+        while (true) {
+            val read = input.read(buffer)
+            if (read == -1) break
+            total += read
+            check(total <= MAX_GUNZIP_BYTES) { "Decompressed replay payload exceeds limit" }
+            out.write(buffer, 0, read)
+        }
+        out.toByteArray()
+    }
 }

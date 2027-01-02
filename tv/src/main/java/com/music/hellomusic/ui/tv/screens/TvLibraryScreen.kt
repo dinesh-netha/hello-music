@@ -22,21 +22,19 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
-import androidx.media3.session.MediaController
-import com.music.hellomusic.data.model.BrowseType
 import com.music.hellomusic.data.model.HomeShelf
+import com.music.hellomusic.data.model.ShelfItem
 import com.music.hellomusic.data.model.Song
 import com.music.hellomusic.data.model.UiState
 import com.music.hellomusic.playback.PlayerState
-import com.music.hellomusic.playback.playSongs
 import com.music.hellomusic.ui.MainViewModel
+import com.music.hellomusic.ui.tv.LocalTvActions
 import com.music.hellomusic.ui.tv.components.TvActivityIndicator
 import com.music.hellomusic.ui.tv.components.TvButton
 import com.music.hellomusic.ui.tv.components.TvChromePinned
@@ -45,10 +43,8 @@ import com.music.hellomusic.ui.tv.components.TvErrorState
 import com.music.hellomusic.ui.tv.components.TvListRow
 import com.music.hellomusic.ui.tv.components.TvLockup
 import com.music.hellomusic.ui.tv.components.TvSongRow
-import com.music.hellomusic.ui.tv.dialogs.TvSongMenu
 import com.music.hellomusic.ui.tv.theme.TvDimensions
 import com.music.hellomusic.ui.tv.theme.TvGlass
-import kotlinx.coroutines.launch
 
 /** One entry in Library's sidebar. [key] survives the library reloading under it. */
 private sealed class LibraryCategory(val key: String, val title: String) {
@@ -66,10 +62,7 @@ private sealed class LibraryCategory(val key: String, val title: String) {
 @Composable
 fun TvLibraryScreen(
     viewModel: MainViewModel,
-    mediaController: MediaController?,
     playerState: PlayerState,
-    onNavigateToDetail: (browseId: String, title: String, subtitle: String, thumbnailUrl: String?, type: BrowseType) -> Unit,
-    onNavigateToNowPlaying: () -> Unit,
     onOpenAccount: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -77,8 +70,7 @@ fun TvLibraryScreen(
     val signedIn by viewModel.signedIn.collectAsState()
     val libraryState by viewModel.library.collectAsState()
     val library = (libraryState as? UiState.Success)?.data
-    val scope = rememberCoroutineScope()
-    var menuSong by remember { mutableStateOf<Song?>(null) }
+    val actions = LocalTvActions.current
 
     val categories = remember(library, signedIn) {
         buildList {
@@ -93,10 +85,7 @@ fun TvLibraryScreen(
     var selectedKey by rememberSaveable { mutableStateOf(LibraryCategory.RecentlyPlayed.key) }
     val selected = categories.firstOrNull { it.key == selectedKey } ?: categories.first()
 
-    val play: (List<Song>, Int) -> Unit = { songs, index ->
-        scope.launch { mediaController?.playSongs(songs, index) }
-        onNavigateToNowPlaying()
-    }
+    val play: (List<Song>, Int) -> Unit = { songs, index -> actions.play(songs, index, selected.title) }
 
     Row(
         modifier = modifier
@@ -113,7 +102,7 @@ fun TvLibraryScreen(
             items(categories, key = { it.key }) { category ->
                 TvListRow(
                     title = category.title,
-                    resting = if (category.key == selected.key) Color.White.copy(alpha = 0.12f) else Color.Transparent,
+                    resting = if (category.key == selected.key) TvGlass.Wash else Color.Transparent,
                     onFocused = { selectedKey = category.key },
                     onClick = { selectedKey = category.key },
                 )
@@ -123,7 +112,7 @@ fun TvLibraryScreen(
                     title = "Downloaded",
                     resting = Color.Transparent,
                     trailingIcon = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                    onClick = { onNavigateToDetail("local:downloads", "Downloaded", "", null, BrowseType.PLAYLIST) },
+                    onClick = { actions.openDetail("local:downloads", "Downloaded", "", null) },
                 )
             }
             item(key = "device") {
@@ -131,7 +120,7 @@ fun TvLibraryScreen(
                     title = "On This Device",
                     resting = Color.Transparent,
                     trailingIcon = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                    onClick = { onNavigateToDetail("local:all", "On This Device", "", null, BrowseType.PLAYLIST) },
+                    onClick = { actions.openDetail("local:all", "On This Device", "", null) },
                 )
             }
             if (!signedIn) {
@@ -156,27 +145,23 @@ fun TvLibraryScreen(
                     playingId = playerState.song?.videoId,
                     isPlaying = playerState.isPlaying,
                     onPlay = play,
-                    onSongMenu = { menuSong = it },
+                    onSongMenu = actions::songMenu,
                 )
                 LibraryCategory.Liked -> TvLibrarySongs(
                     songs = library?.likedSongs.orEmpty(),
                     playingId = playerState.song?.videoId,
                     isPlaying = playerState.isPlaying,
                     onPlay = play,
-                    onSongMenu = { menuSong = it },
+                    onSongMenu = actions::songMenu,
                 )
                 LibraryCategory.Songs -> TvLibrarySongs(
                     songs = library?.librarySongs.orEmpty(),
                     playingId = playerState.song?.videoId,
                     isPlaying = playerState.isPlaying,
                     onPlay = play,
-                    onSongMenu = { menuSong = it },
+                    onSongMenu = actions::songMenu,
                 )
-                is LibraryCategory.Collection -> TvLibraryGrid(
-                    shelf = selected.shelf,
-                    onPlaySong = { play(listOf(it), 0) },
-                    onNavigateToDetail = onNavigateToDetail,
-                )
+                is LibraryCategory.Collection -> TvLibraryGrid(shelf = selected.shelf, onOpen = { actions.openItem(it) })
             }
 
             if (signedIn && selected == LibraryCategory.RecentlyPlayed) {
@@ -186,16 +171,6 @@ fun TvLibraryScreen(
                 }
             }
         }
-    }
-
-    menuSong?.let { song ->
-        TvSongMenu(
-            song = song,
-            viewModel = viewModel,
-            mediaController = mediaController,
-            onNavigateToDetail = onNavigateToDetail,
-            onDismiss = { menuSong = null },
-        )
     }
 }
 
@@ -253,8 +228,7 @@ private fun TvLibrarySongs(
 @Composable
 private fun TvLibraryGrid(
     shelf: HomeShelf,
-    onPlaySong: (Song) -> Unit,
-    onNavigateToDetail: (browseId: String, title: String, subtitle: String, thumbnailUrl: String?, type: BrowseType) -> Unit,
+    onOpen: (ShelfItem) -> Unit,
 ) {
     LazyVerticalGrid(
         columns = GridCells.Adaptive(120.dp),
@@ -271,7 +245,7 @@ private fun TvLibraryGrid(
                 artworkUrl = item.thumbnailUrl,
                 circle = artist,
                 width = 120.dp,
-                onClick = { openShelfItem(item, onPlaySong, onNavigateToDetail) },
+                onClick = { onOpen(item) },
             )
         }
     }

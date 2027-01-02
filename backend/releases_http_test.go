@@ -106,7 +106,7 @@ func TestPublishReachesListeningApps(t *testing.T) {
 
 	body := `{"platform":"android","version":"1.0.1","title":"Premium Music Experience",
 		"features":["High-resolution album artwork","Improved lyrics synchronization"],
-		"downloadUrl":"https://example.com/HelloMusic-1.0.1.apk","versionCode":45,"mandatory":true,"publish":true}`
+		"downloadUrl":"https://example.com/HelloMusic-1.0.1.apk","versionCode":45,"sha256":"abababababababababababababababababababababababababababababababab","mandatory":true,"publish":true}`
 	if r := adminPost(t, srv, "/api/admin/releases", testAdminToken, body); r.StatusCode != http.StatusCreated {
 		t.Fatalf("publish: %d", r.StatusCode)
 	}

@@ -2,40 +2,21 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import type { Track } from '@/data/music/types';
 import { useYouTubeReady } from '@/data/music/queries';
 import { getLanguageOption, type LanguageId } from '@/state/language';
-import { onSongStarted } from './behaviour';
 import { collectEligible, createLatest } from './collect';
 import { HOME } from './config';
 import { finalCheck } from './eligibility';
 import { composeHome, homeLanguages, type HomeRow } from './home';
 import { languageResolver } from './languageResolver';
 import { moodCatalog } from './moodCatalog';
+import { homeSession, markShown } from './opening';
 import { profiles } from './profileStore';
 import { taste } from './taste';
 import { MOODS, type Mood, type SongFilter, type SongLanguage } from './types';
 import { specificLanguages } from './useRecommendedLists';
 
-const SHOWN_KEY = 'hellomusic:home-shown:v1';
-
-function readShown(): Map<string, number> {
-  try {
-    const raw = JSON.parse(localStorage.getItem(SHOWN_KEY) ?? '{}') as Record<string, number>;
-    const cutoff = Date.now() - HOME.avoidShownForMs;
-    return new Map(Object.entries(raw).filter(([, at]) => at > cutoff));
-  } catch {
-    return new Map();
-  }
-}
-
-function markShown(ids: readonly string[]): void {
-  const shown = readShown();
-  const now = Date.now();
-  for (const id of ids) if (!shown.has(id)) shown.set(id, now);
-  try {
-    localStorage.setItem(SHOWN_KEY, JSON.stringify(Object.fromEntries(shown)));
-  } catch {
-    // Home still works; it just can't avoid repeats tomorrow.
-  }
-}
+/** Outlives the page, so coming back to Home in the same opening shows the same songs. */
+let kept: { key: string; rows: HomeRow[] } | null = null;
+let harvestedKey: string | null = null;
 
 /** The listener's strongest moods, to harvest songs for. */
 function topMoods(limit: number): Mood[] {
@@ -82,10 +63,9 @@ export function usePersonalHome(selected: readonly LanguageId[]): PersonalHome {
   const scrollIdle = useScrollIdle();
   const latest = useRef(createLatest()).current;
 
-  /** Bumped on app open (mount), every 5 songs, and on a manual refresh. */
-  const [generation, setGeneration] = useState(0);
+  const session = useSyncExternalStore(homeSession.subscribe, homeSession.get);
+  const { generation } = session;
   const [harvesting, setHarvesting] = useState(false);
-  const shownAt = useRef(readShown());
   const [rows, setRows] = useState<HomeRow[] | null>(null);
   const pending = useRef<HomeRow[] | null>(null);
 
@@ -97,36 +77,37 @@ export function usePersonalHome(selected: readonly LanguageId[]): PersonalHome {
   );
   const languageKey = [...languages.keys()].join(',');
 
-  const refresh = useCallback(() => {
-    shownAt.current = readShown();
-    setGeneration((g) => g + 1);
-  }, []);
+  // This opening's moods, minus any the listener has turned away from.
+  const openingMoods = useMemo(() => {
+    const aff = taste.affinities().mood;
+    return session.styles.flatMap((s) => (s.mood && (aff.get(s.mood) ?? 0) >= 0 ? [s.mood] : []));
+  }, [session]);
 
-  // Every 5 songs played, Home is rebuilt (shown at the next scroll pause).
-  useEffect(
-    () =>
-      onSongStarted((count) => {
-        if (count % HOME.refreshEveryPlays === 0) refresh();
-      }),
-    [refresh],
-  );
-
-  // Harvest: confirm enough songs in each Home language (and the listener's moods).
+  // Harvest: confirm enough songs Home hasn't shown yet, in each Home language,
+  // from this opening's kinds of songs, the listener's moods and the charts.
   useEffect(() => {
+    const key = `${languageKey}|${generation}`;
     if (!ready || !languages.size) return;
+    if (harvestedKey === key) {
+      setHarvesting(false);
+      return;
+    }
     const isCurrent = latest.begin();
     setHarvesting(true);
-    const moods = topMoods(2);
+    const moods = [...new Set([...openingMoods, ...topMoods(2)])];
+    const stale = new Set(session.shownAt.keys());
     void (async () => {
       for (const [language, share] of languages) {
-        const q = getLanguageOption(language).queries;
+        const { label, queries: q } = getLanguageOption(language);
         await collectEligible({
           filter: { languages: [language], moods: [] },
           sources: [
-            ...moods.map((m) => moodCatalog.moodSource(m, [language])),
+            moodCatalog.searchSource(session.styles.map((s) => `${label} ${s.words} songs`)),
+            ...moods.map((m) => moodCatalog.moodSource(m, [language], session.opening)),
             moodCatalog.searchSource([q.madeForYou, q.popular, q.trending, q.discover]),
           ],
-          want: Math.ceil(HOME.totalSongs * share * 1.6),
+          want: Math.ceil(HOME.totalSongs * share * HOME.freshHomesReady),
+          stale,
           store: profiles,
           resolve: (tracks, opts) => languageResolver.resolve(tracks, opts),
           hidden: taste.hidden(),
@@ -136,6 +117,7 @@ export function usePersonalHome(selected: readonly LanguageId[]): PersonalHome {
         });
         if (!isCurrent()) return;
       }
+      harvestedKey = key;
     })().finally(() => {
       if (isCurrent()) setHarvesting(false);
     });
@@ -147,7 +129,14 @@ export function usePersonalHome(selected: readonly LanguageId[]): PersonalHome {
   // generations, rows only fill in while Home is still short of songs.
   const composed = useMemo(() => {
     if (!languages.size) return null;
-    return composeHome({ pool: profiles.all(), taste, selected: [...languages.keys()], shownAt: shownAt.current, now: Date.now() });
+    return composeHome({
+      pool: profiles.all(),
+      taste,
+      selected: [...languages.keys()],
+      shownAt: session.shownAt,
+      now: Date.now(),
+      openingMoods,
+    });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [languageKey, generation, storeVersion, harvesting]);
 
@@ -159,30 +148,34 @@ export function usePersonalHome(selected: readonly LanguageId[]): PersonalHome {
     }
     const key = `${languageKey}|${generation}`;
     const count = (r: HomeRow[] | null) => r?.reduce((n, row) => n + row.songs.length, 0) ?? 0;
-    // Other languages: the old rows go at once, whatever the scroll position.
-    if (committedKey.current?.split('|')[0] !== languageKey) {
+    const show = (next: HomeRow[]) => {
       committedKey.current = key;
       pending.current = null;
-      setRows(composed);
-      markShown(composed.flatMap((r) => r.songs.map((s) => s.id)));
+      kept = { key, rows: next };
+      setRows(next);
+      markShown(next.flatMap((r) => r.songs.map((s) => s.id)));
+    };
+    // Back on Home in the same opening: the songs that were there.
+    if (committedKey.current === null && kept?.key === key && kept.rows.length) {
+      committedKey.current = key;
+      setRows(kept.rows);
+      return;
+    }
+    // Other languages: the old rows go at once, whatever the scroll position.
+    if (committedKey.current?.split('|')[0] !== languageKey) {
+      show(composed);
       return;
     }
     const newGeneration = committedKey.current !== key;
     const stillFilling = count(rows) < HOME.totalSongs * 0.8 && count(composed) > count(rows);
     if (!newGeneration && !stillFilling) return;
-    const commit = () => {
-      committedKey.current = key;
-      setRows(composed);
-      markShown(composed.flatMap((r) => r.songs.map((s) => s.id)));
-      pending.current = null;
-    };
-    if (scrollIdle()) commit();
+    if (scrollIdle()) show(composed);
     else {
       pending.current = composed;
       const timer = setInterval(() => {
         if (scrollIdle() && pending.current === composed) {
           clearInterval(timer);
-          commit();
+          show(composed);
         }
       }, 300);
       return () => clearInterval(timer);
@@ -216,5 +209,5 @@ export function usePersonalHome(selected: readonly LanguageId[]): PersonalHome {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rows, tasteVersion, languageKey]);
 
-  return { rows: languages.size ? out ?? [] : null, loading: harvesting && !(out?.length ?? 0), refresh };
+  return { rows: languages.size ? out ?? [] : null, loading: harvesting && !(out?.length ?? 0), refresh: homeSession.refresh };
 }

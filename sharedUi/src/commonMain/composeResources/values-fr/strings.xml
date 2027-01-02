@@ -5,7 +5,6 @@
     <string name="analysis_refining">analysée, affinage…</string>
     <string name="audio_output">Audio output</string>
     <string name="audio_output_playing">Playing here</string>
-    <string name="audio_pipeline">Audio Pipeline</string>
     <string name="automix_analysis_status">Automix · cette chanson : %1$s · suivante : %2$s</string>
     <string name="automix_not_supported_video">Automix non pris en charge sur les morceaux vidéo</string>
     <string name="automix_stopped_in_party">Automix : arrêté pendant Écouter ensemble</string>
@@ -29,7 +28,10 @@
     <string name="downgraded_from">↓ depuis %1$s</string>
     <string name="drag_to_reorder">Glisser pour réorganiser</string>
     <string name="failed">Échec</string>
+    <string name="audio_info">Infos audio</string>
+    <string name="upgrading_audio_quality">Amélioration de la qualité</string>
     <string name="hi_res_lossless">Sans perte haute résolution</string>
+    <string name="high_efficiency">Haute efficacité</string>
     <string name="high_quality">Haute qualité</string>
     <string name="high_quality_upgrading">Haute qualité, amélioration en cours</string>
     <string name="increase_lyrics_offset">Increase lyrics offset</string>
@@ -82,6 +84,12 @@
     <string name="lyrics_offset">Lyrics offset</string>
     <string name="lyrics_offset_description">Positive values show lyrics later</string>
     <string name="lyrics_offset_reset">Reset</string>
+    <string name="lyrics_auto_timing">Synchronisation automatique</string>
+    <string name="lyrics_timing_off">Le décalage ci-dessous s’applique à tous les titres</string>
+    <string name="lyrics_timing_listening">Écoute du titre…</string>
+    <string name="lyrics_timing_matched">Synchronisées avec ce titre</string>
+    <string name="lyrics_timing_unsure">Pas de correspondance nette. Ajustez ci-dessous si besoin.</string>
+    <string name="lyrics_timing_by_hand">Réglées par vous pour ce titre</string>
     <string name="lyrics_provider_current">Source actuelle</string>
     <string name="lyrics_provider_fetching">Récupération des paroles…</string>
     <string name="lyrics_provider_found">Paroles trouvées · Touche pour les utiliser</string>
@@ -122,7 +130,6 @@
     <string name="translate_lyrics">Traduire les paroles</string>
     <string name="translating_lyrics_to">Traduction en %1$s…</string>
     <string name="up_next">À suivre</string>
-    <string name="upgrading_quality">Amélioration de la qualité</string>
     <string name="waiting">en attente</string>
     <string name="widget_next">Suivant</string>
     <string name="widget_previous">Précédent</string>
@@ -209,4 +216,13 @@
     <string name="queue_add_all_to_playlist">Tout ajouter à la playlist</string>
     <string name="mixes_yours">Vos mix</string>
     <string name="mixes_none">Pas encore de mix. Continuez à écouter et YouTube Music en créera pour vous.</string>
+    <string name="recently_added">Ajouts récents</string>
+    <string name="favorite_songs">Morceaux favoris</string>
+    <string name="pin_card_title">Épinglez vos incontournables</string>
+    <string name="pin_card_body">La musique de votre bibliothèque que vous épinglez apparaîtra ici.</string>
+    <string name="library_nothing_here">Rien ici pour l’instant</string>
+    <string name="move_earlier">Déplacer avant</string>
+    <string name="move_later">Déplacer après</string>
+    <string name="unpin">Désépingler</string>
+    <string name="close">Fermer</string>
 </resources>

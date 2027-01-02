@@ -1,9 +1,7 @@
 import java.util.Properties
-import java.io.FileInputStream
 
 plugins {
     id("com.android.application")
-    id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
     id("org.jetbrains.kotlin.plugin.serialization")
 }
@@ -23,16 +21,13 @@ val localProps = Properties().apply {
     val file = rootProject.file("local.properties")
     if (file.exists()) file.inputStream().use { load(it) }
 }
-val lastfmApiKey: String = (
-    localProps.getProperty("LASTFM_API_KEY")
-        ?: System.getenv("LASTFM_API_KEY")
-        ?: ""
-    ).trim()
-val lastfmSecret: String = (
-    localProps.getProperty("LASTFM_SECRET")
-        ?: System.getenv("LASTFM_SECRET")
-        ?: ""
-    ).trim()
+
+/** A build setting from local.properties, else the environment. A blank one, as CI writes for a missing secret, counts as unset. */
+fun setting(name: String, default: String = ""): String =
+    (localProps.getProperty(name)?.takeIf { it.isNotBlank() } ?: System.getenv(name)?.takeIf { it.isNotBlank() } ?: default).trim()
+
+val lastfmApiKey: String = setting("LASTFM_API_KEY")
+val lastfmSecret: String = setting("LASTFM_SECRET")
 
 /*
  * Where Listen Together's party server lives. Not a credential — it is a public
@@ -40,17 +35,12 @@ val lastfmSecret: String = (
  * deployment-specific rather than a property of the source, which is what puts
  * it here beside the others instead of in a constant.
  *
- * Empty is a supported state, not a broken build: the field below is only the
- * *default* the address box on the Listen Together screen starts with, and
- * anything typed there wins and persists. So a fresh checkout without this line
- * builds and runs, and simply asks for an address the first time somebody opens
- * the screen. See ListenTogether.DEFAULT_SERVER.
+ * This is only the *default* the address box on the Listen Together screen
+ * starts with; anything typed there wins and persists. Keep the fallback the
+ * same in app/ and tv/, or a phone and a TV start out on different servers and
+ * can't find each other's parties. See ListenTogether.DEFAULT_SERVER.
  */
-val listenTogetherServer: String = (
-    localProps.getProperty("LISTEN_TOGETHER_SERVER")
-        ?: System.getenv("LISTEN_TOGETHER_SERVER")
-        ?: "https://hellomusic-listen-together.onrender.com"
-    ).trim().trimEnd('/')
+val listenTogetherServer: String = setting("LISTEN_TOGETHER_SERVER", "https://hello-music-server.onrender.com").trimEnd('/')
 
 /*
  * Bump this by hand before cutting each sideloaded test build ("beta2",
@@ -90,8 +80,8 @@ android {
         // Haze falls back to a translucent scrim below that.
         minSdk = 26
         targetSdk = 36
-        versionCode = 43
-        versionName = "1.10.1"
+        versionCode = 44
+        versionName = "2.0.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
@@ -106,11 +96,12 @@ android {
         // TV has no addons; AddonAuth only reaches the compiler through the
         // shared phone sources, so it gets no server.
         buildConfigField("String", "ADDON_AUTH_URL", "\"\"")
+        // The phone's lyrics share compiles here too, but a TV has no Instagram.
+        buildConfigField("String", "FACEBOOK_APP_ID", "\"\"")
         // The TV app compiles the phone's AppUpdateChecker but has no release
-        // channel of its own yet: an empty platform keeps it from offering
+        // channel of its own yet: an empty repository keeps it from offering
         // the phone APK, which would fail to install over the TV app anyway.
-        buildConfigField("String", "UPDATE_SERVER_URL", "\"\"")
-        buildConfigField("String", "UPDATE_PLATFORM", "\"\"")
+        buildConfigField("String", "UPDATE_GITHUB_REPO", "\"\"")
         buildConfigField("int", "UPDATE_REMIND_HOURS", "24")
     }
 
@@ -135,12 +126,16 @@ android {
      */
     sourceSets {
         getByName("main") {
-            java.srcDir("../app/src/main/java")
-            res.srcDir("../app/src/main/res")
-            assets.srcDir("../app/src/main/assets")
-            jniLibs.srcDir("../app/src/main/jniLibs")
+            java.directories.add("../app/src/main/java")
+            kotlin.directories.add("../app/src/main/java")
+            res.directories.add("../app/src/main/res")
+            assets.directories.add("../app/src/main/assets")
+            jniLibs.directories.add("../app/src/main/jniLibs")
         }
-        getByName("debug") { java.srcDir("../app/src/debug/java") }
+        getByName("debug") {
+            java.directories.add("../app/src/debug/java")
+            kotlin.directories.add("../app/src/debug/java")
+        }
         // Created later by the "dev" flavor below, so picked up when it appears.
         configureEach { if (name == "dev") manifest.srcFile("src/dev/AndroidManifest.xml") }
     }
@@ -214,9 +209,11 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "../app/proguard-rules.pro"
             )
-            // Null without a keystore to sign with: fallback to debug signing
-            // so the release build is fully R8 optimized and directly installable.
-            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
+            // Null without a keystore to sign with, which leaves the APK unsigned
+            // and uninstallable. Never the debug key: anybody can sign an
+            // "update" to an app that carries it. `installDevBenchmark` is the
+            // R8 build to try on a device.
+            signingConfig = signingConfigs.findByName("release")
         }
         /*
          * The release build, installable next to the dev and prod apps: same R8,
@@ -252,6 +249,7 @@ android {
     buildFeatures {
         compose = true
         buildConfig = true
+        resValues = true
     }
     testOptions {
         unitTests {
@@ -262,8 +260,16 @@ android {
             // so a test of that layer fails on the logging rather than on the
             // logic it was written to check.
             isReturnDefaultValues = true
+            // The TV interface tests run real screens on Robolectric.
+            isIncludeAndroidResources = true
+            all { test ->
+                test.maxHeapSize = "3g"
+                // Where TvScreensTest writes its screenshots.
+                test.systemProperty("tv.screenshots", layout.buildDirectory.dir("tv-screenshots").get().asFile.path)
+            }
         }
     }
+    ndkVersion = "28.2.13676358"
 }
 
 kotlin {
@@ -286,7 +292,7 @@ kotlin {
  * the transitive dependencies it would otherwise have carried are declared by
  * hand in the dependencies block below, since dropping the module drops them too.
  */
-val newPipeExtractorRaw: Configuration by configurations.creating {
+val newPipeExtractorRaw: Configuration = configurations.create("newPipeExtractorRaw") {
     isTransitive = false
     isCanBeConsumed = false
 }
@@ -387,6 +393,8 @@ dependencies {
 
     // ---- Frosted glass / progressive blur (Telegram-style bars) ----
     implementation("dev.chrisbanes.haze:haze:1.3.1")
+    // The lock screen player's face unlock animation, which these shared sources draw.
+    implementation("com.airbnb.android:lottie:6.7.1")
     implementation("dev.chrisbanes.haze:haze-materials:1.3.1")
 
     // ---- QR encoding, for the party invite ----
@@ -441,7 +449,7 @@ dependencies {
     implementation("org.mozilla:rhino-engine:1.8.1")
 
     // ---- Auth/session storage ----
-    implementation("androidx.security:security-crypto:1.1.0-alpha06")
+    implementation("androidx.security:security-crypto:1.1.0")
 
     // ---- JS module execution: QuickJS VM for style source plugins ----
     // Held at InnerTubeX's version; the same VM runs QuickJsExecutor's module sources.
@@ -470,8 +478,14 @@ dependencies {
     // The TV compiles the phone's sources, which include
     // com.music.hellomusic.data.backup.DriveAuth; same dependency as the phone.
     implementation("com.google.android.gms:play-services-auth:21.3.0")
+    // The app's artist pages, compiled in here too, find the face in a photograph with it.
+    implementation("com.google.android.gms:play-services-mlkit-face-detection:17.1.0")
 
     testImplementation("junit:junit:4.13.2")
+    // The TV screens, driven by D-pad keys and drawn for real, off a device.
+    testImplementation("org.robolectric:robolectric:4.16")
+    testImplementation("androidx.compose.ui:ui-test-junit4:1.10.5")
+    debugImplementation("androidx.compose.ui:ui-test-manifest:1.10.5")
     // A real HTTP server for the addon tests. The addon protocol is entirely
     // "what does this app send, and what does it do with what comes back", and
     // a hand-rolled fake of the client would be a test of the fake. Pinned to

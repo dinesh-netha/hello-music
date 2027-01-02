@@ -85,16 +85,17 @@ object PeerListening {
      */
     fun putMonth(deviceId: String, name: String, updatedAt: Long, month: String, bytes: ByteArray, md5: String) {
         synchronized(lock) {
+            val safeMonth = requireValidMonth(month)
             val dir = dir(deviceId)
-            val file = File(dir, "$month.json")
-            val temporary = File(dir, "$month.json.tmp")
+            val file = File(dir, "$safeMonth.json")
+            val temporary = File(dir, "$safeMonth.json.tmp")
             temporary.writeBytes(bytes)
             if (!temporary.renameTo(file)) {
                 file.delete()
                 temporary.renameTo(file)
             }
             val index = readIndex(dir) ?: Peer(deviceId)
-            writeIndex(dir, index.copy(name = name, updatedAt = updatedAt, months = index.months + (month to md5)))
+            writeIndex(dir, index.copy(name = name, updatedAt = updatedAt, months = index.months + (safeMonth to md5)))
         }
     }
 
@@ -111,16 +112,20 @@ object PeerListening {
     fun removeMonth(deviceId: String, month: String) {
         synchronized(lock) {
             if (!ready) return
-            val dir = File(root, deviceId)
-            File(dir, "$month.json").delete()
-            readIndex(dir)?.let { writeIndex(dir, it.copy(months = it.months - month)) }
+            val safeMonth = requireValidMonth(month)
+            val dir = dir(deviceId, create = false)
+            if (!dir.exists()) return
+            File(dir, "$safeMonth.json").delete()
+            readIndex(dir)?.let { writeIndex(dir, it.copy(months = it.months - safeMonth)) }
         }
     }
 
     /** Forgets [deviceId] entirely — removed from Drive, or now this phone. */
     fun removeDevice(deviceId: String) {
         synchronized(lock) {
-            if (ready) File(root, deviceId).deleteRecursively()
+            if (!ready) return
+            val dir = dir(deviceId, create = false)
+            if (dir.exists()) dir.deleteRecursively()
         }
     }
 
@@ -131,11 +136,17 @@ object PeerListening {
         }
     }
 
-    private fun dir(deviceId: String): File {
+    private fun requireValidMonth(month: String): String {
+        require(Regex("^\\d{4}-(0[1-9]|1[0-2])$").matches(month)) { "Not a valid month: $month" }
+        return month
+    }
+
+    private fun dir(deviceId: String, create: Boolean = true): File {
         require(deviceId.isNotBlank() && deviceId.none { it == '/' || it == '\\' || it == '.' }) {
             "Not a device id: $deviceId"
         }
-        return File(root, deviceId).apply { mkdirs() }
+        val target = File(root, deviceId)
+        return if (create) target.apply { mkdirs() } else target
     }
 
     private fun readIndex(dir: File): Peer? {

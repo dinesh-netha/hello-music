@@ -3,6 +3,7 @@ package com.music.hellomusic.ui.components
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -24,35 +25,34 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import com.music.hellomusic.ui.haptics.Haptic
 import com.music.hellomusic.ui.haptics.rememberHaptics
+import kotlin.math.roundToInt
 
 /**
- * The iOS 26 switch: a wide green capsule and a white pill of a thumb, which
- * stretches a little toward where it is going while pressed.
+ * The app's switch: a blue capsule and a round white thumb, which stretches a
+ * little toward where it is going while pressed.
  *
  * Plain drawing only — a track, a thumb, a shadow. Every settings page has a
  * column of these, and anything heavier per switch is paid that many times
  * over on every scroll frame.
  *
  * It takes Material3's `Switch` call shape so a settings row adopts it by name
- * alone. [thumbContent] and [colors] are accepted and ignored: on is iOS green
- * whatever the theme's accent — the one place the platform keeps its own
- * colour, and the reason it reads as a switch.
+ * alone. [thumbContent] and [colors] are accepted and ignored: on is
+ * [SettingsBlue] whatever the theme's accent.
  *
  * A null [onCheckedChange] makes it a read-out, the way M3's does: the row
  * around it owns the tap.
  *
  * Interactive, it takes up M3's 48dp touch target around the drawn capsule, as
- * M3's does. The settings rows were spaced around that height — a sub-row has
- * no top padding of its own — and without it they close up on each other.
+ * M3's does. A settings row lets that overhang it — see [overhang] — so the
+ * target costs the row no height.
  *
  * It buzzes when [checked] flips rather than when it is tapped: most rows also
  * toggle from their own `onClick`, which never passes through here, and the
@@ -72,7 +72,7 @@ fun IosSwitch(
     val pressed by interaction.collectIsPressedAsState()
     val position by animateFloatAsState(
         targetValue = if (checked) 1f else 0f,
-        animationSpec = spring(dampingRatio = 0.78f, stiffness = 700f),
+        animationSpec = spring(dampingRatio = 0.82f, stiffness = 620f),
         label = "iosSwitchThumb",
     )
     val stretch by animateFloatAsState(
@@ -82,13 +82,13 @@ fun IosSwitch(
     )
     val track by animateColorAsState(
         targetValue = when {
-            checked && dark -> Color(0xFF30D158)
-            checked -> Color(0xFF34C759)
-            else -> Color(0xFF8E8E93).copy(alpha = if (dark) 0.36f else 0.22f)
+            checked -> SettingsBlue
+            dark -> Color(0xFF48484A)
+            else -> Color(0xFFDDDDE3)
         },
+        animationSpec = tween(240),
         label = "iosSwitchTrack",
     )
-    val ltr = LocalLayoutDirection.current == LayoutDirection.Ltr
 
     val haptics = rememberHaptics()
     // Skips the first run, so a switch scrolling into view stays quiet.
@@ -122,24 +122,25 @@ fun IosSwitch(
     ) {
         Box(
             Modifier
-                .graphicsLayer {
-                    val travel = (TrackWidth - ThumbWidth - ThumbPadding * 2).toPx()
-                    val x = ThumbPadding.toPx() + travel * position
-                    translationX = if (ltr) x else -x
-                    // Grows from the edge it is leaving, so the stretch reads
-                    // as reaching toward the other side.
-                    transformOrigin = TransformOrigin(if (checked == ltr) 1f else 0f, 0.5f)
-                    scaleX = stretch
+                // Stretched and moved in layout alone: the thumb widens into a
+                // capsule while held, always inside the track, and nothing
+                // recomposes on the way.
+                .layout { measurable, _ ->
+                    val padding = ThumbPadding.toPx()
+                    val width = ThumbSize.toPx() * stretch
+                    val placeable = measurable.measure(Constraints.fixed(width.roundToInt(), ThumbSize.roundToPx()))
+                    val travel = TrackWidth.toPx() - width - padding * 2
+                    layout(TrackWidth.roundToPx(), placeable.height) {
+                        placeable.placeRelative((padding + travel * position).roundToInt(), 0)
+                    }
                 }
-                .size(ThumbWidth, ThumbHeight)
                 .shadow(2.dp, CircleShape)
                 .background(Color.White, CircleShape),
         )
     }
 }
 
-private val TrackWidth = 64.dp
-private val TrackHeight = 28.dp
-private val ThumbWidth = 40.dp
-private val ThumbHeight = 24.dp
-private val ThumbPadding = 2.dp
+private val TrackWidth = 50.dp
+private val TrackHeight = 30.dp
+private val ThumbSize = 24.dp
+private val ThumbPadding = 3.dp

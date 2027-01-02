@@ -219,7 +219,7 @@ fun PlayerDrawer(
                 .playerMenuSurface(
                     shape = DRAWER_SHAPE,
                     hazeState = hazeState,
-                    slabAlpha = if (lightFrost) 0.72f else com.music.hellomusic.ui.components.MENU_FROST_ALPHA,
+                    slabAlpha = if (lightFrost) 0.78f else com.music.hellomusic.ui.components.MENU_FROST_ALPHA,
                     fill = if (lightFrost) MenuFrostWhite else MenuFrostDark,
                 )
                 .then(

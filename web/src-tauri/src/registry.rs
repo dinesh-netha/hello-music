@@ -13,6 +13,7 @@ pub struct NativeHostRegistration {
     pub extension_ids: Vec<String>,
 }
 
+#[cfg(windows)]
 const CHROMIUM_REGISTRY_ROOTS: &[&str] = &[
     r"Software\Google\Chrome\NativeMessagingHosts",
     r"Software\Chromium\NativeMessagingHosts",

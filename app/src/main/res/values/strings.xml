@@ -283,7 +283,6 @@
     <string name="appearance">Appearance</string>
     <string name="storage">Storage</string>
     <string name="your_data">Backup and Restore</string>
-    <string name="miscellaneous">Miscellaneous</string>
     <string name="lossless_hq_audio">Lossless / HQ Audio</string>
     <string name="on_wifi">On Wi-Fi</string>
     <string name="on_mobile_data">On mobile data</string>
@@ -291,7 +290,7 @@
     <string name="blocking">Blocking</string>
     <string name="crossfade">Crossfade</string>
     <string name="crossfade_subtitle">Blends one track into the next</string>
-    <string name="automix">Automix [BETA]</string>
+    <string name="automix">Automix</string>
     <string name="automix_art_transition">Art transition</string>
     <string name="automix_art_transition_subtitle">Smoothly blends cover art between tracks during AutoMix.</string>
     <string name="automix_mini_art_transition">Mini-player art transition</string>
@@ -316,8 +315,6 @@
     <string name="hide_home_moods">Hide Find Your Mood</string>
     <string name="square_video_thumbnails">Square video thumbnails</string>
     <string name="square_video_thumbnails_subtitle">Show music videos as squares everywhere, including the player</string>
-    <string name="prefer_music_only">Prefer music-only version</string>
-    <string name="prefer_music_only_subtitle">Music videos play as their audio version, and the next track in the queue is converted ahead of time so Automix and crossfade work</string>
     <string name="smart_version_alignment">Smart audio alignment</string>
     <string name="smart_version_alignment_subtitle">Analyze audio waveforms to match the exact corresponding playback moment</string>
     <string name="equalizer">Equalizer</string>
@@ -436,11 +433,10 @@
     <string name="clear_song_cache_subtitle">Frees space used by downloaded audio</string>
     <string name="clear_image_cache">Clear image cache</string>
     <string name="clear_image_cache_subtitle">Frees space used by album artwork</string>
-    <string name="play_next_on_swipe">Play next on swipe</string>
     <string name="dont_repeat_songs">Don’t repeat songs in current session</string>
     <string name="stop_music_on_close">Stop music on close from recents</string>
     <string name="stop_music_on_close_subtitle">Stops playback when swiped away from recent apps</string>
-    <string name="dynamic_island" translatable="false">Dynamic Island</string>
+    <string name="dynamic_island" translatable="false">Dynamic Island [BETA]</string>
     <string name="dynamic_island_subtitle">The playing song around your front camera, over every app</string>
     <string name="dynamic_island_needs_permission">Needs permission to display over other apps. Tap to allow it</string>
     <string name="dynamic_island_in_app">Show inside Hello Music</string>
@@ -462,7 +458,6 @@
     <string name="low">Low</string>
     <string name="medium">Medium</string>
     <string name="high">High</string>
-    <string name="standard">Standard</string>
     <string name="lossless">Lossless</string>
     <string name="system">System</string>
     <string name="light">Light</string>
@@ -503,7 +498,6 @@
     <string name="after_this_song">After this song</string>
     <string name="always_on">Always on</string>
     <string name="api_token">API token</string>
-    <string name="audio_quality_connection">While on %1$s</string>
     <string name="back_in_future_version">Back in a future version</string>
     <string name="buttons">Buttons</string>
     <string name="clear_name">Clear name</string>
@@ -592,7 +586,6 @@
     <string name="mobile_data">Mobile data</string>
     <string name="couldnt_load_tracks">Could not load these tracks</string>
     <string name="wifi_only_download_refusal">Downloads are limited to Wi-Fi. Turn that off in Settings to use mobile data.</string>
-    <string name="pinned_playlist_limit">Only %1$d playlists can be pinned</string>
     <string name="downloaded_playlist">Downloaded playlist</string>
     <string name="library_sign_in_description">Sign in to your Google account to see your liked songs, playlists, and YouTube Music history.</string>
     <string name="downloads_progress">Downloads · %1$d%%</string>
@@ -718,8 +711,6 @@
     <string name="preview">Preview</string>
     <string name="prioritize_syllable_lyrics">Prioritize syllable lyrics</string>
     <string name="prioritize_syllable_lyrics_subtitle">Keep searching past a line-synced match for word-by-word lyrics</string>
-    <string name="quality_hourly">%1$s · %2$s</string>
-    <string name="quality_per_track">%1$s · %2$s per track</string>
     <string name="queued">Queued</string>
     <string name="remove">Remove</string>
     <string name="remove_from_liked">Remove from Liked Music</string>
@@ -759,9 +750,6 @@
     <string name="sources_order_footer">If a source does not have a track or cannot be reached, Hello Music tries the next one. Sources above YouTube can replace its recording when they return a better version.</string>
     <string name="sources_order_header">Sources, tried in this order</string>
     <string name="sources_quality_capped">This connection is set below High quality, so streams are transcoded to fit that limit. Downloads are unaffected.</string>
-    <string name="jiosaavn_mismatch_warning">May match the wrong version of a song. Enable at your own risk.</string>
-    <string name="enable_jiosaavn">Enable JioSaavn?</string>
-    <string name="enable_anyway">Enable anyway</string>
     <string name="sources_subtitle">Where audio comes from and the order used</string>
     <string name="source_matching">Source matching</string>
     <string name="upgrade_length_slack">Track length tolerance</string>
@@ -812,9 +800,10 @@
     <string name="hours_minutes_short">%1$dh %2$dm</string>
     <string name="listen_most_around">You listen most around %1$s.</string>
     <string name="lyrics_share_title">Share lyrics</string>
-    <string name="lyrics_share_description">The lines you picked, laid out on a card with the cover.</string>
-    <string name="lyrics_share_story">Convert to story</string>
-    <string name="lyrics_share_story_revert">Convert to card</string>
+    <string name="lyrics_share_format_story">Story</string>
+    <string name="lyrics_share_format_card">Card</string>
+    <string name="lyrics_share_instagram">Share to Instagram Stories</string>
+    <string name="lyrics_share_no_instagram">Instagram isn\'t available. Choose another app.</string>
     <string name="lyrics_share_canvas">Canvas</string>
     <string name="lyrics_share_video">Video</string>
     <string name="lyrics_share_image">Image</string>
@@ -978,8 +967,6 @@
     <string name="song_cache_limit_subtitle">Keeps downloaded audio on disk for instant seeking and replays</string>
     <string name="replay_genres_enabled_subtitle">Asks Last.fm for an artist’s genres. Only the artist name is sent.</string>
     <string name="replay_genres_disabled_subtitle">The Replay genre chart stays hidden while this is off</string>
-    <string name="swipe_plays_next">Swiping a song plays it next</string>
-    <string name="swipe_adds_to_queue">When disabled, swiping adds the song to the end of the queue</string>
     <string name="import_backup_warning">This replaces this device’s settings and listening history with the contents of the file. Export the current data first if you want to keep it.</string>
     <string name="youtube_music_account">YouTube Music account</string>
     <string name="tap_to_sign_in_google">Tap to sign in with Google</string>
@@ -1024,6 +1011,8 @@
 
     <!-- Listen together -->
     <string name="listen_together">Listen together</string>
+    <string name="party_member_left">%1$s left the party</string>
+    <string name="party_ended_alone">You left the party because no one else was connected</string>
     <string name="listen_together_subtitle">Share a code and play the same music, in time</string>
     <string name="listen_together_in_party">In a party · %1$s</string>
     <string name="listen_together_sign_in_footer">Listening together needs an account, so everyone in the party can see who else is in it.</string>
@@ -1126,7 +1115,6 @@
 
     <string name="vietnamese">Vietnamese</string>
 
-    <string name="miscellaneous_footer">When enabled, closing the app from the recent apps screen will also stop music playback.</string>
 
     <string name="export_compatible_downloads">Export compatible downloads</string>
     <string name="sync_downloaded_playlists">Keep playlists updated</string>
@@ -1314,16 +1302,18 @@
     <string name="clear_song_cache_warning">All cached songs will be deleted and the Cached songs folder will be emptied. They will stream again the next time you play them.</string>
     <string name="import_spotify">Import Spotify</string>
     <string name="import_spotify_subtitle">From a playlist link</string>
-    <string name="spotify_import_title">Import Spotify playlist</string>
-    <string name="spotify_import_description">Paste a public playlist link. Songs are matched on YouTube Music.</string>
-    <string name="spotify_import_description_local">Paste a public playlist link. Songs are matched on YouTube Music and saved on this device.</string>
-    <string name="spotify_import_hint">open.spotify.com/playlist/…</string>
+    <string name="spotify_import_title">Import from Spotify</string>
+    <string name="spotify_import_tagline">Bring your favourite playlists to Hello Music.</string>
+    <string name="spotify_import_body">Paste any public Spotify playlist link and enjoy your favourite songs in the highest available audio quality, including Lossless when available.</string>
+    <string name="spotify_import_recommended">Recommended</string>
+    <string name="spotify_import_recommended_body">Start by importing your own playlists to make Hello Music feel like home.</string>
+    <string name="spotify_import_hint">Paste Spotify playlist link</string>
     <string name="spotify_import_invalid">That isn\'t a Spotify playlist link.</string>
     <string name="spotify_import_fetching">Reading the Spotify playlist…</string>
     <string name="spotify_import_matching">Matching songs %1$d of %2$d</string>
     <string name="spotify_import_none">None of those songs were found on YouTube Music.</string>
     <string name="spotify_import_failed">Couldn\'t import the playlist: %1$s</string>
-    <string name="spotify_import_button">Import</string>
+    <string name="spotify_import_button">Import Playlist</string>
     <string name="spotify_import_local_fallback">Couldn\'t create it on YouTube Music, so \'%1$s\' was saved on this device instead.</string>
     <string name="spotify_import_done">Imported \'%1$s\'</string>
     <string name="spotify_import_unmatched">%1$d songs weren\'t found on YouTube Music</string>
@@ -1336,8 +1326,6 @@
     <string name="offline_liked_empty">Songs you like on this device show up here</string>
     <string name="saved_on_this_device">Saved on this device</string>
     <string name="spotify_import_empty_playlist">No songs in this playlist</string>
-    <string name="spotify_import_language_preference" translatable="false">Language preference</string>
-    <string name="spotify_import_language_hint" translatable="false">e.g. Punjabi, Marathi, Korean…</string>
     <string name="spotify_library_subtitle">Your Spotify playlists</string>
     <string name="onboarding_title">Millions of songs, stream on Hello Music</string>
     <string name="onboarding_name_prompt">What should we call you?</string>
@@ -1398,6 +1386,11 @@
     <string name="no_video_version">No video version found for this song</string>
     <string name="version_switch_in_party">Everyone in Listen Together hears the same version</string>
     <string name="queue_removed_song">Removed %1$s</string>
+    <string name="liquid_glass_quality" translatable="false">Liquid Glass Quality</string>
+    <string name="hello_scene" translatable="false">Hello Scene</string>
+    <string name="hello_flow_discovery" translatable="false">Hello Flow Discovery</string>
+    <string name="audio_listening_mode" translatable="false">Listening Mode</string>
+    <string name="spatial_audio_mode" translatable="false">Spatial Audio Mode</string>
     <string name="queue_undo_action">Undo</string>
     <string name="queue_cleared">Queue cleared</string>
     <string name="queue_selected_count">%1$d selected</string>
@@ -1578,4 +1571,167 @@
     <string name="allow">Allow</string>
     <string name="startup_permissions_message">Hello Music needs Notifications, Music &amp; Audio, and Bluetooth permissions for playback controls, local songs, and headsets.</string>
     <string name="startup_permissions_title">Allow permissions</string>
+    <string name="library_pin_limit">Only %1$d items can be pinned</string>
+    <string name="artist_pinned_notice">Your favorite artist added to Library</string>
+    <string name="artist_unpinned_notice">Artist removed from Library</string>
+    <string name="edit_categories">Edit Categories</string>
+    <string name="downloaded_music">Downloaded Music</string>
+    <string name="library_songs_subtitle">In your library</string>
+    <string name="move_up">Move up</string>
+    <string name="move_down">Move down</string>
+    <string name="menu_song_actions">Song actions</string>
+    <string name="menu_pin_song">Pin Song</string>
+    <string name="menu_unpin_song">Unpin Song</string>
+    <string name="menu_add_to_library">Add to Library</string>
+    <string name="menu_delete_from_library">Delete from Library</string>
+    <string name="menu_add_to_a_playlist">Add to a Playlist…</string>
+    <string name="menu_share_song">Share Song</string>
+    <string name="menu_share_lyrics">Share Lyrics…</string>
+    <string name="menu_view_credits">View Credits</string>
+    <string name="menu_create_station">Create Station</string>
+    <string name="menu_sleep_timer">Sleep Timer</string>
+    <string name="menu_favorite">Favorite</string>
+    <string name="menu_undo_favorite">Undo Favorite</string>
+    <string name="menu_save_moment">Save Moment</string>
+    <string name="high_efficiency">High Efficiency</string>
+    <string name="quality_low_data">AAC with low data usage</string>
+    <string name="high_quality">High Quality</string>
+    <string name="hi_res_lossless">Hi-Res Lossless</string>
+    <string name="wifi_streaming">Wi-Fi Streaming</string>
+    <string name="mobile_data_streaming">Mobile Data Streaming</string>
+    <string name="quality_up_to_lossless">%1$s up to %2$d-bit/%3$d kHz</string>
+    <string name="quality_data_header">Estimated data for a 3-minute song</string>
+    <string name="quality_data_note">Lossless streaming uses significantly more data. The real size varies from song to song.</string>
+    <string name="quality_fallback_note">Each option is a maximum. If a song isn\'t available at that quality, the best one below it plays, and the player shows what you are really hearing.</string>
+    <string name="quality_only_low">\u201C%1$s\u201D was only found in low quality, so it wasn\'t played.</string>
+    <string name="quality_kbps" translatable="false">%1$s %2$d kbps</string>
+    <string name="quality_sources_note">AAC and ALAC play when your sources have them. When they don\'t, the closest format plays instead, such as Opus or FLAC, and nothing is converted to look better.</string>
+    <string name="quality_standard_note">You had Standard before, so your songs still use about the same data. Tap High Quality to use more data for better sound.</string>
+    <string name="quality_hardware_note">Playing above 48 kHz may need compatible hardware, such as an external DAC. Most Bluetooth connections compress the audio again.</string>
+    <string name="about_lossless_audio">About Lossless Audio</string>
+    <string name="about_lossless_what_title">What lossless means</string>
+    <string name="about_lossless_what">A lossless file keeps everything in the original recording. AAC, MP3 and Opus are smaller because they leave some of it out, and converting them to FLAC can\'t bring it back.</string>
+    <string name="about_lossless_tiers_title">Lossless and Hi-Res Lossless</string>
+    <string name="about_lossless_tiers">Lossless goes from 16-bit/44.1 kHz up to 24-bit/48 kHz. Hi-Res Lossless goes above 48 kHz, up to 24-bit/192 kHz.</string>
+    <string name="about_lossless_source_title">It depends on the source</string>
+    <string name="about_lossless_source">Hello Music can only play the quality a source really has. Your addons and local files decide whether a song is lossless. The badge under the timeline names what is playing, not what you chose here.</string>
+    <string name="about_lossless_hardware_title">Headphones and DACs</string>
+    <string name="about_lossless_hardware">Many phone speakers and headphone outputs stop at 48 kHz, so higher rates may need an external USB DAC. Bluetooth usually compresses the audio again, even when the song itself is lossless.</string>
+    <string name="about_lossless_bit_perfect">Bit-perfect output sends a lossless song to a supported DAC unchanged. The equalizer, loudness normalization, spatial audio, crossfade and Automix all change the signal, so they are bypassed while it is active.</string>
+    <string name="audio_info_unknown">Unknown</string>
+    <string name="local_lossless_bridge">Prefer local FLAC</string>
+    <string name="local_lossless_bridge_detail">With Lossless or Hi-Res Lossless selected, play matching FLAC files on this phone for YouTube Music songs. Otherwise, stream as usual.</string>
+    <string name="mood_mix_from_history">Made for you, based on your listening history.</string>
+    <string name="mood_mix_from_library">Made for you, based on your likes and playlists.</string>
+    <string name="mood_mix_from_mood">Songs for this mood. They get more personal as you listen.</string>
+    <string name="recommended_for_you">Recommended for You</string>
+    <string name="play_all">Play All</string>
+    <string name="mood_mix_empty">Nothing fits this mood yet. Play or like a few more songs, or check your connection and try again.</string>
+    <string name="lock_screen_player">Lock screen player</string>
+    <string name="lock_screen_player_subtitle">Shows the song full screen over the lock screen while music plays. Swipe up from the bottom of the screen to unlock</string>
+    <string name="lock_screen_player_permission">Allow access</string>
+    <string name="lock_screen_player_permission_subtitle">Needs \"Display over other apps\" to appear when the screen turns off</string>
+    <string name="lock_screen_flashlight">Flashlight</string>
+    <string name="lock_screen_open_app">Open Hello Music</string>
+    <string name="lock_screen">Lock Screen</string>
+    <string name="lock_screen_footer">The player stands over your phone\'s own lock screen rather than replacing it, so your PIN, pattern and fingerprint still guard the phone. Swipe up from the bottom or press Back to reach it.</string>
+    <string name="lock_screen_when_paused">Show while paused</string>
+    <string name="lock_screen_when_paused_subtitle">Also appears when a song is paused, not only while music plays</string>
+    <string name="lock_screen_clock">Clock</string>
+    <string name="lock_screen_clock_subtitle">A compact line beside the date, or the large clock above the artwork</string>
+    <string name="lock_screen_clock_compact">Compact</string>
+    <string name="lock_screen_clock_large">Large</string>
+    <string name="lock_screen_time_glass">Time glass</string>
+    <string name="lock_screen_card_glass">Music card glass</string>
+    <string name="lock_screen_time_glass_large_only">For the large clock only</string>
+    <string name="lock_screen_glass_liquid" translatable="false">Apple Liquid Glass</string>
+    <string name="lock_screen_glass_crystal" translatable="false">Optical Crystal</string>
+    <string name="lock_screen_glass_wafer" translatable="false">Thin Wafer</string>
+    <string name="lock_screen_glass_mirror" translatable="false">Mirror Studio Glass</string>
+    <string name="lock_screen_glass_frosted" translatable="false">Frosted Architectural</string>
+    <string name="lock_screen_animated_artwork">Animated artwork</string>
+    <string name="lock_screen_animated_artwork_subtitle">Plays Canvas and motion covers on the lock screen. Spotify Canvas fills the screen</string>
+    <string name="lock_screen_tall_artwork">Tall artwork</string>
+    <string name="lock_screen_tall_artwork_subtitle">Crops still covers to a tall 3:4 frame instead of a square</string>
+    <string name="lock_screen_quick_actions">Flashlight and Hello Music buttons</string>
+    <string name="lock_screen_quick_actions_subtitle">The two round buttons under the player: the flashlight, and one that unlocks into the app</string>
+    <string name="lock_screen_keep_awake">Keep screen awake</string>
+    <string name="lock_screen_keep_awake_subtitle">Stops the screen timing out while the player shows. Uses more battery</string>
+    <string name="wallpaper_service_channel">Lock screen wallpaper</string>
+    <string name="wallpaper_service_title">Lock screen wallpaper is on</string>
+    <string name="wallpaper_service_text">Shows your photo when the screen turns off. You can hide this notification.</string>
+    <string name="wallpaper">Wallpaper</string>
+    <string name="wallpaper_enable">Custom wallpaper</string>
+    <string name="wallpaper_enable_subtitle">Your photo on the lock screen, and the player over it while music plays</string>
+    <string name="wallpaper_footer">The photo stands over your phone\'s own lock screen rather than replacing it, so your PIN, pattern, fingerprint and face still guard the phone. While it is on, a silent notification lets it notice the screen turning off.</string>
+    <string name="wallpaper_choose">Choose wallpaper</string>
+    <string name="wallpaper_choose_subtitle">From your photos, albums, files or cloud photos</string>
+    <string name="wallpaper_preview">Full-screen preview</string>
+    <string name="wallpaper_clock">Clock</string>
+    <string name="wallpaper_glass">Liquid Glass effects</string>
+    <string name="wallpaper_glass_subtitle">The clock, the music card and the buttons</string>
+    <string name="wallpaper_adjustments">Wallpaper adjustments</string>
+    <string name="wallpaper_adjustments_subtitle">Brightness, blur, saturation and dimming</string>
+    <string name="wallpaper_music">Music player animation</string>
+    <string name="wallpaper_music_subtitle">The player comes up when music plays. Swipe its paused card down to put it away</string>
+    <string name="wallpaper_music_off">Off. Your photo stays when music plays</string>
+    <string name="wallpaper_system">Apply to lock screen</string>
+    <string name="wallpaper_system_subtitle">Sets the photo as Android\'s own lock screen wallpaper</string>
+    <string name="wallpaper_system_footer">For the moments when your phone shows its own lock screen. Your home screen wallpaper does not change.</string>
+    <string name="wallpaper_system_done">Lock screen wallpaper set</string>
+    <string name="wallpaper_system_not_allowed">This phone does not let apps change the lock screen wallpaper</string>
+    <string name="wallpaper_system_failed">The wallpaper could not be set</string>
+    <string name="wallpaper_reset">Reset to default</string>
+    <string name="wallpaper_reset_message">Your photo and all wallpaper settings are removed from Hello Music. The original stays in your gallery.</string>
+    <string name="wallpaper_tab_photo">Photo</string>
+    <string name="wallpaper_tab_adjust">Adjust</string>
+    <string name="wallpaper_tab_clock">Clock</string>
+    <string name="wallpaper_tab_glass">Glass</string>
+    <string name="wallpaper_tab_music">Music</string>
+    <string name="wallpaper_apply">Apply</string>
+    <string name="wallpaper_applied">Wallpaper applied</string>
+    <string name="wallpaper_applied_needs_access">Saved. Allow Hello Music to show over other apps to see it on the lock screen</string>
+    <string name="wallpaper_hide_controls">Hide controls</string>
+    <string name="wallpaper_show_controls">Show controls</string>
+    <string name="wallpaper_discard_title">Leave without applying your changes?</string>
+    <string name="wallpaper_discard">Leave</string>
+    <string name="wallpaper_keep_editing">Keep editing</string>
+    <string name="wallpaper_from_photos">Photos</string>
+    <string name="wallpaper_from_files">Files</string>
+    <string name="wallpaper_no_picker">No app on this phone can pick a photo</string>
+    <string name="wallpaper_photo_failed">That photo could not be opened</string>
+    <string name="wallpaper_pinch_hint">Pinch to zoom, drag to move</string>
+    <string name="wallpaper_zoom">Zoom</string>
+    <string name="wallpaper_reset_position">Reset position</string>
+    <string name="wallpaper_brightness">Brightness</string>
+    <string name="wallpaper_blur">Blur</string>
+    <string name="wallpaper_saturation">Saturation</string>
+    <string name="wallpaper_dim">Dimming</string>
+    <string name="wallpaper_reset_adjustments">Reset adjustments</string>
+    <string name="wallpaper_glass_date">Glass date</string>
+    <string name="wallpaper_clock_hint">12 or 24 hours follows your phone\'s setting. The compact clock is not glass.</string>
+    <string name="wallpaper_same_glass">Use same glass everywhere</string>
+    <string name="wallpaper_surface_photo_clock">Wallpaper clock</string>
+    <string name="wallpaper_surface_music_clock">Music clock</string>
+    <string name="wallpaper_surface_card">Music card</string>
+    <string name="wallpaper_surface_buttons">Buttons</string>
+    <string name="wallpaper_glass_original">Original</string>
+    <string name="wallpaper_glass_transparency">Transparency</string>
+    <string name="wallpaper_glass_blur">Background blur</string>
+    <string name="wallpaper_glass_reflection">Light reflection</string>
+    <string name="wallpaper_glass_spread">Reflection spread</string>
+    <string name="wallpaper_glass_refraction">Refraction</string>
+    <string name="wallpaper_glass_distortion">Distortion</string>
+    <string name="wallpaper_glass_edges">Edge highlights</string>
+    <string name="wallpaper_glass_shine">Shine</string>
+    <string name="wallpaper_glass_dispersion">Color fringe</string>
+    <string name="wallpaper_glass_frost">Frost</string>
+    <string name="wallpaper_glass_adaptive">Adaptive brightness</string>
+    <string name="wallpaper_glass_tint">Tint</string>
+    <string name="wallpaper_reset_glass">Reset this glass</string>
+    <string name="wallpaper_preview_photo">Wallpaper</string>
+    <string name="wallpaper_preview_music">Music</string>
+    <string name="wallpaper_show_player">Show the player when music plays</string>
+    <string name="wallpaper_music_hint">Switch between the two above to see the change.</string>
+    <string name="wallpaper_sample_song">Your song</string>
 </resources>

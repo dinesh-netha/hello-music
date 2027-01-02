@@ -27,6 +27,8 @@ export interface CollectOptions {
   /** At most this many source pages per call. */
   maxBatches?: number;
   priority?: number;
+  /** Songs that don't count toward [want] (Home: already shown), so newer ones are still looked for. */
+  stale?: ReadonlySet<string>;
   /** Songs to consider first (a list on screen, the radio of the playing song). */
   seedTracks?: readonly Track[];
 }
@@ -51,6 +53,7 @@ export async function collectEligible(opts: CollectOptions): Promise<SongProfile
   const { filter, sources, want, store, resolve, hidden = new Set(), isCurrent = () => true, onProgress, maxBatches = 12, priority = 5 } = opts;
   const considered = new Set<string>();
   const found: SongProfile[] = [];
+  const short = () => (opts.stale ? found.filter((p) => !opts.stale!.has(p.id)).length : found.length) < want;
 
   const absorb = () => {
     for (const id of considered) {
@@ -68,7 +71,7 @@ export async function collectEligible(opts: CollectOptions): Promise<SongProfile
     absorb();
     if (!isCurrent()) return false;
     onProgress?.([...found]);
-    if (filter.languages.length && found.length < want) {
+    if (filter.languages.length && short()) {
       // Likeliest first: songs a playlist already ties to the wanted language,
       // then songs nothing is known about; songs tied to another language last.
       const toResolve = fresh
@@ -78,7 +81,7 @@ export async function collectEligible(opts: CollectOptions): Promise<SongProfile
         .map(({ t }) => t);
       // A few at a time, so the list fills in as songs are confirmed and the
       // look-ups stop as soon as there are enough.
-      for (let i = 0; i < toResolve.length && found.length < want; i += RESOLVE_CHUNK) {
+      for (let i = 0; i < toResolve.length && short(); i += RESOLVE_CHUNK) {
         await resolve(toResolve.slice(i, i + RESOLVE_CHUNK), { priority, cancelled: () => !isCurrent() });
         if (!isCurrent()) return false;
         const before = found.length;
@@ -97,7 +100,7 @@ export async function collectEligible(opts: CollectOptions): Promise<SongProfile
     }
   }
   if (found.length) onProgress?.([...found]);
-  if (found.length >= want) return isCurrent() ? found : null;
+  if (!short()) return isCurrent() ? found : null;
 
   // 2. Songs handed in (the list on screen, the radio).
   if (opts.seedTracks?.length && !(await take(opts.seedTracks))) return null;
@@ -105,8 +108,8 @@ export async function collectEligible(opts: CollectOptions): Promise<SongProfile
   // 3. More pages, round-robin across the sources, same filter.
   const live = [...sources];
   let batches = 0;
-  while (found.length < want && live.length && batches < maxBatches) {
-    for (let i = 0; i < live.length && found.length < want && batches < maxBatches; ) {
+  while (short() && live.length && batches < maxBatches) {
+    for (let i = 0; i < live.length && short() && batches < maxBatches; ) {
       const batch = await live[i]!.next().catch(() => null);
       batches++;
       if (!isCurrent()) return null;

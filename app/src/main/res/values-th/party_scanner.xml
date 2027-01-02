@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="party_scan_hint">สแกนคิวอาร์โค้ดของโฮสต์เพื่อเข้าร่วมปาร์ตี้</string>
+    <string name="party_scan_gallery">สแกน QR จากแกลเลอรี</string>
+    <string name="party_scan_manual">ป้อนรหัสเอง</string>
+    <string name="party_join_code">เข้าร่วมด้วยรหัส</string>
+    <string name="party_join_confirm">เข้าร่วมปาร์ตี้</string>
+    <string name="party_scan_torch_on">เปิดไฟฉาย</string>
+    <string name="party_scan_torch_off">ปิดไฟฉาย</string>
+    <string name="party_scan_success">สแกนคำเชิญแล้ว</string>
+    <string name="party_scan_invalid">นี่ไม่ใช่คิวอาร์โค้ดของปาร์ตี้ Hello Music ลองใช้คำเชิญของโฮสต์อีกครั้ง</string>
+    <string name="party_scan_no_qr">ไม่พบคิวอาร์โค้ดที่อ่านได้ ลองใช้รูปที่ชัดกว่านี้</string>
+    <string name="party_scan_denied">อนุญาตให้เข้าถึงกล้องเพื่อสแกนรหัส หรือเลือกรูปภาพแทน</string>
+    <string name="party_scan_unavailable">ใช้กล้องไม่ได้ ปิดแอปกล้องอื่นแล้วลองอีกครั้ง</string>
+    <string name="party_scan_settings">เปิดการตั้งค่าแอป</string>
+    <string name="party_scan_lookup">กำลังค้นหาปาร์ตี้…</string>
+    <string name="party_scan_expired">คำเชิญนี้หมดอายุแล้วหรือปาร์ตี้จบลงแล้ว ขอรหัสใหม่จากโฮสต์</string>
+    <string name="party_scan_network">เชื่อมต่อปาร์ตี้ไม่ได้ ตรวจสอบการเชื่อมต่ออินเทอร์เน็ตแล้วลองอีกครั้ง</string>
+    <string name="party_scan_already">คุณอยู่ในปาร์ตี้นี้แล้ว</string>
+    <string name="party_scan_host_away">โฮสต์ขาดการเชื่อมต่อ คุณรอแล้วลองใหม่ หรือเข้าร่วมกับผู้ฟังที่เหลืออยู่ได้</string>
+    <string name="party_scan_server_confirm">ตรวจสอบว่าคุณเชื่อถือเซิร์ฟเวอร์ปาร์ตี้นี้ก่อนเชื่อมต่อ\n\n%1$s\n\nดูตัวอย่างปาร์ตี้ %2$s ไหม</string>
+    <string name="party_scan_preview">ดูตัวอย่างปาร์ตี้</string>
+    <string name="party_share_invite">แชร์คำเชิญ</string>
+    <string name="party_enlarge_qr">ขยายคิวอาร์โค้ดของปาร์ตี้</string>
+    <string name="party_host_title">ปาร์ตี้ของ %1$s</string>
+    <string name="party_code_label">รหัสปาร์ตี้ · %1$s</string>
+    <string name="party_guest_name">ผู้ฟัง</string>
+</resources>

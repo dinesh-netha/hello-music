@@ -3,6 +3,7 @@ package releases
 import (
 	"errors"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 )
@@ -23,6 +24,7 @@ func android(version string, code int) Input {
 		Platform: "android", Version: version, Title: "Release " + version,
 		Features:    []string{"  Faster  ", "", "Prettier"},
 		DownloadURL: "https://example.com/hm-" + version + ".apk", VersionCode: code,
+		SHA256: strings.Repeat("ab", 32),
 	}
 }
 
@@ -58,12 +60,29 @@ func TestCompareVersions(t *testing.T) {
 	}
 }
 
+// An edit keeps the picture, and publishing hands it to the apps.
+func TestPictureReachesStatus(t *testing.T) {
+	s := newStore(t, nil)
+	in := Input{Platform: "web", Version: "1.0.0", Title: "x", ImageURL: " https://e.com/new.png "}
+	r, err := s.Create(in, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.SetPublished(r.ID, true); err != nil {
+		t.Fatal(err)
+	}
+	if got := s.Status("web").Latest.ImageURL; got != "https://e.com/new.png" {
+		t.Fatalf("picture = %q", got)
+	}
+}
+
 func TestValidation(t *testing.T) {
 	s := newStore(t, nil)
 	bad := []Input{
 		{Platform: "ios", Version: "1.0.0", Title: "x"},
 		{Platform: "web", Version: "1.0", Title: "x"},
 		{Platform: "web", Version: "1.0.0", Title: ""},
+		{Platform: "web", Version: "1.0.0", Title: "x", ImageURL: "http://insecure.example/a.png"},
 		{Platform: "android", Version: "1.0.0", Title: "x", DownloadURL: "http://insecure.example/a.apk", VersionCode: 1},
 		{Platform: "android", Version: "1.0.0", Title: "x", DownloadURL: "https://e.com/a.apk", VersionCode: 1, SHA256: "nothex"},
 	}
@@ -80,6 +99,11 @@ func TestValidation(t *testing.T) {
 	}
 	if _, err := s.SetPublished(draft.ID, true); err == nil {
 		t.Fatal("published an Android release with no APK")
+	}
+	unchecked := android("1.0.1", 2)
+	unchecked.SHA256 = ""
+	if _, err := s.Create(unchecked, true); err == nil {
+		t.Fatal("published an Android release phones cannot check")
 	}
 }
 

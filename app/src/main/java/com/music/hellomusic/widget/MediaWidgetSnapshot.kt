@@ -44,6 +44,11 @@ internal data class MediaWidgetSnapshot(
     val canLike: Boolean = false,
     /** Whether shuffle is on. Drawn by the 4×1 widget's Shuffle. */
     val shuffleEnabled: Boolean = false,
+    /** Optional next-track preview for expanded widgets and Dynamic Island. */
+    val nextTitle: String = "",
+    val nextArtist: String = "",
+    /** Human-readable active output route or connected device name. */
+    val connectedDeviceName: String = "",
 ) {
     /** Whether there is a track to draw at all. */
     val hasTrack: Boolean get() = mediaId != null
@@ -72,6 +77,9 @@ internal data class MediaWidgetSnapshot(
                 .putBoolean(KEY_LIKED, snapshot.isLiked)
                 .putBoolean(KEY_CAN_LIKE, snapshot.canLike)
                 .putBoolean(KEY_SHUFFLE, snapshot.shuffleEnabled)
+                .putString(KEY_NEXT_TITLE, snapshot.nextTitle)
+                .putString(KEY_NEXT_ARTIST, snapshot.nextArtist)
+                .putString(KEY_DEVICE_NAME, snapshot.connectedDeviceName)
                 .apply()
         }
 
@@ -91,6 +99,9 @@ internal data class MediaWidgetSnapshot(
                     isLiked = prefs.getBoolean(KEY_LIKED, false),
                     canLike = prefs.getBoolean(KEY_CAN_LIKE, false),
                     shuffleEnabled = prefs.getBoolean(KEY_SHUFFLE, false),
+                    nextTitle = prefs.getString(KEY_NEXT_TITLE, "").orEmpty(),
+                    nextArtist = prefs.getString(KEY_NEXT_ARTIST, "").orEmpty(),
+                    connectedDeviceName = prefs.getString(KEY_DEVICE_NAME, "").orEmpty(),
                 )
             }
             return EMPTY
@@ -110,5 +121,8 @@ internal data class MediaWidgetSnapshot(
         private const val KEY_LIKED = "liked"
         private const val KEY_CAN_LIKE = "can_like"
         private const val KEY_SHUFFLE = "shuffle"
+        private const val KEY_NEXT_TITLE = "next_title"
+        private const val KEY_NEXT_ARTIST = "next_artist"
+        private const val KEY_DEVICE_NAME = "device_name"
     }
 }

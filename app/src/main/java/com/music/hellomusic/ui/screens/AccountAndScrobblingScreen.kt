@@ -75,8 +75,6 @@ fun AccountAndScrobblingScreen(
             .verticalScroll(rememberScrollState())
             .padding(contentPadding),
     ) {
-        SettingsPageTitle(stringResource(R.string.account_integrations))
-
         // One card: who is signed in, which profile is listening, and the way
         // out, with the explanation of profiles underneath.
         SettingsGroup(
@@ -346,5 +344,5 @@ fun AccountAndScrobblingScreen(
 /** A hairline across the whole card, for setting a destructive row apart from the rows above it. */
 @Composable
 private fun FullWidthDivider() {
-    HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outline)
+    HorizontalDivider(thickness = 1.dp, color = MaterialTheme.colorScheme.outline)
 }

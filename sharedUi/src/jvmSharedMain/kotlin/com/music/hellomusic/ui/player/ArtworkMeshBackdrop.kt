@@ -917,5 +917,6 @@ private fun Int.lifted(): Int {
     return ColorUtils.HSLToColor(hsl)
 }
 
-private const val MESH_VIBRANCE = 1.12f
+/** 1.12, and 120% of that by NIVAS's own measurements. */
+private const val MESH_VIBRANCE = 1.344f
 private const val MESH_FLOOR = 0.045f

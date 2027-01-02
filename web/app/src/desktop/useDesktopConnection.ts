@@ -211,15 +211,71 @@ export function startDesktopConnectionMonitor(): () => void {
     );
     unlisteners.push(
       tauriListen<YtmTabTrackState>('desktop://ytm-state', (ytm) => {
-        applyYtmUpdate(ytm, true);
+        const connected = ytm.available ? true : useDesktopConnection.getState().extensionConnected;
+        applyYtmUpdate(ytm, connected);
       }),
     );
+    const onVisibility = () => {
+      if (typeof document !== 'undefined' && !document.hidden) {
+        void useDesktopConnection.getState().refreshStatus();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    unlisteners.push(() => document.removeEventListener('visibilitychange', onVisibility));
+
     const poll = window.setInterval(() => {
+      // Skip background polling while window/tab is hidden to save CPU & battery.
+      if (typeof document !== 'undefined' && document.hidden) return;
       void useDesktopConnection.getState().refreshStatus();
     }, 6000);
     unlisteners.push(() => window.clearInterval(poll));
   } else {
-    void useDesktopConnection.getState().refreshStatus();
+    let bridgeUnsub: (() => void) | null = null;
+    let attachedBridge: ReturnType<typeof getBridge> = null;
+
+    const attachWebBridge = () => {
+      const bridge = getBridge();
+      if (!bridge || bridge.transport === 'local') {
+        bridgeUnsub?.();
+        bridgeUnsub = null;
+        attachedBridge = null;
+        return;
+      }
+      if (attachedBridge !== bridge) {
+        bridgeUnsub?.();
+        attachedBridge = bridge;
+        bridgeUnsub = bridge.subscribe((event) => {
+          if (event.event === 'ytm.state') {
+            applyYtmUpdate(event.data, true);
+          }
+        });
+      }
+      void useDesktopConnection.getState().refreshStatus();
+    };
+
+    attachWebBridge();
+    const cacheUnsub = queryClient.getQueryCache().subscribe((event) => {
+      if (event.query.queryKey[0] === extensionQueryKey[0] && event.query.queryKey[1] === extensionQueryKey[1]) {
+        attachWebBridge();
+      }
+    });
+    const onVisibility = () => {
+      if (typeof document !== 'undefined' && !document.hidden) {
+        attachWebBridge();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    const keepalive = window.setInterval(() => {
+      if (typeof document !== 'undefined' && document.hidden) return;
+      attachWebBridge();
+    }, 15_000);
+
+    unlisteners.push(
+      cacheUnsub,
+      () => bridgeUnsub?.(),
+      () => document.removeEventListener('visibilitychange', onVisibility),
+      () => window.clearInterval(keepalive),
+    );
   }
 
   return () => {

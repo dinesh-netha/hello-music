@@ -193,8 +193,14 @@ object LocalMediaRepository {
     /**
      * Queries MediaStore for all audio files available on the device.
      */
-    suspend fun getLocalMusic(context: Context): List<Song> = withContext(Dispatchers.IO) {
+    suspend fun getLocalMusic(context: Context): List<Song> = scanMusic(context, flacOnly = false)
+
+    /** The bridge stays inside the same folder and filters as Local Music. */
+    internal suspend fun localFlacFiles(context: Context): List<Song> = scanMusic(context, flacOnly = true)
+
+    private suspend fun scanMusic(context: Context, flacOnly: Boolean): List<Song> = withContext(Dispatchers.IO) {
         if (!hasStoragePermission(context)) {
+            if (flacOnly) return@withContext emptyList()
             return@withContext extraLocalMusic?.invoke(context, emptyList()) ?: emptyList()
         }
 
@@ -245,7 +251,7 @@ object LocalMediaRepository {
             context.contentResolver.query(
                 MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,
                 AUDIO_PROJECTION,
-                selection,
+                if (flacOnly) "($selection) AND ${MediaStore.Audio.Media.DISPLAY_NAME} LIKE '%.flac'" else selection,
                 selectionArgs,
                 sortOrder,
             )?.use { cursor ->
@@ -266,7 +272,7 @@ object LocalMediaRepository {
             }
         }.onFailure { Log.w(TAG, "Failed scanning device local music: ${it.message}") }
 
-        extraLocalMusic?.invoke(context, songs) ?: songs
+        if (flacOnly) songs else extraLocalMusic?.invoke(context, songs) ?: songs
     }
 
     private val AUDIO_PROJECTION = arrayOf(
@@ -371,7 +377,8 @@ object LocalMediaRepository {
         // downloads, which it always sees.
         val trustMissing = canAsk && hasStoragePermission(context)
         songs.filter { song ->
-            val uri = song.localUri ?: return@filter false
+            // A streamed song has no file to have gone missing.
+            val uri = song.localUri ?: return@filter true
             val id = uri.mediaStoreAudioId()
             when {
                 id != null -> id in existing || !trustMissing

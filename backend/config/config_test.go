@@ -106,3 +106,36 @@ func TestIsAllowedOrigin(t *testing.T) {
 		t.Errorf("empty origin allowed")
 	}
 }
+
+func TestOwnPagesAreAllowedWithoutConfiguration(t *testing.T) {
+	old := AllowedOrigins
+	AllowedOrigins = nil
+	defer func() { AllowedOrigins = old }()
+
+	for _, origin := range []string{"https://hellomusic.in", "http://tauri.localhost", "https://tauri.localhost"} {
+		if !IsAllowedOrigin(origin) {
+			t.Errorf("%s should always be allowed", origin)
+		}
+	}
+	for _, origin := range []string{"", "http://hellomusic.in", "https://hellomusic.in.example", "http://localhost:5173"} {
+		if IsAllowedOrigin(origin) {
+			t.Errorf("%q should not be allowed", origin)
+		}
+	}
+}
+
+func TestClientIPHeaderDefaultsToCloudflaresOnRender(t *testing.T) {
+	t.Setenv("JAM_CLIENT_IP_HEADER", "")
+	t.Setenv("RENDER", "")
+	if got := clientIPHeader(); got != "" {
+		t.Errorf("outside Render = %q, want none", got)
+	}
+	t.Setenv("RENDER", "true")
+	if got := clientIPHeader(); got != "CF-Connecting-IP" {
+		t.Errorf("on Render = %q, want CF-Connecting-IP", got)
+	}
+	t.Setenv("JAM_CLIENT_IP_HEADER", "X-Real-IP")
+	if got := clientIPHeader(); got != "X-Real-IP" {
+		t.Errorf("named = %q, want X-Real-IP", got)
+	}
+}

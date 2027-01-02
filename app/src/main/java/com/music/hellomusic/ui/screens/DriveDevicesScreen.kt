@@ -59,8 +59,6 @@ fun DriveDevicesScreen(
             .verticalScroll(rememberScrollState())
             .padding(contentPadding),
     ) {
-        SettingsPageTitle(stringResource(R.string.drive_devices_title))
-
         if (settings.needsDevice) {
             SettingsGroup(topSpacing = 0.dp, footer = stringResource(R.string.drive_new_device_footer)) {
                 SettingsRow(

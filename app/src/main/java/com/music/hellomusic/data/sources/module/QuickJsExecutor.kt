@@ -108,6 +108,7 @@ internal object QuickJsExecutor {
          * busy module is never a candidate.
          */
         val inUse = java.util.concurrent.atomic.AtomicInteger()
+        val closing = java.util.concurrent.atomic.AtomicBoolean(false)
     }
 
     /** Whether [moduleId] still has a live pool, i.e. hasn't been evicted. */
@@ -318,11 +319,19 @@ internal object QuickJsExecutor {
                 callOn(qjs, moduleId, functionName, args)
             } finally {
                 cancellation?.dispose()
-                pool.inUse.decrementAndGet()
+                val remaining = pool.inUse.decrementAndGet()
                 // Back into circulation on every path, including a throw: an
                 // engine that is never returned is a slot the pool can never
                 // hand out again, and three of those would deadlock the module.
                 pool.free.trySend(qjs)
+                if (pool.closing.get() && remaining == 0) {
+                    val toClose = synchronized(engineLock) {
+                        val list = pool.made.toList()
+                        pool.made.clear()
+                        list
+                    }
+                    toClose.forEach { runCatching { it.close() } }
+                }
             }
         }
     }
@@ -379,16 +388,34 @@ internal object QuickJsExecutor {
     // ── Unload ───────────────────────────────────────────────────────────
 
     fun unload(moduleId: String) {
-        val closing = synchronized(engineLock) { pools.remove(moduleId) }?.made.orEmpty()
+        val closing = synchronized(engineLock) {
+            val pool = pools.remove(moduleId) ?: return@synchronized emptyList()
+            pool.closing.set(true)
+            if (pool.inUse.get() == 0) {
+                val list = pool.made.toList()
+                pool.made.clear()
+                list
+            } else {
+                emptyList()
+            }
+        }
         closing.forEach { runCatching { it.close() } }
         TrackLog.d(TAG, "QuickJsExecutor.unload($moduleId)")
     }
 
     fun unloadAll() {
         val all = synchronized(engineLock) {
-            val values = pools.values.flatMap { it.made }
+            val list = buildList {
+                pools.values.forEach { pool ->
+                    pool.closing.set(true)
+                    if (pool.inUse.get() == 0) {
+                        addAll(pool.made)
+                        pool.made.clear()
+                    }
+                }
+            }
             pools.clear()
-            values
+            list
         }
         all.forEach { runCatching { it.close() } }
         TrackLog.d(TAG, "QuickJsExecutor.unloadAll()")

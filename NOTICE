@@ -1,0 +1,15 @@
+Hello Music
+Copyright (c) 2026 Dinesh (https://github.com/dinesh-netha/hello-music)
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU General Public License as published by
+the Free Software Foundation, either version 3 of the License, or
+(at your option) any later version.
+
+This product includes third-party open-source components governed by their
+respective licenses (Apache-2.0, MIT, BSD-2-Clause, SIL OFL-1.1, GPL-3.0,
+and AGPL-3.0). See LICENSE, ATTRIBUTION.md, and THIRD_PARTY_LICENSES.md
+for complete copyright notices and license texts.
+
+The lock screen player is adapted from BitChord
+(https://github.com/TeamBitChord/BitChord), licensed under GPL-3.0.

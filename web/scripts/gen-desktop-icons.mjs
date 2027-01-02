@@ -1,29 +1,16 @@
-// Generates multi-resolution Windows .ico and .png application icons for Hello Music Desktop
-// from web/app/public/favicon.svg using @resvg/resvg-js.
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+// Generates multi-resolution Windows .ico, macOS .icns and .png application icons for Hello Music Desktop
+// from the logo, branding/logo.png.
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
+import { logoPng } from './logo-png.mjs';
 
-const requireFromExt = createRequire(new URL('../extension/package.json', import.meta.url));
-const { Resvg } = requireFromExt('@resvg/resvg-js');
-
-const svgPath = fileURLToPath(new URL('../app/public/favicon.svg', import.meta.url));
 const iconsDir = fileURLToPath(new URL('../src-tauri/icons', import.meta.url));
 mkdirSync(iconsDir, { recursive: true });
 
-const svg = readFileSync(svgPath, 'utf8');
-
-function renderPng(size) {
-  const resvg = new Resvg(svg, {
-    fitTo: { mode: 'width', value: size },
-  });
-  return Buffer.from(resvg.render().asPng());
-}
-
 /** Packs PNG buffers into a standard Windows Vista+ multi-resolution ICO file. */
 function buildIco(sizes) {
-  const images = sizes.map((size) => ({ size, png: renderPng(size) }));
+  const images = sizes.map((size) => ({ size, png: logoPng(size) }));
   const headerSize = 6;
   const dirEntrySize = 16;
   let dataOffset = headerSize + dirEntrySize * images.length;
@@ -51,10 +38,29 @@ function buildIco(sizes) {
   return Buffer.concat([header, ...dirEntries, ...images.map((i) => i.png)]);
 }
 
-writeFileSync(join(iconsDir, '32x32.png'), renderPng(32));
-writeFileSync(join(iconsDir, '128x128.png'), renderPng(128));
-writeFileSync(join(iconsDir, '128x128@2x.png'), renderPng(256));
-writeFileSync(join(iconsDir, 'icon.png'), renderPng(512));
+writeFileSync(join(iconsDir, '32x32.png'), logoPng(32));
+writeFileSync(join(iconsDir, '128x128.png'), logoPng(128));
+writeFileSync(join(iconsDir, '128x128@2x.png'), logoPng(256));
+writeFileSync(join(iconsDir, 'icon.png'), logoPng(512));
 writeFileSync(join(iconsDir, 'icon.ico'), buildIco([16, 24, 32, 48, 64, 128, 256]));
+
+/** macOS draws an app's icon on 824 of its 1024, so that every icon in the Dock is one size. */
+const MAC_MARGIN = 100 / 1024;
+
+/** Packs PNG buffers into an Apple .icns file: 'icns', the total length, then a type and length before each image. */
+function buildIcns(entries) {
+  const chunk = (type, data) => {
+    const header = Buffer.alloc(8);
+    header.write(type, 0, 'latin1');
+    header.writeUInt32BE(data.length + 8, 4);
+    return Buffer.concat([header, data]);
+  };
+  return chunk('icns', Buffer.concat(entries.map(([type, size]) => chunk(type, logoPng(size, MAC_MARGIN)))));
+}
+
+writeFileSync(
+  join(iconsDir, 'icon.icns'),
+  buildIcns([['icp4', 16], ['icp5', 32], ['ic07', 128], ['ic08', 256], ['ic09', 512], ['ic10', 1024], ['ic11', 32], ['ic12', 64], ['ic13', 256], ['ic14', 512]]),
+);
 
 console.log('Generated Hello Music Desktop icons in web/src-tauri/icons');

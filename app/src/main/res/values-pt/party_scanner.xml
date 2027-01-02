@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="party_scan_hint">Escaneie o código QR do anfitrião para entrar na festa.</string>
+    <string name="party_scan_gallery">Escanear QR da galeria</string>
+    <string name="party_scan_manual">Digitar o código</string>
+    <string name="party_join_code">Entrar com código</string>
+    <string name="party_join_confirm">Entrar na festa</string>
+    <string name="party_scan_torch_on">Ligar a lanterna</string>
+    <string name="party_scan_torch_off">Desligar a lanterna</string>
+    <string name="party_scan_success">Convite escaneado</string>
+    <string name="party_scan_invalid">Esse não é um código QR de festa do Hello Music. Tente de novo com o convite do anfitrião.</string>
+    <string name="party_scan_no_qr">Nenhum código QR legível encontrado. Tente uma imagem mais nítida.</string>
+    <string name="party_scan_denied">Permita o acesso à câmera para escanear um código ou escolha uma foto.</string>
+    <string name="party_scan_unavailable">Câmera indisponível. Feche outros apps de câmera e tente de novo.</string>
+    <string name="party_scan_settings">Abrir as configurações do app</string>
+    <string name="party_scan_lookup">Procurando a festa…</string>
+    <string name="party_scan_expired">Este convite expirou ou a festa acabou. Peça um novo código ao anfitrião.</string>
+    <string name="party_scan_network">Não foi possível acessar a festa. Verifique sua conexão com a internet e tente de novo.</string>
+    <string name="party_scan_already">Você já está nesta festa.</string>
+    <string name="party_scan_host_away">O anfitrião está desconectado. Você pode esperar e tentar de novo ou se juntar aos ouvintes que ficaram.</string>
+    <string name="party_scan_server_confirm">Confira se você confia neste servidor da festa antes de se conectar.\n\n%1$s\n\nVer a prévia da festa %2$s?</string>
+    <string name="party_scan_preview">Prévia da festa</string>
+    <string name="party_share_invite">Compartilhar convite</string>
+    <string name="party_enlarge_qr">Ampliar o código QR da festa</string>
+    <string name="party_host_title">Festa de %1$s</string>
+    <string name="party_code_label">Código da festa · %1$s</string>
+    <string name="party_guest_name">Ouvinte</string>
+</resources>

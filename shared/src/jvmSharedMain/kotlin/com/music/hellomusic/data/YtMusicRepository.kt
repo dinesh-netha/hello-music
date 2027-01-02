@@ -21,6 +21,7 @@ import com.music.hellomusic.data.model.PlaylistPrivacy
 import com.music.hellomusic.data.model.SearchFilter
 import com.music.hellomusic.data.model.SearchResult
 import com.music.hellomusic.data.model.ShelfItem
+import com.music.hellomusic.data.model.PlayedAs
 import com.music.hellomusic.data.model.Song
 import com.music.hellomusic.data.model.SongMenu
 import com.music.hellomusic.data.model.UserPlaylist
@@ -78,6 +79,7 @@ object YtMusicRepository {
     /** Switching [audioId] back to video returns to [video], the row it was converted from. */
     fun rememberVideoVersion(audioId: String, video: Song) {
         videoVersionCache[audioId] = VideoCacheEntry.Found(video, System.currentTimeMillis())
+        PlayedAs.note(audioId, video.videoId)
     }
 
     /** Purges a cached video mapping (for retry or when a cached video becomes unavailable/deleted). */
@@ -101,10 +103,16 @@ object YtMusicRepository {
      * signed in, it keeps paging into mood mixes and more personalised
      * shelves the same way the official app does as you scroll; signed out
      * it's empty and there's nothing more to fetch.
+     *
+     * [params] is a mood button's ([HomeFeed.chips]): Home in that mood.
      */
-    suspend fun home(): Result<HomeFeed> = call("home") {
-        val home = Innertube.browse("FEmusic_home")
-        HomeFeed(SuggestionFilter.filterShelves(InnertubeParser.parseHome(home)), InnertubeParser.continuationToken(home))
+    suspend fun home(params: String? = null): Result<HomeFeed> = call("home") {
+        val home = Innertube.browse("FEmusic_home", params)
+        HomeFeed(
+            shelves = SuggestionFilter.filterShelves(InnertubeParser.parseHome(home)),
+            continuation = InnertubeParser.continuationToken(home),
+            chips = InnertubeParser.parseHomeChips(home),
+        )
     }
 
     /** Recently played is rendered independently, at the top of the Play page. */
@@ -449,13 +457,13 @@ object YtMusicRepository {
      * playback, the mini player/notification, and YouTube's own history all
      * see the audio track — never the video upload's title, art or id.
      *
-     * Matched through [TrackMatcher] rather than a bare title compare, for
+     * Matched through [OfficialAudioMatcher] rather than a bare title compare, for
      * the same reason [SourceResolver][com.music.hellomusic.data.sources.SourceResolver]
      * does: a query for a niche title can come back with nothing that is
      * really the recording, and taking the first row regardless was landing
      * on a same-language, wrong-song hit — a Telugu folk video resolving to
      * an unrelated devotional track was reported from exactly this path.
-     * [TrackMatcher.best] returning null is a normal answer, not a failure to
+     * [OfficialAudioMatcher.select] returning null is a normal answer, not a failure to
      * work around.
      *
      * Returns [song] unchanged when it isn't a video, or when nothing better
@@ -487,16 +495,8 @@ object YtMusicRepository {
                 ?.filterIsInstance<SearchResult.Track>()
                 ?.map { it.song }
                 .orEmpty()
-            TrackMatcher.best(candidates, target)?.let { match ->
+            OfficialAudioMatcher.select(song, candidates)?.let { match ->
                 Log.d(TAG, "audio switch: '${song.title}' -> '${match.title}' ($query)")
-                audioVersionCache[song.videoId] = match
-                return match
-            }
-            // Music-video timing is visual timing, not the audio release's
-            // timing. The manual switch may therefore use the exact official
-            // song/artist match even when the video has a long intro or outro.
-            TrackMatcher.bestOfficialAudioForVideo(candidates, target)?.let { match ->
-                Log.d(TAG, "audio switch: accepted video/runtime drift '${song.title}' -> '${match.title}' ($query)")
                 audioVersionCache[song.videoId] = match
                 return match
             }
@@ -766,11 +766,12 @@ object YtMusicRepository {
      * What YouTube Music would play on after [videoId]. Feeds AutoPlay; the
      * seed track itself comes back first, so callers filter what they have.
      * [preferVideo] takes each song YouTube pairs with its music video as the
-     * video — a station played on from a video stays videos.
+     * video — a station played on from a video stays videos. [preferAudio]
+     * takes the song instead.
      */
-    suspend fun radio(videoId: String, preferVideo: Boolean = false): Result<List<Song>> =
-        call("radio:$videoId:$preferVideo") {
-            InnertubeParser.parseWatchQueue(Innertube.next(videoId), preferVideo = preferVideo)
+    suspend fun radio(videoId: String, preferVideo: Boolean = false, preferAudio: Boolean = false): Result<List<Song>> =
+        call("radio:$videoId:$preferVideo:$preferAudio") {
+            InnertubeParser.parseWatchQueue(Innertube.next(videoId), preferAudio = preferAudio, preferVideo = preferVideo)
                 .filter { it.videoId == videoId || !SuggestionFilter.isExcludedChristianSong(it) }
         }
 
@@ -1072,7 +1073,7 @@ object YtMusicRepository {
     const val LIKED_MUSIC = "VLLM"
 
     /** Songs explicitly added to the library — distinct from Liked Music. */
-    private const val LIBRARY_SONGS = "FEmusic_liked_videos"
+    const val LIBRARY_SONGS = "FEmusic_liked_videos"
 
     /** Saved and own playlists; also what the "add to playlist" picker lists. */
     private const val LIBRARY_PLAYLISTS = "FEmusic_liked_playlists"
@@ -1088,13 +1089,17 @@ object YtMusicRepository {
      * turns those features off.
      */
     const val PLAYLISTS_SHELF = "Playlists"
+    const val ALBUMS_SHELF = "Albums"
+    const val ARTISTS_SHELF = "Artists"
+    const val SUBSCRIPTIONS_SHELF = "Subscriptions"
+    const val PODCASTS_SHELF = "Podcasts"
 
     private val LIBRARY_FEEDS = listOf(
         PLAYLISTS_SHELF to LIBRARY_PLAYLISTS,
-        "Albums" to "FEmusic_liked_albums",
-        "Artists" to "FEmusic_library_corpus_track_artists",
-        "Subscriptions" to "FEmusic_library_corpus_artists",
-        "Podcasts" to "FEmusic_library_non_music_audio_list",
+        ALBUMS_SHELF to "FEmusic_liked_albums",
+        ARTISTS_SHELF to "FEmusic_library_corpus_track_artists",
+        SUBSCRIPTIONS_SHELF to "FEmusic_library_corpus_artists",
+        PODCASTS_SHELF to "FEmusic_library_non_music_audio_list",
     )
 
     // ---- Writes -------------------------------------------------------------

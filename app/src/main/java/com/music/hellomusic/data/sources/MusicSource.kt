@@ -64,7 +64,10 @@ data class SourceStream(
  * an hour ago on a different network.
  */
 sealed interface StreamRequest {
-    /** Bit-exact, whatever it costs. Sources that can't do it should say so rather than substitute. */
+    /** Bit-exact at whatever rate the source holds. Sources that can't do it should say so rather than substitute. */
+    data object HiResLossless : StreamRequest
+
+    /** Bit-exact, but nothing past 48 kHz — see [accepts]. */
     data object Lossless : StreamRequest
 
     /** A transcode at or below [maxKbps]. What a metered connection asks for. */
@@ -72,6 +75,16 @@ sealed interface StreamRequest {
 
     /** Whatever the source considers its best lossy rendition. */
     data object Best : StreamRequest
+
+    /** Whether a bit-exact copy is what is being asked for. */
+    val wantsLossless: Boolean get() = this is Lossless || this is HiResLossless
+
+    /**
+     * Whether an answer of [format] is within what was asked for. A copy past
+     * [Lossless]' ceiling is not a better answer to it, it is one the listener
+     * said not to spend the data on; falling short is a separate question.
+     */
+    fun accepts(format: StreamFormat): Boolean = this !is Lossless || !format.exceedsLosslessTier
 }
 
 /**

@@ -48,6 +48,46 @@ object JamInviteLink {
     fun parse(value: String?): String? = parseInvite(value)?.code
 
     /**
+     * A QR may also contain the custom server's own /invite/CODE URL produced by [url].
+     * These URLs are never dispatched as intents. The join screen must ask before contacting
+     * a different server. Keep the OS deep-link allowlist in [parseInvite] unchanged.
+     */
+    fun parseQr(text: String): ParsedJamInvite? {
+        val value = text.trim()
+        val uri = runCatching { URI(value) }.getOrNull() ?: return null
+        if (uri.host == null || uri.rawUserInfo != null || uri.rawFragment != null) return null
+        val params = uri.rawQuery.orEmpty().split('&')
+        val serverParams = params.count { it.substringBefore('=').equals("server", true) }
+        if (serverParams > 1) return null
+
+        val invite = when {
+            uri.scheme.equals(CUSTOM_SCHEME, true) && uri.host.equals(CUSTOM_HOST, true) -> {
+                if (uri.port != -1) return null
+                val code = if (uri.rawPath.isNullOrBlank() || uri.rawPath == "/") {
+                    extractQueryParam(uri.rawQuery, "code")
+                } else uri.rawPath.removePrefix("/")
+                if (code == null || !QR_CODE.matches(code)) return null
+                parseInvite(value) ?: return null
+            }
+            uri.host.equals(HOST, true) && uri.port == -1 -> parseInvite(value) ?: return null
+            else -> {
+                if (uri.rawQuery != null || uri.scheme?.lowercase() !in setOf("http", "https")) return null
+                val code = uri.rawPath.substringAfterLast("/invite/", "")
+                if (!QR_CODE.matches(code)) return null
+                ParsedJamInvite(code.uppercase(), value.substringBeforeLast("/invite/"))
+            }
+        }
+        val server = invite.serverUrl ?: return invite.takeIf { serverParams == 0 }
+        val serverUri = runCatching { URI(server) }.getOrNull() ?: return null
+        if (serverUri.rawUserInfo != null || serverUri.rawPath != serverUri.path) return null
+        val checked = ListenTogether.parseAndNormalizeServerUrl(server) as? ServerUrlValidationResult.Valid
+            ?: return null
+        return invite.copy(serverUrl = checked.normalizedUrl)
+    }
+
+    private val QR_CODE = Regex("[A-Za-z0-9]{${ListenTogether.CODE_LENGTH}}")
+
+    /**
      * Parses an incoming invite:
      * 1. hellomusic://party/<CODE>?server=<SERVER>
      * 2. https://hellomusic.dinesh.in/invite/<CODE>?server=<SERVER>

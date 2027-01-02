@@ -260,7 +260,7 @@ class AddonSource(
         withContext(Dispatchers.IO) {
             if (query.isBlank()) return@withContext emptyList()
             if (!admitted("a search")) return@withContext emptyList()
-            val tier = request?.tier ?: AddonClient.TIER_LOSSLESS
+            val tier = request?.tier ?: AddonClient.TIER_HI_RES
             val tracks = client.search(
                 query,
                 tier,
@@ -461,6 +461,13 @@ class AddonSource(
                     .lowercase(Locale.ROOT).takeIf { it in AUDIO_CODECS }
             }
 
+        // M4A is an envelope: AAC usually, ALAC when the addon calls the copy
+        // lossless. Left as "mp4" that ALAC would count as lossy and lose to
+        // anything that said FLAC. A lossy bitrate beside the label wins over it.
+        val lossless = ModuleSource.qualityTier(answer.qualityText) == ModuleSource.LOSSLESS &&
+            answer.kbps.let { it == null || it > LOSSY_AAC_MAX_KBPS }
+        val named = if (codec in MP4_CONTAINERS && lossless) "alac" else codec
+
         // The tier's own published meaning is the last resort and only for
         // the lossy rungs, where "HIGH" is a statement of 320 and the
         // number is what says "this is not what you asked for". Flagged, so
@@ -471,7 +478,7 @@ class AddonSource(
             else -> null
         }
         return StreamFormat(
-            codec = codec,
+            codec = named,
             kbps = answer.kbps ?: tierKbps,
             sampleRateHz = answer.sampleRateHz,
             bitDepth = answer.bits,
@@ -482,6 +489,7 @@ class AddonSource(
     /** What this app asks an addon for, in the vocabulary the reference host uses. */
     private val StreamRequest.tier: String
         get() = when (this) {
+            is StreamRequest.HiResLossless -> AddonClient.TIER_HI_RES
             is StreamRequest.Lossless -> AddonClient.TIER_LOSSLESS
             is StreamRequest.Best -> AddonClient.TIER_HIGH
             is StreamRequest.Capped ->
@@ -515,6 +523,11 @@ class AddonSource(
          * says nothing on its own, so those are deliberately absent.
          */
         val SELF_DESCRIBING_CONTAINERS = setOf("flac", "wav", "mp3", "aiff")
+
+        val MP4_CONTAINERS = setOf("mp4", "m4a")
+
+        /** Past AAC's own ceiling, so a file above it in an MP4 is not AAC. */
+        const val LOSSY_AAC_MAX_KBPS = 512
 
         /**
          * What may be believed as a codec, from a field or from a URL's

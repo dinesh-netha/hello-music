@@ -13,6 +13,7 @@ import {
 import * as discord from '../lib/discord';
 import { grantedOrigins, lyricsFetch, requestOrigins } from '../lib/lyricsFetch';
 import {
+  ensureYtmConnected,
   executeYtmCommand,
   forwardBridgeEventToNative,
   getDesktopHostStatus,
@@ -81,6 +82,7 @@ async function handle(request: BridgeRequest): Promise<BridgeResponse> {
   try {
     switch (request.method) {
       case 'ping':
+        reconnectDesktopHost();
         return okResponse<'ping'>(request.id, {
           version: browser.runtime.getManifest().version,
           protocol: BRIDGE_PROTOCOL,
@@ -166,7 +168,8 @@ async function handle(request: BridgeRequest): Promise<BridgeResponse> {
         return okResponse<'discord.presence'>(request.id, {});
       }
       case 'ytm.getState':
-        return okResponse<'ytm.getState'>(request.id, getYtmState());
+        reconnectDesktopHost();
+        return okResponse<'ytm.getState'>(request.id, await ensureYtmConnected());
       case 'ytm.command': {
         const ok = await executeYtmCommand((request as BridgeRequest<'ytm.command'>).params);
         return okResponse<'ytm.command'>(request.id, { ok });
@@ -228,6 +231,13 @@ function acceptPort(port: Browser.runtime.Port): void {
     return;
   }
   ports.add(port);
+  reconnectDesktopHost();
+  try {
+    port.postMessage({ event: 'ytm.state', data: getYtmState() });
+  } catch {
+    // Ignore if port closed immediately
+  }
+  void ensureYtmConnected();
   port.onDisconnect.addListener(() => {
     ports.delete(port);
     // A hidden tab's port can drop and come back; only a lasting silence means the player is gone.
@@ -292,6 +302,10 @@ export default defineBackground(() => {
 
   // Connect to the registered Hello Music Desktop Native Messaging host (`com.hellomusic.desktop`).
   initNativeDesktopBridge({ handleBridgeRequest: handle, broadcast });
+
+  // The Discord account lives in this storage: keep it from content scripts,
+  // which share a process with the pages they run in. (Chrome; Firefox has no such setting.)
+  void browser.storage.local.setAccessLevel?.({ accessLevel: 'TRUSTED_CONTEXTS' }).catch(() => undefined);
 
   // Discord's account is written by the connect page as well as here.
   discord.onDiscordState((data) => broadcast({ event: 'discord.state', data }));

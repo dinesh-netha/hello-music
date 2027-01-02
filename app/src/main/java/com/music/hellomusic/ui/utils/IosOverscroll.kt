@@ -11,6 +11,7 @@ import androidx.compose.foundation.OverscrollEffect
 import androidx.compose.foundation.OverscrollFactory
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableFloatState
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -41,6 +42,12 @@ private const val highVelocityThreshold = 5_000f
 private const val normalBounceStiffness = 247f
 private const val fastBounceStiffness = 130f
 
+// Apple Music's artist page, pulled down on a phone and held: its content comes
+// down two pixels for every five of the finger, however far, and is back within
+// a quarter of a second of letting go.
+private const val stretchPullRate = 0.4f
+private const val stretchReleaseStiffness = 600f
+
 /**
  * Converts raw pull distance to UIKit's self-limiting rubber-band curve.
  */
@@ -58,7 +65,10 @@ private fun rubberBand(rawDistance: Float, containerPx: Float): Float {
  * It replaces Android's stretch/glow with a UIScrollView-like rubber band during a
  * drag, then critically damps the content back to its resting position on release.
  */
-private class IosOverscrollEffect : OverscrollEffect {
+private class IosOverscrollEffect(
+    /** How far the content follows a pull down past its top, for each pixel of it; null for the rubber band. */
+    private val pullDownRate: Float? = null,
+) : OverscrollEffect {
     private val rawPullX = mutableFloatStateOf(0f)
     private val rawPullY = mutableFloatStateOf(0f)
     private var containerWidthPx = 0f
@@ -67,6 +77,13 @@ private class IosOverscrollEffect : OverscrollEffect {
     // The release bounce runs outside the scrollable's scroll mutex, so a new drag
     // doesn't cancel it on its own. Tracked here so a touch can catch the content.
     private var settleJobs: List<Job> = emptyList()
+
+    /** How far down the content currently hangs; negative past its other end. */
+    val offsetY: Float
+        get() {
+            val pull = rawPullY.floatValue
+            return if (pullDownRate != null && pull > 0f) pull * pullDownRate else rubberBand(pull, containerHeightPx)
+        }
 
     override val isInProgress: Boolean
         get() = rawPullX.floatValue != 0f || rawPullY.floatValue != 0f
@@ -150,10 +167,11 @@ private class IosOverscrollEffect : OverscrollEffect {
             initialVelocity = velocity,
             animationSpec = spring(
                 dampingRatio = Spring.DampingRatioNoBouncy,
-                stiffness = if (abs(velocity) > highVelocityThreshold) {
-                    fastBounceStiffness
-                } else {
-                    normalBounceStiffness
+                stiffness = when {
+                    pullDownRate != null && pull === rawPullY && (pull.floatValue > 0f || velocity > 0f) ->
+                        stretchReleaseStiffness
+                    abs(velocity) > highVelocityThreshold -> fastBounceStiffness
+                    else -> normalBounceStiffness
                 },
             ),
         ) { value, _ ->
@@ -164,7 +182,7 @@ private class IosOverscrollEffect : OverscrollEffect {
 
     override val node: DelegatableNode = IosOverscrollNode(
         offsetX = { rubberBand(rawPullX.floatValue, containerWidthPx) },
-        offsetY = { rubberBand(rawPullY.floatValue, containerHeightPx) },
+        offsetY = { offsetY },
         onMeasured = { width, height ->
             containerWidthPx = width
             containerHeightPx = height
@@ -194,6 +212,25 @@ private class IosOverscrollNode(
         }
     }
 }
+
+/**
+ * The overscroll of a page led by a picture that stretches as the page is pulled
+ * down: a steady pull instead of the rubber band, and [pullPx] for the picture
+ * to follow it by. Past its other end the page is like any other.
+ */
+@Stable
+class StretchOverscroll private constructor(
+    private val effect: IosOverscrollEffect,
+) : OverscrollEffect by effect {
+
+    constructor() : this(IosOverscrollEffect(pullDownRate = stretchPullRate))
+
+    /** How far down the page has been pulled past its top. Read it while drawing. */
+    val pullPx: Float get() = effect.offsetY.coerceAtLeast(0f)
+}
+
+@Composable
+fun rememberStretchOverscroll(): StretchOverscroll = remember { StretchOverscroll() }
 
 private class IosOverscrollFactory(
     private val density: Density,

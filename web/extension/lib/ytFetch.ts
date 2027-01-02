@@ -1,11 +1,10 @@
 import type { HttpResponse, YtFetchParams } from '@hellomusic/shared/bridge';
 import { installExtensionFetchRule } from './rules';
+import { signedAllowed } from './signedEndpoints';
 import { activeIdentity, signedFetch, SignedOutError } from './ytAuth';
 
 /** Where an anonymous `yt.fetch` may go: BotGuard, which a page can't call with YouTube's Origin. */
 const ALLOWED = [/^https:\/\/www\.youtube\.com\/api\/jnn\//];
-/** Where a signed one may go: InnerTube only, never an account or settings page. */
-const ALLOWED_SIGNED = [/^https:\/\/(music|www)\.youtube\.com\/youtubei\/v1\//];
 /**
  * The play-reporting pings a player response nominates (playbackTracking):
  * playback, watchtime and atr, GET only. They're what puts a play in the
@@ -64,7 +63,7 @@ export async function ytFetch(request: YtFetchParams): Promise<HttpResponse> {
 
 async function signedYtFetch(request: YtFetchParams): Promise<HttpResponse> {
   const stats = STATS.test(request.url) && (request.method ?? 'GET') === 'GET';
-  if (!stats && !ALLOWED_SIGNED.some((pattern) => pattern.test(request.url))) throw forbidden(request.url);
+  if (!stats && !signedAllowed(request.url)) throw forbidden(request.url);
   const identity = await activeIdentity();
   if (!identity) throw new SignedOutError('Not signed in to YouTube Music.');
   const headers: Record<string, string> = {};

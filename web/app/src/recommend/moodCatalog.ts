@@ -127,8 +127,9 @@ export function createMoodCatalog(store: ProfileStore = profiles, api: () => Pro
   /**
    * Songs for [mood], from the editorial playlists, the ones whose names
    * mention one of [languages] first. Each next() reads one more playlist page.
+   * [turn] picks which of the equally good playlists comes first.
    */
-  function moodSource(mood: Mood, languages: readonly SongLanguage[]): CandidateSource {
+  function moodSource(mood: Mood, languages: readonly SongLanguage[], turn = 0): CandidateSource {
     let order: PlaylistRef[] | null = null;
     let at = 0;
     let more: (() => Promise<{ data: Track[]; next: unknown }>) | null = null;
@@ -150,7 +151,11 @@ export function createMoodCatalog(store: ProfileStore = profiles, api: () => Pro
         if (named.some((l) => languages.includes(l))) return 0;
         return named.length ? 3 : 2; // another language's playlist: last, rarely useful
       };
-      order = all.sort((a, b) => rank(a) - rank(b)).filter((p) => rank(p) < 3 || !languages.length);
+      order = [0, 1, 2].flatMap((r) => {
+        const group = all.filter((p) => rank(p) === r);
+        const start = group.length ? turn % group.length : 0;
+        return [...group.slice(start), ...group.slice(0, start)];
+      });
     };
 
     return {

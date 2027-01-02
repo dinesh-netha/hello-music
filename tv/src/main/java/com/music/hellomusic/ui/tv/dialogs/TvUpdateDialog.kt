@@ -149,15 +149,17 @@ private fun TvUpdateControls(state: DownloadState, notes: String?, onDismiss: ()
 /** A thin rounded bar and the percentage under it. The fill is drawn, not laid out. */
 @Composable
 private fun TvDownloadProgress(fraction: Float) {
+    val track = TvGlass.FillStrong
+    val fill = TvGlass.TextPrimary
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .height(6.dp)
             .clip(RoundedCornerShape(3.dp))
             .drawBehind {
-                drawRect(TvGlass.FillStrong)
+                drawRect(track)
                 drawRoundRect(
-                    color = TvGlass.TextPrimary,
+                    color = fill,
                     size = Size(size.width * fraction.coerceIn(0f, 1f), size.height),
                     cornerRadius = CornerRadius(size.height / 2f),
                 )

@@ -5,7 +5,6 @@
     <string name="analysis_refining">已分析，正在最佳化…</string>
     <string name="audio_output">Audio output</string>
     <string name="audio_output_playing">Playing here</string>
-    <string name="audio_pipeline">Audio Pipeline</string>
     <string name="automix_analysis_status">自動混音 · 當前歌曲：%1$s · 下一首：%2$s</string>
     <string name="automix_not_supported_video">影片類歌曲不支援 Automix</string>
     <string name="automix_stopped_in_party">Automix：一起聽期間已停止</string>
@@ -29,7 +28,10 @@
     <string name="downgraded_from">↓ 來自 %1$s</string>
     <string name="drag_to_reorder">拖動以重新排序</string>
     <string name="failed">失敗</string>
+    <string name="audio_info">音訊資訊</string>
+    <string name="upgrading_audio_quality">正在升級音質</string>
     <string name="hi_res_lossless">Hi-Res 無損</string>
+    <string name="high_efficiency">高效率</string>
     <string name="high_quality">高品質</string>
     <string name="high_quality_upgrading">高品質，升級中</string>
     <string name="increase_lyrics_offset">Increase lyrics offset</string>
@@ -82,6 +84,12 @@
     <string name="lyrics_offset">Lyrics offset</string>
     <string name="lyrics_offset_description">Positive values show lyrics later</string>
     <string name="lyrics_offset_reset">Reset</string>
+    <string name="lyrics_auto_timing">自動對時</string>
+    <string name="lyrics_timing_off">下方偏移適用於所有歌曲</string>
+    <string name="lyrics_timing_listening">正在聆聽歌曲…</string>
+    <string name="lyrics_timing_matched">已與這首歌對齊</string>
+    <string name="lyrics_timing_unsure">找不到明確的吻合，可在下方調整。</string>
+    <string name="lyrics_timing_by_hand">你已為這首歌手動設定</string>
     <string name="lyrics_provider_current">當前來源</string>
     <string name="lyrics_provider_fetching">正在獲取歌詞…</string>
     <string name="lyrics_provider_found">已找到歌詞 · 點按以使用</string>
@@ -122,7 +130,6 @@
     <string name="translate_lyrics">翻譯歌詞</string>
     <string name="translating_lyrics_to">正在翻譯為%1$s…</string>
     <string name="up_next">接下來播放</string>
-    <string name="upgrading_quality">正在升級音質</string>
     <string name="waiting">等待中</string>
     <string name="widget_next">下一首</string>
     <string name="widget_previous">上一首</string>
@@ -209,4 +216,13 @@
     <string name="queue_add_all_to_playlist">全部新增到播放列表</string>
     <string name="mixes_yours">你的混音</string>
     <string name="mixes_none">暫無混音。繼續收聽，YouTube Music 會為你生成混音。</string>
+    <string name="recently_added">最近加入</string>
+    <string name="favorite_songs">喜愛的歌曲</string>
+    <string name="pin_card_title">釘選你常聽的音樂</string>
+    <string name="pin_card_body">釘選資料庫中的音樂後，它會顯示在這裡。</string>
+    <string name="library_nothing_here">這裡還沒有內容</string>
+    <string name="move_earlier">前移</string>
+    <string name="move_later">後移</string>
+    <string name="unpin">取消釘選</string>
+    <string name="close">關閉</string>
 </resources>

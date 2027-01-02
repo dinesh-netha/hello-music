@@ -5,7 +5,6 @@
     <string name="analysis_refining">dianalisis, menyempurnakan…</string>
     <string name="audio_output">Audio output</string>
     <string name="audio_output_playing">Playing here</string>
-    <string name="audio_pipeline">Audio Pipeline</string>
     <string name="automix_analysis_status">Automix · lagu ini: %1$s · berikutnya: %2$s</string>
     <string name="automix_not_supported_video">Automix tidak didukung pada lagu video</string>
     <string name="automix_stopped_in_party">Automix: dihentikan saat Dengar bersama</string>
@@ -29,7 +28,10 @@
     <string name="downgraded_from">↓ dari %1$s</string>
     <string name="drag_to_reorder">Seret untuk mengatur ulang urutan</string>
     <string name="failed">Gagal</string>
+    <string name="audio_info">Info Audio</string>
+    <string name="upgrading_audio_quality">Meningkatkan kualitas</string>
     <string name="hi_res_lossless">Hi-Res Lossless</string>
+    <string name="high_efficiency">Efisiensi Tinggi</string>
     <string name="high_quality">Kualitas tinggi</string>
     <string name="high_quality_upgrading">Kualitas tinggi, meningkatkan</string>
     <string name="increase_lyrics_offset">Increase lyrics offset</string>
@@ -82,6 +84,12 @@
     <string name="lyrics_offset">Lyrics offset</string>
     <string name="lyrics_offset_description">Positive values show lyrics later</string>
     <string name="lyrics_offset_reset">Reset</string>
+    <string name="lyrics_auto_timing">Pengaturan waktu otomatis</string>
+    <string name="lyrics_timing_off">Offset di bawah berlaku untuk semua lagu</string>
+    <string name="lyrics_timing_listening">Mendengarkan lagu…</string>
+    <string name="lyrics_timing_matched">Dicocokkan dengan lagu ini</string>
+    <string name="lyrics_timing_unsure">Tidak ada kecocokan yang jelas. Sesuaikan di bawah jika perlu.</string>
+    <string name="lyrics_timing_by_hand">Diatur olehmu untuk lagu ini</string>
     <string name="lyrics_provider_current">Penyedia saat ini</string>
     <string name="lyrics_provider_fetching">Mengambil lirik…</string>
     <string name="lyrics_provider_found">Lirik ditemukan · Ketuk untuk memakai</string>
@@ -122,7 +130,6 @@
     <string name="translate_lyrics">Terjemahkan lirik</string>
     <string name="translating_lyrics_to">Menerjemahkan ke %1$s…</string>
     <string name="up_next">Berikutnya</string>
-    <string name="upgrading_quality">Meningkatkan kualitas</string>
     <string name="waiting">menunggu</string>
     <string name="widget_next">Berikutnya</string>
     <string name="widget_previous">Sebelumnya</string>
@@ -209,4 +216,13 @@
     <string name="queue_add_all_to_playlist">Tambahkan semua ke playlist</string>
     <string name="mixes_yours">Mix Anda</string>
     <string name="mixes_none">Belum ada mix. Terus dengarkan dan YouTube Music akan membuatkannya untuk Anda.</string>
+    <string name="recently_added">Baru Ditambahkan</string>
+    <string name="favorite_songs">Lagu Favorit</string>
+    <string name="pin_card_title">Sematkan Musik Andalan</string>
+    <string name="pin_card_body">Musik di pustaka yang Anda sematkan akan muncul di sini.</string>
+    <string name="library_nothing_here">Belum ada apa pun di sini</string>
+    <string name="move_earlier">Pindah lebih awal</string>
+    <string name="move_later">Pindah lebih akhir</string>
+    <string name="unpin">Lepas Sematan</string>
+    <string name="close">Tutup</string>
 </resources>

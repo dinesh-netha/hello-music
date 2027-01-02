@@ -9,7 +9,7 @@
 import { EssentiaWASM } from 'essentia.js/dist/essentia-wasm.es.js';
 import Essentia from 'essentia.js/dist/essentia.js-core.es.js';
 import { fitGrid, normalizeTempo, findDownbeat } from './beatgrid';
-import { energyCurve, detectIntroOutro } from './energy';
+import { energyCurve, detectIntroOutro, detectAudibleBounds } from './energy';
 import { toCamelot } from './camelot';
 import { trackBeats, vocalCurve, VOCAL_FPS, type ModelGrid } from './models';
 import type { BeatSide, LocalGrid, VocalWindow } from './types';
@@ -42,6 +42,8 @@ export interface AnalyzeResponse {
     energyCurve: number[];
     introEndSec: number | null;
     outroStartSec: number | null;
+    audibleStartSec: number | null;
+    audibleEndSec: number | null;
     tailGrid: LocalGrid | null;
     headBeats: BeatSide | null;
     tailBeats: BeatSide | null;
@@ -110,6 +112,7 @@ function analyze(ess: Essentia, samples: Float32Array, sampleRate: number): Anal
     const windowSec = (beatIntervalSec ?? tailGrid?.beatIntervalSec) ? (beatIntervalSec ?? tailGrid!.beatIntervalSec) * 16 : 4;
     const curve = energyCurve(samples, sampleRate, windowSec);
     const { introEndSec, outroStartSec } = detectIntroOutro(curve, windowSec, durationSec);
+    const { audibleStartSec, audibleEndSec } = detectAudibleBounds(samples, sampleRate);
     const energy = curve.reduce((a, b) => a + b, 0) / Math.max(1, curve.length);
 
     return {
@@ -124,6 +127,8 @@ function analyze(ess: Essentia, samples: Float32Array, sampleRate: number): Anal
       energyCurve: curve,
       introEndSec,
       outroStartSec,
+      audibleStartSec,
+      audibleEndSec,
       tailGrid,
       headBeats: null,
       tailBeats: null,

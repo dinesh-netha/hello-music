@@ -162,7 +162,7 @@ fun ListenTogetherScreen(
     // Hoisted so a sheet can be *animated* away rather than dropped out of the
     // composition, which is the only way one sheet can hand over to another:
     // see the invite that follows a create.
-    val sheetState = rememberModalBottomSheetState()
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
     /**
      * Hands the create sheet over to the invite sheet, with the party page
@@ -184,7 +184,7 @@ fun ListenTogetherScreen(
         // A second is long enough to have gone and opened something else in,
         // and being interrupted by a drawer nobody asked for is worse than not
         // being offered the link.
-        if (sheet == null) sheet = PartySheet.Invite
+        if (sheet == null && ListenTogether.state.value.inParty) sheet = PartySheet.Invite
     }
 
     /** The invite URL for a code, pointing at whichever server holds the party. */
@@ -215,21 +215,44 @@ fun ListenTogetherScreen(
         }
     }
 
-    /**
-     * Looks a party up and puts its faces on screen, rather than joining it.
-     *
-     * Both doors in — a tapped link and six characters typed — come through
-     * here, so what the listener agrees to is the same picture either way.
-     */
-    val openPartyPreview: (String, String?) -> Unit = { previewCode, previewServer ->
-        busy = true
+    val enterManually = {
         failure = null
-        scope.launch {
-            ListenTogether.previewParty(previewCode, previewServer)
-                .onSuccess { sheet = PartySheet.Confirm(it, previewServer) }
-                .onFailure { failure = it.message }
-            busy = false
+        sheet = PartySheet.JoinCode
+    }
+
+    // A lookup belongs to its sheet. Closing it or retrying cancels stale preview results.
+    fun openPartyPreview(code: String, server: String?) {
+        failure = null
+        sheet = PartySheet.Lookup(code, server)
+    }
+
+    fun partyError(problem: Throwable): String = when ((problem as? ListenTogether.PartyException)?.code) {
+        "no_such_party", "expired", "party_ended" -> context.getString(R.string.party_scan_expired)
+        "party_full" -> context.getString(R.string.listen_together_full)
+        "already_joined" -> context.getString(R.string.party_scan_already)
+        "host_disconnected" -> context.getString(R.string.party_scan_host_away)
+        null -> context.getString(R.string.party_scan_network)
+        else -> problem.message ?: context.getString(R.string.party_scan_network)
+    }
+
+    // A scan and a deep link must both pass server consent *before* any network lookup.
+    fun acceptInvite(code: String, server: String?) {
+        val active = ListenTogether.activePartyServerBase() ?: ListenTogether.effectiveIdleServerBase()
+        val target = server?.trim()?.trimEnd('/').orEmpty()
+        val sameServer = target.ifBlank { ListenTogether.defaultServer } == active
+        failure = null
+        sheet = null
+        when {
+            sameServer && state.code.equals(code, ignoreCase = true) ->
+                Toast.makeText(context, R.string.party_scan_already, Toast.LENGTH_SHORT).show()
+            !sameServer || (target.isBlank() && customServer.isNotBlank()) ->
+                pendingServerSwitchInvite = code to target
+            else -> openPartyPreview(code, target.ifBlank { null })
         }
+    }
+
+    LaunchedEffect(state.code) {
+        if (state.code == null && sheet == PartySheet.Invite) sheet = null
     }
 
     // A membership outlives the process; the socket does not. Opening it when
@@ -243,36 +266,11 @@ fun ListenTogetherScreen(
         }
     }
 
-    // A link tap is already an explicit request to join. Signed-out users keep
-    // the populated code while the sign-in page is open.
     LaunchedEffect(inviteCode, inviteServer, signedIn) {
         val code = inviteCode ?: return@LaunchedEffect
         if (!signedIn || busy) return@LaunchedEffect
-
-        val activeServer = (ListenTogether.activePartyServerBase() ?: ListenTogether.effectiveIdleServerBase()).trim().trimEnd('/')
-        val targetServer = inviteServer?.trim()?.trimEnd('/')
-
-        if (!targetServer.isNullOrBlank()) {
-            if (!targetServer.equals(activeServer, ignoreCase = true)) {
-                pendingServerSwitchInvite = code to targetServer
-                return@LaunchedEffect
-            }
-        } else if (customServer.isNotBlank()) {
-            pendingServerSwitchInvite = code to ""
-            return@LaunchedEffect
-        }
-
-        if (state.code.equals(code, ignoreCase = true)) {
-            onInviteHandled()
-            return@LaunchedEffect
-        }
-
-        // A link says which party, not that this device has agreed to join it.
-        // The confirm sheet is what actually joins — the same one a typed
-        // code goes through, whether or not this device is already in a
-        // party.
-        openPartyPreview(code, targetServer)
-        onInviteHandled()
+        acceptInvite(code, inviteServer)
+        if (pendingServerSwitchInvite == null) onInviteHandled()
     }
 
     pendingServerSwitchInvite?.let { (codeToJoin, serverToSet) ->
@@ -300,7 +298,7 @@ fun ListenTogetherScreen(
                         stringResource(R.string.listen_together_official_server_dialog_message, codeToJoin)
                     } else {
                         stringResource(
-                            R.string.listen_together_custom_server_dialog_message,
+                            R.string.party_scan_server_confirm,
                             serverToSet,
                             codeToJoin,
                         )
@@ -317,12 +315,13 @@ fun ListenTogetherScreen(
                         // Same next step as any other invite: the confirm
                         // sheet, not an immediate join. This dialog is only
                         // consent to talk to a different server at all.
-                        openPartyPreview(toJoin, toSet.ifBlank { null })
+                        // Empty means the official server even if the current preference is custom.
+                        openPartyPreview(toJoin, toSet)
                         onInviteHandled()
                     },
                 ) {
                     Text(
-                        stringResource(R.string.listen_together_custom_server_switch_and_join),
+                        stringResource(R.string.party_scan_preview),
                         color = MaterialTheme.colorScheme.primary,
                         fontWeight = FontWeight.Bold,
                     )
@@ -342,7 +341,14 @@ fun ListenTogetherScreen(
         )
     }
 
-    sheet?.let { open ->
+    if (sheet == PartySheet.Scan && signedIn) {
+        PartyQrScanner(
+            onInvite = { invite -> acceptInvite(invite.code, invite.serverUrl) },
+            onManual = enterManually,
+            onClose = { sheet = null },
+        )
+    }
+    sheet?.takeUnless { it == PartySheet.Scan || (it == PartySheet.Invite && !state.inParty) }?.let { open ->
         ModalBottomSheet(
             onDismissRequest = {
                 sheet = null
@@ -379,6 +385,27 @@ fun ListenTogetherScreen(
                     },
                 )
 
+                PartySheet.Scan -> Unit // Fullscreen dialog above.
+                is PartySheet.Lookup -> {
+                    LaunchedEffect(open) {
+                        val result = ListenTogether.previewParty(open.code, open.server)
+                        if (sheet !== open) return@LaunchedEffect
+                        result.onSuccess { preview ->
+                            if (preview.code.equals(open.code, ignoreCase = true)) {
+                                sheet = PartySheet.Confirm(preview, open.server)
+                            } else failure = context.getString(R.string.party_scan_invalid)
+                        }.onFailure { failure = partyError(it) }
+                    }
+                    PartyLookupSheet(
+                        error = failure,
+                        onRetry = {
+                            failure = null
+                            sheet = open.copy(attempt = open.attempt + 1)
+                        },
+                        onManual = enterManually,
+                    )
+                }
+
                 PartySheet.JoinCode -> JoinPartySheet(
                     code = codeInput,
                     onCodeChange = { typed ->
@@ -398,6 +425,8 @@ fun ListenTogetherScreen(
 
                 is PartySheet.Confirm -> JoinConfirmSheet(
                     preview = open.preview,
+                    onRefresh = { openPartyPreview(open.preview.code, open.server) },
+                    onManual = enterManually,
                     avatarUrl = ListenTogether.myAvatarUrl(),
                     nickname = nickname,
                     onNicknameChange = {
@@ -438,7 +467,7 @@ fun ListenTogetherScreen(
                                 }
                             } else {
                                 ListenTogether.joinParty(open.preview.code, nickname)
-                                    .exceptionOrNull()?.message
+                                    .exceptionOrNull()?.let(::partyError)
                             }
                             failure = problem
                             busy = false
@@ -453,6 +482,8 @@ fun ListenTogetherScreen(
                 PartySheet.Invite -> InviteSheet(
                     code = state.code.orEmpty(),
                     link = inviteLinkFor(state.code.orEmpty()),
+                    hostName = state.members.firstOrNull { it.isHost }?.displayName.orEmpty(),
+                    hostAvatar = state.members.firstOrNull { it.isHost }?.avatarUrl,
                     onShareLink = {
                         sheet = null
                         shareInvite()
@@ -476,8 +507,6 @@ fun ListenTogetherScreen(
             .verticalScroll(rememberScrollState())
             .padding(contentPadding),
     ) {
-        SettingsPageTitle(stringResource(R.string.listen_together))
-
         if (!signedIn) {
             SettingsGroup(footer = stringResource(R.string.listen_together_sign_in_footer), topSpacing = 0.dp) {
                 SettingsRow(
@@ -498,10 +527,11 @@ fun ListenTogetherScreen(
                     failure = null
                     sheet = PartySheet.Create
                 },
-                onJoin = {
+                onScan = {
                     failure = null
-                    sheet = PartySheet.JoinCode
+                    sheet = PartySheet.Scan
                 },
+                onJoin = enterManually,
             )
         } else {
             InAParty(
@@ -531,7 +561,7 @@ fun ListenTogetherScreen(
                     text = message,
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.error,
-                    modifier = Modifier.padding(start = GROUP_INSET + 4.dp, end = GROUP_INSET + 4.dp, top = 12.dp),
+                    modifier = Modifier.padding(start = GROUP_INSET + ROW_INSET, end = GROUP_INSET + ROW_INSET, top = 12.dp),
                 )
             }
         }
@@ -883,7 +913,7 @@ private fun InAParty(
     ) {
         if (state.you?.isHost == true) {
             Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = ROW_INSET, vertical = 8.dp),
+                modifier = Modifier.fillMaxWidth().padding(start = ROW_INSET, end = 6.dp, top = 8.dp, bottom = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column(Modifier.weight(1f)) {
@@ -1094,7 +1124,6 @@ private fun PartyActivityList(entries: List<PartyActivity>) {
             modifier = Modifier
                 .fillMaxWidth()
                 .height(156.dp)
-                .background(MaterialTheme.colorScheme.surface)
                 .verticalScroll(logScroll)
                 .padding(horizontal = ROW_INSET, vertical = 8.dp),
         ) {

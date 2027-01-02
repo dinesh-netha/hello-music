@@ -21,7 +21,7 @@ import android.content.SharedPreferences
 class AuthStore(context: Context) {
 
     private val prefs: SharedPreferences =
-        EncryptedPrefs.open(context, "hellomusic_auth", "hellomusic_auth_plain")
+        EncryptedPrefs.openStrictOrMemory(context, "hellomusic_auth", "hellomusic_auth_plain")
 
     private val transitionJournal = AccountTransitionJournal(
         fromKey = KEY_PENDING_TRANSITION_FROM,

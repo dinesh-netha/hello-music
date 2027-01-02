@@ -9,23 +9,22 @@ import android.provider.Settings
 import android.util.Log
 import androidx.core.content.FileProvider
 import androidx.core.content.edit
+import androidx.core.content.pm.PackageInfoCompat
 import com.music.hellomusic.BuildConfig
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.contentOrNull
-import kotlinx.serialization.json.intOrNull
-import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.longOrNull
 import okhttp3.Request
@@ -33,28 +32,29 @@ import java.io.File
 import java.security.MessageDigest
 import java.util.concurrent.TimeUnit
 import kotlin.coroutines.coroutineContext
-import kotlin.random.Random
 
 /**
- * Hello Music's update channel. The admin publishes a release on the backend
- * (backend/releases_http.go, page at /admin); this hears about it and offers it.
+ * Hello Music's update channel: the releases of its public GitHub repository
+ * (BuildConfig.UPDATE_GITHUB_REPO). Publishing a release there with its APKs
+ * attached is all it takes; this finds it and offers it.
  *
- * Three ways in, so an update is never missed:
- *  - a check when the app starts;
- *  - a Server-Sent Events stream while the app runs, which delivers a release
- *    the moment it is published (and the current one on every reconnect, so a
- *    phone that was offline catches up as soon as it is back);
- *  - a poll every [POLL_INTERVAL_MS], for when the stream cannot be held open.
+ * It looks when the app starts and every [POLL_INTERVAL_MS] while it runs,
+ * takes the highest version that has an APK this phone can run (its own
+ * processor's file if there is one, else the universal one), and shows the
+ * release's name and notes.
+ *
+ * GitHub answers 60 anonymous questions an hour per address, and phones on
+ * mobile data share addresses. When it refuses, the public "latest release"
+ * link still names the version; that update opens in the browser instead.
  *
  * Two flows come out: [available], the newest release this build can update
  * to (the top bar's icon), and [prompt], the one to pop up now, which leaves
- * out a release the user dismissed or snoozed ("Remind Me Later") unless it
- * is mandatory.
+ * out a release the user dismissed or snoozed ("Remind Me Later").
  *
  * The update itself stays in the app: the APK is downloaded into the cache,
- * checked against the published size and SHA-256, and handed to the system
- * installer. Installing over the app keeps its data, so settings, library and
- * the saved queue survive.
+ * checked against the size and SHA-256 GitHub publishes for it, and handed to
+ * the system installer. Installing over the app keeps its data, so settings,
+ * library and the saved queue survive.
  */
 object AppUpdateChecker {
 
@@ -67,21 +67,24 @@ object AppUpdateChecker {
         val apkUrl: String?,
         val apkSha256: String? = null,
         val apkSize: Long? = null,
-        /** Markdown "what's new", built from [description] and [features]. */
-        val notes: String?,
         val title: String = "",
         val description: String? = null,
         val features: List<String> = emptyList(),
-        /** This build is older than a mandatory release: it must update to carry on. */
+        /** The picture over "what's new", when the release has one. */
+        val imageUrl: String? = null,
+        /** The update cannot be put off. GitHub releases have no such mark, so nothing sets it today. */
         val mandatory: Boolean = false,
-        val versionCode: Int? = null,
-    )
+    ) {
+        /** Markdown "what's new", built from [description] and [features]. */
+        val notes: String?
+            get() = (listOfNotNull(description) + features.map { "- $it" }).joinToString("\n").ifEmpty { null }
+    }
 
     private const val CACHE_SUBDIR = "updates"
     private const val POLL_INTERVAL_MS = 30 * 60 * 1000L
+    private const val POLL_RETRY_MIN_MS = 60 * 1000L
     private const val PROMPT_TICK_MS = 60 * 1000L
-    private const val STREAM_RETRY_MIN_MS = 5_000L
-    private const val STREAM_RETRY_MAX_MS = 5 * 60 * 1000L
+    private const val MAX_FEATURES = 20
     private val REMIND_LATER_MS = TimeUnit.HOURS.toMillis(BuildConfig.UPDATE_REMIND_HOURS.toLong())
 
     private const val PREFS = "update_prompts"
@@ -91,9 +94,9 @@ object AppUpdateChecker {
 
     private val json = Json { ignoreUnknownKeys = true }
 
-    /** Whether this build has an update channel at all (the TV build and unconfigured builds do not). */
+    /** Whether this build has an update channel at all (the TV build does not). */
     val enabled: Boolean
-        get() = BuildConfig.UPDATE_SERVER_URL.isNotBlank() && BuildConfig.UPDATE_PLATFORM.isNotBlank()
+        get() = BuildConfig.UPDATE_GITHUB_REPO.isNotBlank()
 
     private val _available = MutableStateFlow<UpdateInfo?>(null)
     val available = _available.asStateFlow()
@@ -120,39 +123,81 @@ object AppUpdateChecker {
     private var prefs: SharedPreferences? = null
     private var liveJob: Job? = null
 
-    private fun statusUrl(path: String) =
-        "${BuildConfig.UPDATE_SERVER_URL}/api/releases/$path?platform=${Uri.encode(BuildConfig.UPDATE_PLATFORM)}"
-
     /**
-     * Starts the channel: a check now, then the live stream and the poll, for
-     * as long as [scope] lives. Calling it again while it runs does nothing.
+     * Starts the channel: a check now, then the poll, for as long as [scope]
+     * lives. Calling it again while it runs does nothing.
      */
     @Synchronized
     fun start(context: Context, scope: CoroutineScope) {
         prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         if (!enabled || liveJob?.isActive == true) return
         liveJob = scope.launch(Dispatchers.IO) {
-            launch { pollLoop() }
             launch { promptTicker() }
-            streamLoop()
+            pollLoop()
         }
     }
 
-    /** One poll of the release API. */
-    suspend fun check() = withContext(Dispatchers.IO) {
-        if (!enabled) return@withContext
-        runCatching {
-            val request = Request.Builder().url(statusUrl("latest")).header("Cache-Control", "no-store").build()
-            Http.client.newCall(request).execute().use { response ->
-                if (response.isSuccessful) response.body?.string()?.let(::applyStatus)
-            }
-        }.onFailure { Log.d(TAG, "update check failed: ${it.message}") }
+    /** Asks GitHub once. False when it could not be asked; what was known before then stands. */
+    suspend fun check(): Boolean = withContext(Dispatchers.IO) {
+        if (!enabled) return@withContext false
+        runCatching { checkReleases() || checkLatestLink() }
+            .onFailure { Log.d(TAG, "update check failed: ${it.message}") }
+            .getOrDefault(false)
     }
 
+    /** The full answer: every recent release with its notes and files. */
+    private fun checkReleases(): Boolean {
+        val request = Request.Builder()
+            .url("https://api.github.com/repos/${BuildConfig.UPDATE_GITHUB_REPO}/releases?per_page=20")
+            .header("Accept", "application/vnd.github+json")
+            .header("Cache-Control", "no-cache")
+            .build()
+        val body = Http.transportClient.newCall(request).execute().use { response ->
+            if (!response.isSuccessful) {
+                Log.d(TAG, "GitHub releases answered ${response.code}")
+                return false
+            }
+            response.body?.string()
+        } ?: return false
+        val releases = json.parseToJsonElement(body) as? JsonArray ?: return false
+        offer(pickUpdate(releases, BuildConfig.VERSION_NAME, Build.SUPPORTED_ABIS.toList()))
+        return true
+    }
+
+    /** The short answer, outside the API's limit: where "latest release" leads names its version, and no more. */
+    private fun checkLatestLink(): Boolean {
+        val client = Http.transportClient.newBuilder().followRedirects(false).build()
+        val request = Request.Builder()
+            .url("https://github.com/${BuildConfig.UPDATE_GITHUB_REPO}/releases/latest")
+            .head()
+            .build()
+        val target = client.newCall(request).execute().use { it.header("Location") } ?: return false
+        val version = versionFromReleaseLink(target) ?: return false
+        val known = _available.value
+        if (known?.version == version) return true // already known, with its file
+        offer(
+            UpdateInfo(version = version, releaseUrl = target, apkUrl = null, title = "Hello Music v$version")
+                .takeIf { isNewer(version, BuildConfig.VERSION_NAME) },
+        )
+        return true
+    }
+
+    private fun offer(info: UpdateInfo?) {
+        _available.value = info
+        recomputePrompt()
+    }
+
+    /** Polls for good; a check that failed is tried again sooner (after a minute, doubling). */
     private suspend fun pollLoop() {
+        var retry = POLL_RETRY_MIN_MS
         while (coroutineContext.isActive) {
-            check()
-            delay(POLL_INTERVAL_MS)
+            if (check()) {
+                retry = POLL_RETRY_MIN_MS
+                delay(POLL_INTERVAL_MS)
+            } else {
+                delay(retry)
+                retry = (retry * 2).coerceAtMost(POLL_INTERVAL_MS)
+            }
         }
     }
 
@@ -164,111 +209,129 @@ object AppUpdateChecker {
         }
     }
 
+    private fun JsonObject.str(key: String) = this[key]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }
+    private fun JsonObject.flag(key: String) = this[key]?.jsonPrimitive?.booleanOrNull == true
+
     /**
-     * Holds the event stream open, reconnecting with backoff (5 s doubling to
-     * 5 min, with jitter so a server restart is not met by every phone at once).
+     * The update GitHub's [releases] offer a build at [currentVersion] on a
+     * phone that runs [abis] (best first), or null when there is none.
+     *
+     * Drafts and pre-releases don't count, nor does a release without an APK
+     * this phone can run: one whose files are still uploading is offered once
+     * they are there.
      */
-    private suspend fun streamLoop() {
-        var backoff = STREAM_RETRY_MIN_MS
-        while (coroutineContext.isActive) {
-            val heardAnything = runCatching { streamOnce() }
-                .onFailure { if (it !is kotlinx.coroutines.CancellationException) Log.d(TAG, "update stream dropped: ${it.message}") }
-                .getOrDefault(false)
-            coroutineContext.ensureActive()
-            backoff = if (heardAnything) STREAM_RETRY_MIN_MS else (backoff * 2).coerceAtMost(STREAM_RETRY_MAX_MS)
-            delay(backoff + Random.nextLong(backoff / 4 + 1))
-        }
-    }
-
-    /** Reads one SSE connection until it ends. Returns whether any status arrived on it. */
-    private suspend fun streamOnce(): Boolean {
-        // The server pings every 25 s, so a minute of silence means the connection is dead.
-        val client = Http.client.newBuilder().readTimeout(60, TimeUnit.SECONDS).build()
-        val request = Request.Builder()
-            .url(statusUrl("events"))
-            .header("Accept", "text/event-stream")
-            .header("Cache-Control", "no-store")
-            .build()
-        val call = client.newCall(request)
-        val job = coroutineContext[Job]
-        val cancelHandle = job?.invokeOnCompletion { call.cancel() }
-        var heard = false
-        try {
-            call.execute().use { response ->
-                if (!response.isSuccessful) return false
-                val source = response.body?.source() ?: return false
-                var event = "message"
-                val data = StringBuilder()
-                while (coroutineContext.isActive) {
-                    val line = source.readUtf8Line() ?: break
-                    when {
-                        line.isEmpty() -> {
-                            if (event == "status" && data.isNotEmpty()) {
-                                applyStatus(data.toString())
-                                heard = true
-                            }
-                            event = "message"
-                            data.setLength(0)
-                        }
-                        line.startsWith(":") -> Unit // keep-alive comment
-                        line.startsWith("event:") -> event = line.removePrefix("event:").trim()
-                        line.startsWith("data:") -> {
-                            if (data.isNotEmpty()) data.append('\n')
-                            data.append(line.removePrefix("data:").removePrefix(" "))
-                        }
-                    }
-                }
+    internal fun pickUpdate(releases: JsonArray, currentVersion: String, abis: List<String>): UpdateInfo? =
+        releases.asSequence()
+            .filterIsInstance<JsonObject>()
+            .filterNot { it.flag("draft") || it.flag("prerelease") }
+            .mapNotNull { release -> releaseVersion(release.str("tag_name"))?.let { it to release } }
+            .filter { (version, _) -> isNewer(version, currentVersion) }
+            .sortedWith { a, b -> if (isNewer(a.first, b.first)) -1 else if (isNewer(b.first, a.first)) 1 else 0 }
+            .firstNotNullOfOrNull { (version, release) ->
+                val assets = (release["assets"] as? JsonArray).orEmpty().filterIsInstance<JsonObject>()
+                pickApk(assets, abis)?.let { toUpdate(version, release, it) }
             }
-        } finally {
-            cancelHandle?.dispose()
-        }
-        return heard
-    }
 
-    /** Takes a status from the server (`{"latest":{…},"requiredVersion":"…"}`) and updates both flows. */
-    internal fun applyStatus(body: String) {
-        val status = runCatching { json.parseToJsonElement(body) as? JsonObject }.getOrNull() ?: return
-        val info = parseStatus(status, BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE)
-        _available.value = info
-        recomputePrompt()
-    }
-
-    /** The update a status offers to a build at [currentVersion]/[currentCode], or null when it is up to date. */
-    internal fun parseStatus(status: JsonObject, currentVersion: String, currentCode: Int): UpdateInfo? {
-        val latest = status["latest"] as? JsonObject ?: return null
-        fun str(key: String) = latest[key]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }
-        val version = str("version") ?: return null
-        val versionCode = latest["versionCode"]?.jsonPrimitive?.intOrNull?.takeIf { it > 0 }
-        // The version name says "newer"; the code must agree, or Android would refuse the install.
-        if (!isNewer(version, currentVersion)) return null
-        if (versionCode != null && versionCode <= currentCode) return null
-
-        val required = status["requiredVersion"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }
-        val mandatory = (required != null && isNewer(required, currentVersion)) ||
-            latest["mandatory"]?.jsonPrimitive?.booleanOrNull == true
-        val features = (latest["features"] as? kotlinx.serialization.json.JsonArray)
-            ?.mapNotNull { it.jsonPrimitive.contentOrNull?.trim()?.takeIf(String::isNotEmpty) }
-            .orEmpty()
-        val description = str("description")
-        val apkUrl = str("downloadUrl")
-        val notes = buildString {
-            description?.let { append(it).append("\n\n") }
-            features.forEach { append("- ").append(it).append('\n') }
-        }.trim().ifEmpty { null }
+    private fun toUpdate(version: String, release: JsonObject, apk: JsonObject): UpdateInfo {
+        val downloadUrl = apk.str("browser_download_url")?.takeIf { it.startsWith("https://") }
+        val sha256 = apk.str("digest")?.lowercase()?.removePrefix("sha256:")?.takeIf { Regex("[0-9a-f]{64}").matches(it) }
+        val notes = parseNotes(release.str("body").orEmpty())
         return UpdateInfo(
             version = version,
-            releaseUrl = apkUrl ?: BuildConfig.UPDATE_SERVER_URL,
-            apkUrl = apkUrl,
-            apkSha256 = str("sha256")?.lowercase()?.takeIf { it.length == 64 },
-            apkSize = latest["size"]?.jsonPrimitive?.longOrNull?.takeIf { it > 0 },
-            notes = notes,
-            title = str("title").orEmpty(),
-            description = description,
-            features = features,
-            mandatory = mandatory,
-            versionCode = versionCode,
+            releaseUrl = release.str("html_url")?.takeIf { it.startsWith("https://") }
+                ?: "https://github.com/${BuildConfig.UPDATE_GITHUB_REPO}/releases",
+            // Without a checksum the app can't tell what it downloaded, so it
+            // doesn't install it: the release opens in the browser instead.
+            apkUrl = downloadUrl?.takeIf { sha256 != null },
+            apkSha256 = sha256,
+            apkSize = apk["size"]?.jsonPrimitive?.longOrNull?.takeIf { it > 0 },
+            title = release.str("name") ?: "Hello Music v$version",
+            description = notes.description,
+            features = notes.features,
+            imageUrl = notes.imageUrl,
         )
     }
+
+    /** What each processor's APK has in its name. x86_64 comes before anything that would match "x86". */
+    private val ABI_MARKS = mapOf(
+        "arm64-v8a" to listOf("arm64"),
+        "armeabi-v7a" to listOf("armeabi", "armv7", "arm32", "v7a"),
+        "x86_64" to listOf("x86_64", "x86-64", "x64"),
+        "x86" to listOf("x86"),
+    )
+
+    /** APKs that may sit beside the phone's in a release, but aren't it. */
+    private val OTHER_APK = Regex("(^|[-_. ])(tv|wear|watch|dev|debug|unsigned)([-_. ]|$)")
+
+    /** Which processor an APK's name says it is for; null is the universal one. */
+    private fun abiOf(name: String): String? =
+        ABI_MARKS.entries.firstOrNull { (_, marks) -> marks.any(name::contains) }?.key
+
+    /** The release file for this phone: the one for its best processor type, else the universal one, else none. */
+    internal fun pickApk(assets: List<JsonObject>, abis: List<String>): JsonObject? {
+        val apks = assets.mapNotNull { asset ->
+            val name = asset.str("name")?.lowercase() ?: return@mapNotNull null
+            val uploaded = (asset.str("state") ?: "uploaded") == "uploaded"
+            (abiOf(name) to asset).takeIf { uploaded && name.endsWith(".apk") && !OTHER_APK.containsMatchIn(name) }
+        }
+        return abis.firstNotNullOfOrNull { abi -> apks.firstOrNull { it.first == abi } }?.second
+            ?: apks.firstOrNull { it.first == null }?.second
+    }
+
+    /** "v1.3.2" and "1.3.2" are versions; any other tag ("models", "nightly") is not a release of the app. */
+    internal fun releaseVersion(tag: String?): String? =
+        tag?.trim()?.removePrefix("v")?.takeIf { Regex("""\d+(\.\d+)+(-[\w.]+)?""").matches(it) }
+
+    /** The version a ".../releases/tag/v1.3.2" link points at. */
+    internal fun versionFromReleaseLink(link: String): String? =
+        link.takeIf { it.startsWith("https://github.com/") && "/releases/tag/" in it }
+            ?.substringAfterLast("/releases/tag/")?.let(::releaseVersion)
+
+    internal data class Notes(val description: String?, val features: List<String>, val imageUrl: String?)
+
+    private val HEADING = Regex("""^#{1,6}\s+(.*)$""")
+    private val BULLET = Regex("""^[-*+]\s+(.*)$""")
+    /** Sections about the files rather than the app; the update picks the file itself. */
+    private val FILE_SECTION = Regex("which file|download|install|checksum|sha-?256", RegexOption.IGNORE_CASE)
+    private val IMAGE = Regex("""!\[[^\]]*]\((https://[^)\s]+)[^)]*\)|<img[^>]*\ssrc="(https://[^"]+)"[^>]*>""")
+
+    /**
+     * A release's Markdown as the popup shows it: the text before the first
+     * list as the description, every list item as a feature, and the first
+     * picture. Headings, and the sections about which file to take, are left out.
+     */
+    internal fun parseNotes(markdown: String): Notes {
+        val image = IMAGE.find(markdown)?.let { m -> m.groupValues.drop(1).firstOrNull { it.isNotEmpty() } }
+        val description = mutableListOf<String>()
+        val features = mutableListOf<String>()
+        var skipping = false
+        for (raw in markdown.replace(IMAGE, "").lines()) {
+            val line = raw.trim()
+            if (line.isEmpty()) continue
+            val heading = HEADING.find(line)
+            if (heading != null) {
+                skipping = FILE_SECTION.containsMatchIn(heading.groupValues[1])
+                continue
+            }
+            if (skipping) continue
+            val bullet = BULLET.find(line)
+            when {
+                bullet != null -> features += plain(bullet.groupValues[1])
+                features.isEmpty() -> description += plain(line)
+            }
+        }
+        return Notes(
+            description = description.joinToString("\n").ifBlank { null },
+            features = features.filter { it.isNotBlank() }.take(MAX_FEATURES),
+            imageUrl = image,
+        )
+    }
+
+    /** Markdown's bold, code and link marks taken off a line. */
+    private fun plain(text: String): String = text
+        .replace(Regex("""\[([^\]]+)]\([^)]*\)"""), "$1")
+        .replace("**", "").replace("__", "").replace("`", "")
+        .trim()
 
     private fun recomputePrompt() {
         val info = _available.value
@@ -362,7 +425,7 @@ object AppUpdateChecker {
             val expectedSize = info.apkSize
             val failure = when {
                 expectedSize != null && readTotal != expectedSize -> "Downloaded APK size does not match the release"
-                info.apkSha256 != null && !info.apkSha256.equals(actual, ignoreCase = true) ->
+                !actual.equals(info.apkSha256, ignoreCase = true) ->
                     "Downloaded APK failed its SHA-256 check"
                 else -> null
             }
@@ -426,6 +489,13 @@ object AppUpdateChecker {
         if (!isExpectedPackage(archive?.packageName, context.packageName)) {
             file.delete()
             _download.value = DownloadState.Failed("Downloaded APK is not ${context.packageName}")
+            return
+        }
+        // GitHub names versions but not version codes, and Android refuses an
+        // APK whose code is lower than the installed one.
+        if (archive != null && PackageInfoCompat.getLongVersionCode(archive) <= BuildConfig.VERSION_CODE) {
+            file.delete()
+            _download.value = DownloadState.Failed("Downloaded APK is not newer than this version")
             return
         }
         val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)

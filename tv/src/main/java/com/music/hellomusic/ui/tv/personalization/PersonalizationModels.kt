@@ -9,6 +9,11 @@ enum class AppThemeOption(
     val title: String,
     val description: String,
 ) {
+    DAYLIGHT(
+        id = "daylight",
+        title = "Daylight",
+        description = "Soft ice blue, pearl and lavender.",
+    ),
     DYNAMIC_ARTWORK(
         id = "dynamic_artwork",
         title = "Artwork",
@@ -29,7 +34,8 @@ enum class AppThemeOption(
         fun fromId(id: String?): AppThemeOption = when (id?.lowercase()) {
             "midnight" -> MIDNIGHT
             "pure_black", "oled" -> PURE_BLACK
-            else -> DYNAMIC_ARTWORK
+            "dynamic_artwork" -> DYNAMIC_ARTWORK
+            else -> DAYLIGHT
         }
     }
 }
@@ -51,6 +57,20 @@ data class TvThemePalette(
 )
 
 fun AppThemeOption.getPalette(): TvThemePalette = when (this) {
+    AppThemeOption.DAYLIGHT -> TvThemePalette(
+        background = Color(0xFFD5DCEA),
+        backgroundElevated = Color(0xFFE6EAF2),
+        surface = Color(0xFFE6EAF2),
+        surfaceVariant = Color(0xFFC9D0DD),
+        surfaceFocused = Color(0xFFFFFFFF),
+        surfaceSelected = Color(0xFFB9C1D0),
+        textPrimary = Color(0xFF17181C),
+        textSecondary = Color(0xFF585C67),
+        textMuted = Color(0xFF7B808C),
+        accent = Color(0xFFFA2D48),
+        accentGlow = Color(0x33FA2D48),
+        borderFocused = Color(0xFFFFFFFF),
+    )
     AppThemeOption.DYNAMIC_ARTWORK -> TvThemePalette(
         background = Color(0xFF08080B),
         backgroundElevated = Color(0xFF101015),

@@ -6,8 +6,6 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.graphics.vector.rememberVectorPainter
-import androidx.compose.ui.unit.isSpecified
 import com.music.hellomusic.data.model.ArtistCredit
 import com.music.hellomusic.data.model.CreditSegment
 import com.music.hellomusic.data.model.creditSegments
@@ -16,23 +14,22 @@ import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.foundation.shape.GenericShape
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.animation.shrinkVertically
-import androidx.compose.animation.expandVertically
 import dev.chrisbanes.haze.HazeState
 import androidx.compose.runtime.CompositionLocalProvider
 import com.music.hellomusic.ui.components.LocalMenuAnchorId
 import com.music.hellomusic.ui.components.MenuAnchor
 import com.music.hellomusic.ui.components.liveMenuFrost
 import com.music.hellomusic.ui.components.MenuFrostDark
-import com.music.hellomusic.playback.PlaybackPosition
 import androidx.compose.ui.semantics.Role
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
-import androidx.compose.animation.AnimatedVisibility
 
 import org.jetbrains.compose.resources.DrawableResource
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.Crossfade
+import com.music.hellomusic.data.QualityLevel
+import com.music.hellomusic.data.QualityBadge
+import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.fadeIn
@@ -61,6 +58,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.ui.draw.alpha
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.delay
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -93,6 +91,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
@@ -108,7 +107,6 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.ImageVector
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.vectorResource
@@ -135,7 +133,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.music.hellomusic.data.NerdStats
 import com.music.hellomusic.data.listentogether.PartyMember
 import com.music.hellomusic.data.settings.TrackAnalysisState
-import com.music.hellomusic.data.settings.AudioQuality
 import com.music.hellomusic.data.model.Song
 import com.music.hellomusic.playback.AutoMixVisualPhase
 import java.util.Locale
@@ -209,7 +206,7 @@ internal fun PlaybackOriginCaption(
 }
 
 /** How far [PlayerScrubber] draws its times above the slot they are laid out in. */
-internal val SCRUBBER_LABEL_LIFT = 9.dp
+internal val SCRUBBER_LABEL_LIFT = 5.dp
 
 /**
  * The seek bar, with elapsed and remaining either side under it and
@@ -230,6 +227,7 @@ internal fun PlayerScrubber(
     transitionWindow: ClosedFloatingPointRange<Float>?,
     onScrub: (Float) -> Unit,
     onScrubFinished: () -> Unit,
+    onLongPress: (() -> Unit)? = null,
     centerLabel: @Composable BoxScope.() -> Unit = {},
 ) {
     val shown = shown()
@@ -249,6 +247,7 @@ internal fun PlayerScrubber(
             value = shown,
             onValueChange = onScrub,
             onValueChangeFinished = onScrubFinished,
+            onLongPress = onLongPress,
             loading = loading,
             mixing = mixing,
             mixPulse = mixPulse,
@@ -342,7 +341,7 @@ private fun MixingLabel(pulse: MixPulse, modifier: Modifier = Modifier) {
     )
 }
 
-/** How far "Upgrading quality" fades between breaths, and how long each half takes. */
+/** How far the badge's glyph fades between breaths while a better copy is sought, and how long each half takes. */
 private const val UPGRADING_PULSE_LOW = 0.4f
 private const val UPGRADING_PULSE_MS = 900
 
@@ -350,49 +349,184 @@ private const val UPGRADING_PULSE_MS = 900
 private const val MIXING_LABEL_REST = 0.5f
 
 /**
- * Sp over labelMedium for the quality badge and what stands in for it. Was a
+ * Sp over labelMedium for "Mixing" and the output caption. Was a
  * whole point at SemiBold, which shouted next to the timestamps either side.
  */
 private const val BADGE_SIZE_BUMP = 0.5f
 
 /**
- * The quality badge between the timestamps — "Lossless", "Hi-Res", a loading
- * shimmer while a lossless source is still being looked for.
+ * The quality badge between the timestamps: the level of what the decoder is
+ * being fed right now, for every kind of stream. Never the setting, and never
+ * what a source said it would send — see [QualityBadge.levelOf]. Tapping it
+ * opens [AudioInfoRequest].
+ *
+ * A track change clears the measurements before the next track's arrive. The
+ * badge goes out for that moment rather than carry the last song's answer over.
+ * While the track [loading] is why nothing is measured, or a better copy of it is
+ * being looked for, it then says so; otherwise, after a longer wait, "Audio Info".
  */
 @Composable
 internal fun PlaybackQualityLabel(
     song: Song,
-    isLoading: Boolean,
+    loading: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    val wifiQuality by PlayerSettings.audioQualityWifi.collectAsStateWithLifecycle()
-    val cellularQuality by PlayerSettings.audioQualityCellular.collectAsStateWithLifecycle()
-    val metered by PlayerSettings.meteredConnection.collectAsStateWithLifecycle()
-    val ceilingOverride by PlayerSettings.streamCeilingOverride.collectAsStateWithLifecycle()
     val nerdStats by NerdStats.current.collectAsStateWithLifecycle()
-    // Whether this playback session is even asking for a lossless stream — the
-    // same computation SourceResolver.requestForNow() makes, mirrored here so
-    // "Loading lossless" only appears when a lossless fetch is actually in
-    // flight, not on every buffering YouTube track. Override included: while
-    // the watch caps the stream nothing lossless is being looked for.
-    val chosenQuality = if (metered == true) cellularQuality else wifiQuality
-    val effectiveQuality = ceilingOverride
-        ?.takeIf { it.ordinal < chosenQuality.ordinal }
-        ?: chosenQuality
-    // Whether a module is still racing YouTube for this exact track — see
-    // [NerdStats.racingLossless]. YouTube can win that race and already be
-    // playing while the module lookup is still running detached, and the badge
-    // should keep saying "loading" through that stretch rather than going
-    // blank only to possibly say "loading" again a moment later.
-    val racingLossless by NerdStats.racingLossless.collectAsStateWithLifecycle()
-    LosslessOrStats(
-        isLoading = isLoading,
-        stillRacing = song.videoId in racingLossless,
-        losslessRequested = effectiveQuality == AudioQuality.LOSSLESS,
-        nerdStats = nerdStats,
-        modifier = modifier,
-    )
+    val racing by NerdStats.racingLossless.collectAsStateWithLifecycle()
+    val measured = remember(nerdStats) { QualityBadge.levelOf(nerdStats) }
+    var shown by remember { mutableStateOf(BadgeFace(measured)) }
+    val upgrading = measured == null && (loading || song.videoId in racing)
+    LaunchedEffect(measured, upgrading) {
+        if (measured == null && !shown.upgrading) {
+            shown = BadgeFace(null, visible = false)
+        }
+        if (measured == null) delay(if (upgrading) BADGE_UPGRADING_AFTER_MS else BADGE_UNKNOWN_AFTER_MS)
+        shown = BadgeFace(measured, upgrading = upgrading)
+    }
+    AnimatedContent(
+        targetState = shown,
+        transitionSpec = {
+            // No size transform: each label is laid out at its own width and
+            // fades where it stands, so nothing slides under the timeline.
+            fadeIn(tween(BADGE_FADE_IN_MS, delayMillis = BADGE_FADE_OUT_MS / 2)) togetherWith
+                fadeOut(tween(BADGE_FADE_OUT_MS)) using null
+        },
+        contentAlignment = Alignment.Center,
+        // Taller than the row of times it is centred on, and drawn over its
+        // edges: the row keeps the height it had, so nothing below it moves.
+        modifier = modifier
+            .padding(horizontal = BADGE_TIME_CLEARANCE)
+            .wrapContentHeight(unbounded = true),
+        label = "qualityBadge",
+    ) { face ->
+        if (face.visible) QualityBadgePill(face.level, face.upgrading, searching = song.videoId in racing)
+    }
 }
+
+/** What the badge has on it. A null [level] reads "Audio Info", or "Upgrading audio quality" while [upgrading]. */
+private data class BadgeFace(
+    val level: QualityLevel?,
+    val upgrading: Boolean = false,
+    val visible: Boolean = true,
+)
+
+/**
+ * [level] on the star and ⋯ discs' glass. [searching] breathes the glyph while a
+ * better copy is still being looked for; the words stay what is playing. While
+ * [upgrading] nothing is playing yet, so there is nothing to open either.
+ */
+@Composable
+internal fun QualityBadgePill(
+    level: QualityLevel?,
+    upgrading: Boolean,
+    searching: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val text = when (level) {
+        null -> stringResource(if (upgrading) Res.string.upgrading_audio_quality else Res.string.audio_info)
+        QualityLevel.HIGH_EFFICIENCY -> stringResource(Res.string.high_efficiency)
+        QualityLevel.HIGH_QUALITY -> stringResource(Res.string.high_quality)
+        QualityLevel.LOSSLESS -> stringResource(Res.string.lossless)
+        QualityLevel.HI_RES_LOSSLESS -> stringResource(Res.string.hi_res_lossless)
+        QualityLevel.DOLBY_ATMOS -> "Dolby Atmos"
+    }
+    val description = stringResource(Res.string.audio_info)
+    val haptics = rememberHaptics()
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val press = animateFloatAsState(
+        targetValue = if (pressed) BADGE_PRESSED_SCALE else 1f,
+        animationSpec = spring(dampingRatio = 0.6f, stiffness = Spring.StiffnessMediumLow),
+        label = "badgePress",
+    )
+    val reduceAnimation by PlayerSettings.reduceAnimation.collectAsStateWithLifecycle()
+    val pulse = if ((searching || upgrading) && !reduceAnimation) {
+        rememberInfiniteTransition(label = "badgeSearch").animateFloat(
+            initialValue = 1f,
+            targetValue = UPGRADING_PULSE_LOW,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = UPGRADING_PULSE_MS, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse,
+            ),
+            label = "badgeSearchAlpha",
+        )
+    } else {
+        null
+    }
+    val chrome = LocalPlayerChrome.current
+    Box(
+        modifier = modifier
+            .graphicsLayer {
+                scaleX = press.value
+                scaleY = press.value
+            }
+            .height(BADGE_HEIGHT)
+            .clip(BadgeShape)
+            // Taps this close to a target smaller than 48dp still land on it.
+            .clickable(
+                interactionSource = interaction,
+                indication = null,
+                enabled = !upgrading,
+                role = Role.Button,
+            ) {
+                haptics.play(Haptic.Tap)
+                AudioInfoRequest.open = true
+            }
+            .semantics { contentDescription = "$description: $text" },
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(Modifier.matchParentSize().vibrantChrome(chrome).background(discFill(chrome, BADGE_FILL_ALPHA)))
+        Row(
+            modifier = Modifier.padding(horizontal = 7.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                painter = painterResource(
+                    if (level == QualityLevel.DOLBY_ATMOS) Res.drawable.ic_dolby_atmos else Res.drawable.ic_lossless,
+                ),
+                contentDescription = null,
+                tint = Color.White.copy(alpha = BADGE_INK_ALPHA),
+                modifier = Modifier.graphicsLayer { alpha = pulse?.value ?: 1f },
+            )
+            Spacer(Modifier.width(4.dp))
+            Text(
+                text = text,
+                style = MaterialTheme.typography.labelMedium.copy(
+                    fontWeight = FontWeight.Medium,
+                    fontSize = (MaterialTheme.typography.labelMedium.fontSize.value - BADGE_SIZE_DROP).sp,
+                ),
+                color = Color.White.copy(alpha = BADGE_INK_ALPHA),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+/** Whether the badge's sheet has been asked for. One player per process, so one flag. */
+object AudioInfoRequest {
+    var open by mutableStateOf(false)
+}
+
+private val BADGE_HEIGHT = 20.dp
+
+/** Thinner than the discs' fill: the words are small, and need the contrast the glass would take. */
+private const val BADGE_FILL_ALPHA = 0.10f
+
+/** Room kept for the time on either side, so that a long name shortens rather than runs into one. */
+private val BADGE_TIME_CLEARANCE = 44.dp
+private val BadgeShape = RoundedCornerShape(6.dp)
+private const val BADGE_INK_ALPHA = 0.95f
+private const val BADGE_PRESSED_SCALE = 0.93f
+private const val BADGE_SIZE_DROP = 1f
+private const val BADGE_FADE_IN_MS = 260
+private const val BADGE_FADE_OUT_MS = 160
+
+/** How long a track may go unmeasured before the badge says so. */
+private const val BADGE_UNKNOWN_AFTER_MS = 700L
+
+/** As above while it loads. Short, but enough that a track starting at once shows only its own level. */
+private const val BADGE_UPGRADING_AFTER_MS = 250L
 
 /**
  * The foot of the sleeve: stats for nerds while that setting is on, and under
@@ -503,10 +637,8 @@ private fun NerdStatsLines(song: Song) {
  * "Best Part": a glass pill on the artwork that skips to the part of the song
  * people replay most, or failing that to its chorus.
  *
- * Offered only while it is still ahead: once the playhead has reached the best
- * part, by the button or by just listening, it goes for the rest of the track.
- * A track with no best part known (no replay curve, no synced lyrics to find a
- * chorus in) never shows it, rather than guessing.
+ * Always there, wherever the playhead is, so it can be pressed again and again.
+ * Pressed before the best part is known, it skips as soon as the answer is in.
  *
  * The same material as the ⋯ menu: its frost, blurring the player under it,
  * with a light rim to read as glass over the artwork.
@@ -514,7 +646,6 @@ private fun NerdStatsLines(song: Song) {
 @Composable
 internal fun BestPartPill(
     song: Song,
-    position: PlaybackPosition,
     /** Blurred under the pill: the player's own haze. Null draws it flat. */
     hazeState: HazeState?,
     onSeek: (Long) -> Unit,
@@ -527,99 +658,67 @@ internal fun BestPartPill(
     overlayOpen: () -> Boolean = { false },
 ) {
     val enabled by PlayerSettings.showBestPart.collectAsStateWithLifecycle()
-    if (!enabled) return
-    val start by produceState<Long?>(null, song.videoId) {
-        value = runCatching { PlayerPlatform.host.bestPartMs(song) }.getOrNull()
+    if (!enabled || !PlayerPlatform.host.offersBestPart) return
+    // Keyed by the track, so a press can never use the last song's answer.
+    var start by remember(song.videoId) { mutableStateOf<Long?>(null) }
+    var pressedEarly by remember(song.videoId) { mutableStateOf(false) }
+    val seek by rememberUpdatedState(onSeek)
+    LaunchedEffect(song.videoId) {
+        val at = runCatching { PlayerPlatform.host.bestPartMs(song) }.getOrNull()
+        ensureActive()
+        start = at
+        if (at != null && pressedEarly) seek(at)
+        pressedEarly = false
     }
-    // Remembered per track: having been heard is what puts the button away.
-    var heard by remember(song.videoId) { mutableStateOf(false) }
-    val at = start
-    // Read through derivedStateOf, so the pill recomposes as the playhead
-    // crosses the best part, not on every tick of it.
-    val ahead by remember(at, position) {
-        derivedStateOf { at != null && position.positionMs < at - AHEAD_SLACK_MS }
-    }
-    val reaching by remember(at, position) {
-        // Only a playhead inside the best part counts as hearing it. Further on
-        // is a reading left over from the last track, or a skip past it, and
-        // the button should come back for a seek to before it.
-        derivedStateOf { at != null && position.positionMs in (at - AHEAD_SLACK_MS)..(at + HEARD_WINDOW_MS) }
-    }
-    LaunchedEffect(reaching) { if (reaching) heard = true }
-
-    // Not while Automix is mixing into the next track: what is ahead then is
-    // the next song, not this one's best part.
-    val mixing by PlayerSettings.smartMixInProgress.collectAsStateWithLifecycle()
 
     val haptics = rememberHaptics()
     val reduceDynamicBlur by PlayerSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
     val autoMixHold = rememberAutoMixFrostHold()
-    AnimatedVisibility(
-        visible = at != null && ahead && !heard && !mixing,
-        // A fade either way. The room it takes opens and closes around the
-        // fade, so the stats over it glide instead of jumping.
-        enter = expandVertically(tween(BEST_PART_FADE_MS)) +
-            fadeIn(tween(BEST_PART_FADE_MS, delayMillis = BEST_PART_FADE_MS / 2)),
-        exit = fadeOut(tween(BEST_PART_FADE_MS)) +
-            shrinkVertically(tween(BEST_PART_FADE_MS, delayMillis = BEST_PART_FADE_MS / 2)),
-        modifier = modifier,
-    ) {
-        val shape = CircleShape
-        val label = stringResource(Res.string.best_part)
-        val description = stringResource(Res.string.best_part_description)
-        val chrome = LocalPlayerChrome.current
-        Box(
-            modifier = Modifier
-                .padding(top = 8.dp)
-                .clip(shape)
-                .glassFrost(hazeState, flat = reduceDynamicBlur || overlayOpen() || autoMixHold())
-                .clickable(role = Role.Button) {
-                    val target = at ?: return@clickable
-                    haptics.play(Haptic.Tap)
-                    heard = true
-                    onSeek(target)
-                }
-                .semantics { contentDescription = description },
-        ) {
-            // The star and ⋯ discs' own fill over the frost, so the three
-            // read as one material, then the rim over both.
-            Box(
-                Modifier
-                    .matchParentSize()
-                    .vibrantChrome(chrome)
-                    .background(discFill(chrome)),
-            )
-            Box(Modifier.matchParentSize().glassRim(shape))
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.padding(start = 12.dp, end = 15.dp, top = 7.dp, bottom = 7.dp),
-            ) {
-                Icon(
-                    imageVector = HelloMusicIcons.MusicNote,
-                    contentDescription = null,
-                    tint = Color.White,
-                    modifier = Modifier.size(15.dp),
-                )
-                Spacer(Modifier.width(6.dp))
-                Text(
-                    text = label,
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.W700,
-                    color = Color.White,
-                    maxLines = 1,
-                )
+    val shape = CircleShape
+    val label = stringResource(Res.string.best_part)
+    val description = stringResource(Res.string.best_part_description)
+    val chrome = LocalPlayerChrome.current
+    Box(
+        modifier = modifier
+            .padding(top = 8.dp)
+            .clip(shape)
+            .glassFrost(hazeState, flat = reduceDynamicBlur || overlayOpen() || autoMixHold())
+            .clickable(role = Role.Button) {
+                haptics.play(Haptic.Tap)
+                start?.let(onSeek) ?: run { pressedEarly = true }
             }
+            .semantics { contentDescription = description },
+    ) {
+        // The star and ⋯ discs' own fill over the frost, so the three
+        // read as one material, then the rim over both.
+        Box(
+            Modifier
+                .matchParentSize()
+                .vibrantChrome(chrome)
+                .background(discFill(chrome)),
+        )
+        Box(Modifier.matchParentSize().glassRim(shape))
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.padding(start = 12.dp, end = 15.dp, top = 7.dp, bottom = 7.dp),
+        ) {
+            Icon(
+                imageVector = HelloMusicIcons.MusicNote,
+                contentDescription = null,
+                tint = Color.White,
+                modifier = Modifier.size(15.dp),
+            )
+            Spacer(Modifier.width(6.dp))
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.W700,
+                color = Color.White,
+                maxLines = 1,
+            )
         }
     }
 }
-
-/** Just short of the best part already counts as there, so the pill doesn't flash back on a late reading. */
-private const val AHEAD_SLACK_MS = 400L
-
-/** How far into the best part a playhead still counts as having heard it. */
-private const val HEARD_WINDOW_MS = 20_000L
-
-private const val BEST_PART_FADE_MS = 280
 
 /** Thinner than the menu's slab, so the glass reads as glass over the artwork. */
 private const val GLASS_SLAB_ALPHA = 0.38f
@@ -938,7 +1037,7 @@ private const val BOTTOM_ROW_BRIGHT = true
 private val BrightChromeInk = Color(0xFFAAAAAA)
 
 /**
- * The timestamps and the quality badge between them dodged as the bottom row's
+ * The timestamps either side of the quality badge dodged as the bottom row's
  * glyphs are, rather than added in white. False puts them back.
  */
 private const val SCRUBBER_LABELS_DODGED = true
@@ -946,7 +1045,7 @@ private const val SCRUBBER_LABELS_DODGED = true
 /** The volume bar's two speakers, drawn as the bottom row's glyphs are. */
 @Composable
 @ReadOnlyComposable
-private fun brightRowInk(): Color = when {
+internal fun brightRowInk(): Color = when {
     !BOTTOM_ROW_BRIGHT -> VibrantChromeInk
     LocalChromeSoftened.current -> SoftenedChromeInk
     else -> BrightChromeInk
@@ -955,7 +1054,7 @@ private fun brightRowInk(): Color = when {
 /** [BrightChromeInk] a touch down, about 2.75x, for [LocalChromeSoftened]. */
 private val SoftenedChromeInk = Color(0xFFA2A2A2)
 
-private fun Modifier.brightRowChrome(chrome: Boolean): Modifier = vibrantChrome(chrome)
+internal fun Modifier.brightRowChrome(chrome: Boolean): Modifier = vibrantChrome(chrome)
 
 /**
  * The seek and volume bars dodged as the bottom row's glyphs are, rather than
@@ -981,11 +1080,11 @@ private fun sliderChromeInk(): Color =
 private const val SLIDER_TRACK_ALPHA = 0.6f
 
 /** Played, unplayed and the Automix window, in the bars' ink. */
-private data class SliderInk(val active: Color, val inactive: Color, val marker: Color)
+internal data class SliderInk(val active: Color, val inactive: Color, val marker: Color)
 
 /** Null where the bars are drawn as they always were. */
 @Composable
-private fun sliderInk(): SliderInk? =
+internal fun sliderInk(): SliderInk? =
     if (LocalPlayerChrome.current && SLIDERS_DODGED) {
         SliderInk(
             active = sliderChromeInk(),
@@ -1170,7 +1269,7 @@ internal fun Modifier.glassRim(shape: Shape): Modifier = border(
  * glyphs like fast-forward and the queue list.
  */
 @Composable
-private fun TransportGlyph(
+internal fun TransportGlyph(
     icon: DrawableResource,
     contentDescription: String,
     size: androidx.compose.ui.unit.Dp,
@@ -1266,7 +1365,7 @@ private val PLAYER_PRESS_CIRCLE_DIAMETER = 60.dp
  * The skip glyphs are drawn a little flatter than they are wide, so the pair
  * reads lower and longer next to the play button without losing any width.
  */
-private const val PLAYER_SKIP_HEIGHT_SCALE = 0.85f
+internal const val PLAYER_SKIP_HEIGHT_SCALE = 0.85f
 
 private val BOTTOM_ACTION_SIZE = 44.dp
 
@@ -1589,7 +1688,7 @@ private fun PillSegment(
  * whenever there is one.
  *
  * A party overrides the output rather than sitting beside it because the two
- * are not the same kind of fact. "Kushagra's Phone" answers which speaker in
+ * are not the same kind of fact. "Listener's Phone" answers which speaker in
  * this room; once there are four devices playing the same song, the room is no
  * longer what the listener is checking. The tap follows the label — whichever
  * one is on screen is the thing it opens.
@@ -1609,7 +1708,7 @@ internal fun OutputCaption(
     // float-capable route — still passes through Android's mixer, which may
     // resample it, so it no longer earns the same mark.
     // The host's first name, exactly as the output line already shortens the
-    // account's — "Kushagra's Jam" alongside "Kushagra's Phone".
+    // account's — "Listener's Jam" alongside "Listener's Phone".
     val jamName = badge.hostFirstName
         ?.let { stringResource(Res.string.listen_together_jam, it) }
         ?: stringResource(Res.string.listen_together_jam_unnamed)
@@ -1695,7 +1794,7 @@ private fun rememberPartyBadge(): PartyBadge {
 }
 
 @Composable
-private fun BottomGlyph(
+internal fun BottomGlyph(
     icon: ImageVector?,
     contentDescription: String,
     onClick: () -> Unit,
@@ -2137,161 +2236,6 @@ private fun formatTime(ms: Long): String {
     val minutes = TimeUnit.MILLISECONDS.toMinutes(ms)
     val seconds = TimeUnit.MILLISECONDS.toSeconds(ms) % 60
     return "%d:%02d".format(Locale.ROOT, minutes, seconds)
-}
-
-/**
- * The gap between the two timestamps under the seek bar: just the "Lossless"
- * badge when one applies, and nothing otherwise. The stats line that used to
- * fall back to lives inside the sleeve now (see the bottom-centre overlay on
- * the artwork Box above), so there is no tap here to swap it in — the two say
- * the same thing at different resolutions, both read off the stream being
- * decoded rather than off what a source offered to send.
- */
-@Composable
-private fun LosslessOrStats(
-    isLoading: Boolean,
-    stillRacing: Boolean,
-    losslessRequested: Boolean,
-    nerdStats: NerdStats.Snapshot?,
-    modifier: Modifier = Modifier,
-) {
-    when {
-        // Still resolving — either the player itself is buffering, or a
-        // module is still racing YouTube for this track in the background
-        // (see [NerdStats.racingLossless]) even though YouTube already won
-        // and is audible. Either way nothing measured yet to confirm with,
-        // so this is a statement of intent, not a result — no shimmer, so
-        // it never reads as "confirmed" before it is.
-        // [stillRacing] on its own, not gated on the lossless preference: a
-        // module outranks YouTube on the strength of the source order alone,
-        // so the lookup runs — and can come back lossless — with that switch
-        // off. Gating this on it left the badge blank through the wait and
-        // then jumped straight to "Hi-Res Lossless".
-        // The [isLoading] half is gated on `nerdStats == null` rather than
-        // `nerdStats?.isLossless != true`: `isLoading` is just
-        // `STATE_BUFFERING`, which a seek trips for a track whose quality
-        // question was already settled — swallowing back into cache still
-        // rebuffers. Gating on `!= true` read that rebuffer as "resolving"
-        // again and flashed "Upgrading Quality" over a track already known
-        // to be, say, Hi-Quality with no lossless copy anywhere. Once
-        // [nerdStats] exists there is something measured to show instead, so
-        // only a genuinely unmeasured track — or a real race via
-        // [stillRacing] — earns this label.
-        (stillRacing && nerdStats?.isLossless != true) ||
-            (isLoading && losslessRequested && nerdStats == null) -> LosslessLabel(
-            text = stringResource(Res.string.upgrading_quality),
-            iconPainter = painterResource(Res.drawable.ic_lossless),
-            // Breathes for as long as the search runs: a wait, not a result,
-            // and the one badge state that is still going to change.
-            pulsing = true,
-            animated = false,
-            modifier = modifier,
-        )
-        nerdStats?.isLossless == true -> LosslessLabel(
-            // Same line Tidal, Qobuz and Apple Music draw it at — see
-            // [NerdStats.Snapshot.isHiRes].
-            text = stringResource(if (nerdStats.isHiRes) Res.string.hi_res_lossless else Res.string.lossless),
-            iconPainter = painterResource(Res.drawable.ic_lossless),
-            // Shimmer is reserved for the thing that was asked for and
-            // confirmed. It is what makes the badge read as an achievement
-            // rather than a label, which only one of these two is.
-            animated = true,
-            modifier = modifier,
-        )
-        nerdStats?.isDolbyAtmos == true -> LosslessLabel(
-            text = "Dolby Atmos",
-            animated = true,
-            iconPainter = painterResource(Res.drawable.ic_dolby_atmos),
-            modifier = modifier,
-        )
-        // Lossy, but the good end of lossy — a module's 320kbps tier, which
-        // for a great many tracks is the best copy that exists anywhere the
-        // app can reach. See [NerdStats.Snapshot.isHiQuality].
-        nerdStats?.isHiQuality == true -> LosslessLabel(
-            text = stringResource(Res.string.high_quality),
-            animated = false,
-            iconPainter = rememberVectorPainter(Icons.Rounded.Headphones),
-            // A Material glyph's own size is 24dp; the badge's are drawn small.
-            iconSize = 13.dp,
-            modifier = modifier,
-        )
-        // Below that, no badge: "Medium Quality" and "Data Saver" are gone.
-        // The space under the bar is kept for what is worth announcing.
-        else -> {}
-    }
-}
-
-/** A quality glyph ahead of the status label. */
-@Composable
-private fun LosslessLabel(
-    text: String,
-    animated: Boolean,
-    iconPainter: Painter,
-    modifier: Modifier = Modifier,
-    /** Fades the whole label in and out, for a state that is still in progress. */
-    pulsing: Boolean = false,
-    /** Unspecified draws [iconPainter] at its own size. */
-    iconSize: Dp = Dp.Unspecified,
-) {
-    // Only while asked for, and not at all under "Reduce animation": the
-    // label then just holds still, which says "waiting" well enough.
-    val reduceAnimation by PlayerSettings.reduceAnimation.collectAsStateWithLifecycle()
-    val pulse = if (pulsing && !reduceAnimation) {
-        rememberInfiniteTransition(label = "upgradingPulse").animateFloat(
-            initialValue = 1f,
-            targetValue = UPGRADING_PULSE_LOW,
-            animationSpec = infiniteRepeatable(
-                animation = tween(durationMillis = UPGRADING_PULSE_MS, easing = FastOutSlowInEasing),
-                repeatMode = RepeatMode.Reverse,
-            ),
-            label = "upgradingPulseAlpha",
-        )
-    } else {
-        null
-    }
-    // Dodged like the timestamps either side, but not with the shimmer on:
-    // its white highlight would dodge the cover straight to a flat glare.
-    val chrome = LocalPlayerChrome.current
-    val dodged = chrome && SCRUBBER_LABELS_DODGED && !animated
-    Row(
-        // Read in the layer, so a frame of the pulse is a redraw of this one
-        // label — no recomposition, no relayout. ModulateAlpha fades each draw
-        // call in place rather than through an offscreen buffer: the glyph and
-        // the word never overlap, so there is nothing a buffer would fix.
-        modifier = modifier
-            .graphicsLayer {
-                alpha = pulse?.value ?: 1f
-                compositingStrategy = CompositingStrategy.ModulateAlpha
-            }
-            .then(if (dodged) Modifier.brightRowChrome(true) else Modifier.additiveChrome(chrome)),
-        horizontalArrangement = Arrangement.Center,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        val tint = if (dodged) brightRowInk() else chromeWhite(if (animated) 0.7f else 0.45f)
-        // At the drawable's own size — the wave is wide, the double-D
-        // nearly square, and one box squashed one of them.
-        Icon(
-            painter = iconPainter,
-            contentDescription = null,
-            tint = tint,
-            modifier = if (iconSize.isSpecified) Modifier.size(iconSize) else Modifier,
-        )
-        Spacer(Modifier.width(4.dp))
-        if (animated) {
-            ShimmerText(text = text)
-        } else {
-            Text(
-                text = text,
-                style = MaterialTheme.typography.labelMedium.copy(
-                    fontWeight = FontWeight.Medium,
-                    fontSize = (MaterialTheme.typography.labelMedium.fontSize.value + BADGE_SIZE_BUMP).sp,
-                ),
-                color = if (dodged) brightRowInk() else chromeWhite(0.45f),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-    }
 }
 
 /**

@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="party_scan_hint">סרקו את קוד ה-QR של המארח כדי להצטרף למסיבה.</string>
+    <string name="party_scan_gallery">סריקת QR מהגלריה</string>
+    <string name="party_scan_manual">הזנת קוד ידנית</string>
+    <string name="party_join_code">הצטרפות עם קוד</string>
+    <string name="party_join_confirm">הצטרפות למסיבה</string>
+    <string name="party_scan_torch_on">הדלקת הפנס</string>
+    <string name="party_scan_torch_off">כיבוי הפנס</string>
+    <string name="party_scan_success">ההזמנה נסרקה</string>
+    <string name="party_scan_invalid">זה לא קוד QR של מסיבת Hello Music. נסו שוב את ההזמנה של המארח.</string>
+    <string name="party_scan_no_qr">לא נמצא קוד QR קריא. נסו תמונה ברורה יותר.</string>
+    <string name="party_scan_denied">אפשרו גישה למצלמה כדי לסרוק קוד, או בחרו תמונה במקום זאת.</string>
+    <string name="party_scan_unavailable">המצלמה אינה זמינה. סגרו אפליקציות מצלמה אחרות ונסו שוב.</string>
+    <string name="party_scan_settings">פתיחת הגדרות האפליקציה</string>
+    <string name="party_scan_lookup">מחפשים את המסיבה…</string>
+    <string name="party_scan_expired">תוקף ההזמנה פג או שהמסיבה הסתיימה. בקשו מהמארח קוד חדש.</string>
+    <string name="party_scan_network">אי אפשר להגיע למסיבה. בדקו את החיבור לאינטרנט ונסו שוב.</string>
+    <string name="party_scan_already">אתם כבר במסיבה הזו.</string>
+    <string name="party_scan_host_away">המארח מנותק. אפשר להמתין ולנסות שוב או להצטרף למאזינים שנשארו.</string>
+    <string name="party_scan_server_confirm">ודאו שאתם סומכים על שרת המסיבה הזה לפני ההתחברות.\n\n%1$s\n\nלהציג את המסיבה %2$s?</string>
+    <string name="party_scan_preview">תצוגה מקדימה של המסיבה</string>
+    <string name="party_share_invite">שיתוף הזמנה</string>
+    <string name="party_enlarge_qr">הגדלת קוד ה-QR של המסיבה</string>
+    <string name="party_host_title">המסיבה של %1$s</string>
+    <string name="party_code_label">קוד המסיבה · %1$s</string>
+    <string name="party_guest_name">מאזין</string>
+</resources>

@@ -7,6 +7,7 @@ import android.net.ConnectivityManager
 import android.net.Network
 import com.music.hellomusic.HelloMusicApplication
 import com.music.hellomusic.BuildConfig
+import com.music.hellomusic.R
 import com.music.hellomusic.auth.EncryptedPrefs
 import com.music.hellomusic.data.DebugLog as Log
 import com.music.hellomusic.data.settings.AppSettings
@@ -44,6 +45,9 @@ import kotlinx.serialization.builtins.serializer
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -744,11 +748,52 @@ object ListenTogether {
             }
         }
 
+        leaveWhenAlone()
         startHealthMonitor()
         // One resolution per process so create/join targets the right server
         // (custom vs default fallback) without opening the screen first. The
         // periodic monitor above is what was draining in #788, not this.
         refreshServerHealth(showChecking = true)
+    }
+
+    /**
+     * The party now ending was left by [leaveWhenAlone] rather than by the
+     * listener, who may be in the middle of a song. Read once.
+     */
+    @Volatile
+    private var leftAlone = false
+
+    fun consumeLeftAlone(): Boolean = leftAlone.also { leftAlone = false }
+
+    /**
+     * Leaves a party nobody else is connected to, after [ALONE_IN_PARTY_LIMIT_MS].
+     *
+     * Only counted while this device is connected itself: offline, everybody
+     * else looks gone and it is this device that is missing. The code is part of
+     * what is watched, so a new party always gets its own full wait.
+     */
+    private fun leaveWhenAlone() {
+        scope.launch {
+            _state.map { it.code }.distinctUntilChanged().collectLatest { code ->
+                if (code == null) return@collectLatest
+                leftAlone = false
+                watchAloneInParty(
+                    _state.map {
+                        it.code == code && it.connection == Connection.LIVE &&
+                            isAloneInParty(it.members, it.you?.memberId)
+                    },
+                ) {
+                    Log.i(TAG, "nobody else has been connected for a while; leaving the party")
+                    // Not in this coroutine: leaving clears the code, which cancels it.
+                    scope.launch {
+                        if (_state.value.code != code) return@launch
+                        leftAlone = true
+                        leaveParty()
+                        PartyNotifications.postEndedAlone(appContext)
+                    }
+                }
+            }
+        }
     }
 
     /**
@@ -1015,7 +1060,8 @@ object ListenTogether {
                 post(
                     "$targetBase/api/parties/$cleanedTargetCode/join",
                     JoinRequest(who.userId, who.deviceId, who.name, who.avatar),
-                    storedTokenFor(cleanedTargetCode),
+                    // A code can exist on both servers. Never send a rejoin token to another one.
+                    if (oldServerBase == targetBase) storedTokenFor(cleanedTargetCode) else null,
                 )
             }
 
@@ -1296,9 +1342,9 @@ object ListenTogether {
      * milliseconds per minute.
      */
     private suspend fun DefaultClientWebSocketSession.pingLoop() {
-        repeat(4) {
+        repeat(8) {
             ping()
-            delay(300)
+            delay(150)
         }
         while (true) {
             delay(PING_INTERVAL_MS)
@@ -1347,6 +1393,8 @@ object ListenTogether {
                 val you = frame["you"]?.let {
                     runCatching { json.decodeFromJsonElement(PartyMember.serializer(), it) }.getOrNull()
                 }
+                // Whoever left while this device was reconnecting, too.
+                if (party.code == _state.value.code) announceDepartures(party.members)
                 _state.update { it.copy(
                     code = party.code,
                     you = you ?: it.you,
@@ -1415,6 +1463,7 @@ object ListenTogether {
                 // upgrade mid-party does not silently unlock the party.
                 val hostOnly = frame["hostOnlyControl"]?.jsonPrimitive?.content?.toBooleanStrictOrNull()
                     ?: _state.value.hostOnlyControl
+                announceDepartures(members)
                 _state.update { current ->
                     current.copy(
                         members = members,
@@ -1507,8 +1556,9 @@ object ListenTogether {
         val name = nickname.trim().takeIf { it.isNotBlank() }
             ?: profile?.name?.takeIf { it.isNotBlank() }
             ?: account.name.takeIf { it.isNotBlank() }
-            ?: account.email.substringBefore('@').takeIf { it.isNotBlank() }
-            ?: return null
+            // Never the account's address, or the part of it before the @:
+            // everyone in the party reads this.
+            ?: appContext.getString(R.string.party_guest_name)
         // Fail closed when secure pseudonym storage is unavailable. Never fall
         // back to a raw account/device identifier or a plaintext key.
         val secret = pseudonymSecret() ?: return null
@@ -1642,6 +1692,15 @@ object ListenTogether {
     @Volatile private var cachedPseudonymSecret: String? = null
     private val pseudonymSecretLock = Any()
 
+    /** Read against the members held now, so call it before replacing them. */
+    private fun announceDepartures(members: List<PartyMember>) {
+        val current = _state.value
+        departedMembers(current.members, members)
+            // This device leaving is not news to this device.
+            .filterNot { it.memberId == current.you?.memberId }
+            .forEach { PartyNotifications.postLeft(appContext, it) }
+    }
+
     private fun recordActivity(entry: PartyActivity) {
         val next = (listOf(entry) + _activity.value).take(100)
         _activity.value = next
@@ -1665,7 +1724,9 @@ object ListenTogether {
             refuseIfRecentlyKicked(cleaned)
             val base = resolveHttpBase(server ?: effectiveIdleServerBase())
             if (base.isBlank()) throw PartyException("no_server", "Set the party server address first.")
-            val response = http.get("$base/api/parties/$cleaned/preview")
+            val response = http.get("$base/api/parties/$cleaned/preview") {
+                timeout { requestTimeoutMillis = 15_000L }
+            }
             if (!response.status.isSuccess()) {
                 val problem = response.toPartyException()
                 // A server that predates this endpoint is not the same answer

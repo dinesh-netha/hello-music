@@ -5,7 +5,6 @@
     <string name="analysis_refining">נותח, משפר…</string>
     <string name="audio_output">Audio output</string>
     <string name="audio_output_playing">Playing here</string>
-    <string name="audio_pipeline">Audio Pipeline</string>
     <string name="automix_analysis_status">Automix · השיר הזה: %1$s · הבא: %2$s</string>
     <string name="automix_not_supported_video">Automix אינו נתמך בקטעי וידאו</string>
     <string name="automix_stopped_in_party">Automix: הופסק בהאזנה ביחד</string>
@@ -29,7 +28,10 @@
     <string name="downgraded_from">↓ מ-%1$s</string>
     <string name="drag_to_reorder">גרור כדי לשנות סדר</string>
     <string name="failed">נכשל</string>
+    <string name="audio_info">מידע על השמע</string>
+    <string name="upgrading_audio_quality">משדרג איכות</string>
     <string name="hi_res_lossless">ללא אובדן נתונים ברזולוציה גבוהה</string>
+    <string name="high_efficiency">יעילות גבוהה</string>
     <string name="high_quality">איכות גבוהה</string>
     <string name="high_quality_upgrading">איכות גבוהה, משדרג</string>
     <string name="increase_lyrics_offset">Increase lyrics offset</string>
@@ -82,6 +84,12 @@
     <string name="lyrics_offset">Lyrics offset</string>
     <string name="lyrics_offset_description">Positive values show lyrics later</string>
     <string name="lyrics_offset_reset">Reset</string>
+    <string name="lyrics_auto_timing">תזמון אוטומטי</string>
+    <string name="lyrics_timing_off">ההיסט שלמטה חל על כל השירים</string>
+    <string name="lyrics_timing_listening">מאזין לשיר…</string>
+    <string name="lyrics_timing_matched">הותאם לשיר הזה</string>
+    <string name="lyrics_timing_unsure">לא נמצאה התאמה ברורה. אפשר לכוון למטה.</string>
+    <string name="lyrics_timing_by_hand">הוגדר על ידך לשיר הזה</string>
     <string name="lyrics_provider_current">הספק הנוכחי</string>
     <string name="lyrics_provider_fetching">מביא מילים…</string>
     <string name="lyrics_provider_found">נמצאו מילים · הקישו לשימוש</string>
@@ -122,7 +130,6 @@
     <string name="translate_lyrics">תרגם מילים</string>
     <string name="translating_lyrics_to">מתרגם ל%1$s…</string>
     <string name="up_next">הבא בתור</string>
-    <string name="upgrading_quality">משדרג איכות</string>
     <string name="waiting">ממתין</string>
     <string name="widget_next">הבא</string>
     <string name="widget_previous">הקודם</string>
@@ -209,4 +216,13 @@
     <string name="add_to_queue">הוסף לתור</string>
     <string name="mixes_yours">המיקסים שלך</string>
     <string name="mixes_none">עדיין אין מיקסים. המשיכו להאזין ו-YouTube Music ייצור עבורכם מיקסים.</string>
+    <string name="recently_added">נוספו לאחרונה</string>
+    <string name="favorite_songs">שירים מועדפים</string>
+    <string name="pin_card_title">נעצו את המוזיקה האהובה</string>
+    <string name="pin_card_body">מוזיקה מהספרייה שלך שתנעצו תופיע כאן.</string>
+    <string name="library_nothing_here">אין כאן כלום עדיין</string>
+    <string name="move_earlier">הזזה קדימה</string>
+    <string name="move_later">הזזה אחורה</string>
+    <string name="unpin">ביטול נעיצה</string>
+    <string name="close">סגירה</string>
 </resources>

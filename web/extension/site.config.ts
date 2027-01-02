@@ -5,7 +5,11 @@ export const PRODUCTION_ORIGIN = 'https://hellomusic.in';
 export const TAURI_HTTP_ORIGIN = 'http://tauri.localhost';
 export const TAURI_HTTPS_ORIGIN = 'https://tauri.localhost';
 
-/** The local Vite dev server (web/app/vite.config.ts pins port 5173). */
+/**
+ * The local Vite dev server (web/app/vite.config.ts pins port 5173). Only in
+ * builds made for development: whatever else happens to run on that port must
+ * not reach a listener's extension, so the published zips leave it out.
+ */
 const DEV_ORIGIN = 'http://localhost:5173';
 
 /**
@@ -19,7 +23,7 @@ export const SITE_ORIGINS: string[] = (
     PRODUCTION_ORIGIN,
     TAURI_HTTP_ORIGIN,
     TAURI_HTTPS_ORIGIN,
-    ...(process.env.HELLOMUSIC_STORE_BUILD === '1' ? [] : [DEV_ORIGIN]),
+    ...(process.env.HELLOMUSIC_STORE_BUILD === '1' || process.env.HELLOMUSIC_RELEASE_BUILD === '1' ? [] : [DEV_ORIGIN]),
   ].join(',')
 )
   .split(',')

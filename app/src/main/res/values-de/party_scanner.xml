@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="party_scan_hint">Scanne den QR-Code des Hosts, um der Party beizutreten.</string>
+    <string name="party_scan_gallery">QR-Code aus der Galerie scannen</string>
+    <string name="party_scan_manual">Code manuell eingeben</string>
+    <string name="party_join_code">Mit Code beitreten</string>
+    <string name="party_join_confirm">Party beitreten</string>
+    <string name="party_scan_torch_on">Taschenlampe einschalten</string>
+    <string name="party_scan_torch_off">Taschenlampe ausschalten</string>
+    <string name="party_scan_success">Einladung gescannt</string>
+    <string name="party_scan_invalid">Das ist kein QR-Code für eine Hello Music-Party. Probiere die Einladung des Hosts noch einmal.</string>
+    <string name="party_scan_no_qr">Kein lesbarer QR-Code gefunden. Probiere ein schärferes Bild.</string>
+    <string name="party_scan_denied">Erlaube den Kamerazugriff, um einen Code zu scannen, oder wähle stattdessen ein Foto.</string>
+    <string name="party_scan_unavailable">Kamera nicht verfügbar. Schließe andere Kamera-Apps und versuche es noch einmal.</string>
+    <string name="party_scan_settings">App-Einstellungen öffnen</string>
+    <string name="party_scan_lookup">Party wird gesucht…</string>
+    <string name="party_scan_expired">Diese Einladung ist abgelaufen oder die Party ist zu Ende. Bitte den Host um einen neuen Code.</string>
+    <string name="party_scan_network">Die Party ist nicht erreichbar. Prüfe deine Internetverbindung und versuche es noch einmal.</string>
+    <string name="party_scan_already">Du bist schon in dieser Party.</string>
+    <string name="party_scan_host_away">Der Host ist nicht verbunden. Du kannst warten und es erneut versuchen oder den übrigen Hörern beitreten.</string>
+    <string name="party_scan_server_confirm">Verbinde dich nur, wenn du diesem Party-Server vertraust.\n\n%1$s\n\nVorschau der Party %2$s anzeigen?</string>
+    <string name="party_scan_preview">Party-Vorschau</string>
+    <string name="party_share_invite">Einladung teilen</string>
+    <string name="party_enlarge_qr">QR-Code der Party vergrößern</string>
+    <string name="party_host_title">Party von %1$s</string>
+    <string name="party_code_label">Party-Code · %1$s</string>
+    <string name="party_guest_name">Hörer</string>
+</resources>

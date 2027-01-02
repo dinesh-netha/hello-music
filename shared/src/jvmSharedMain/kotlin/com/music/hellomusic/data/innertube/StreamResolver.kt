@@ -1,5 +1,6 @@
 package com.music.hellomusic.data.innertube
 
+import com.music.hellomusic.data.settings.HIGH_EFFICIENCY_KBPS
 import com.music.hellomusic.data.MonotonicClock
 import com.music.hellomusic.data.TrackLog
 import com.music.hellomusic.data.Http
@@ -15,6 +16,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+import java.util.concurrent.atomic.AtomicInteger
 import okhttp3.ConnectionPool
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.RequestBody.Companion.toRequestBody
@@ -75,7 +78,21 @@ object StreamResolver {
      */
     fun forgetResolved() {
         recent.clear()
+        innerTubeXCooldownUntilMs = 0L
+        innerTubeXConsecutiveFailures.set(0)
     }
+
+    /** Drops the remembered URL for [videoId] alone, so the next ask picks a stream again. */
+    fun forget(videoId: String) {
+        recent.remove(videoId)
+    }
+
+    private const val INNERTUBEX_TIMEOUT_MS = 8_000L
+    private const val INNERTUBEX_COOLDOWN_MS = 5 * 60_000L
+
+    @Volatile
+    private var innerTubeXCooldownUntilMs = 0L
+    private val innerTubeXConsecutiveFailures = AtomicInteger(0)
 
     private const val TAG = "HelloMusic"
 
@@ -441,7 +458,27 @@ object StreamResolver {
     private suspend fun resolveUncached(videoId: String): Stream {
         val resolveStart = MonotonicClock.nowMs()
         val stream = try {
-            timed("$videoId InnerTubeX") { innerTubeXStreamAllowingUploads(videoId) }
+            val now = MonotonicClock.nowMs()
+            val itxStream = if (now < innerTubeXCooldownUntilMs) {
+                TrackLog.d(TAG, "Skipping InnerTubeX for $videoId (in cooldown for ${(innerTubeXCooldownUntilMs - now) / 1000}s)")
+                null
+            } else {
+                var timedOut = false
+                val result = timed("$videoId InnerTubeX") {
+                    withTimeoutOrNull(INNERTUBEX_TIMEOUT_MS) {
+                        innerTubeXStreamAllowingUploads(videoId)
+                    }.also { if (it == null && MonotonicClock.nowMs() - now >= INNERTUBEX_TIMEOUT_MS - 100) timedOut = true }
+                }
+                if (result != null) {
+                    innerTubeXConsecutiveFailures.set(0)
+                } else if (timedOut || innerTubeXConsecutiveFailures.incrementAndGet() >= 2) {
+                    innerTubeXCooldownUntilMs = MonotonicClock.nowMs() + INNERTUBEX_COOLDOWN_MS
+                    TrackLog.w(TAG, "InnerTubeX unavailable for $videoId (timedOut=$timedOut); cooling down for ${INNERTUBEX_COOLDOWN_MS / 1000}s")
+                }
+                result
+            }
+            itxStream
+                ?.let { leanerStream(videoId, it) }
                 ?.let { found ->
                     // A live broadcast's adaptive URL is one window of a stream
                     // that keeps growing: it plays the few seconds that exist
@@ -719,7 +756,15 @@ object StreamResolver {
             // answer; above it (best Opus over Standard's 128kbps) extraction
             // below can pick the lower rung, and this is kept as the fallback.
             val found = innerTubeXStreamAllowingUploads(videoId, maxKbps, requireM4a)
-                ?.takeIf { if (requireM4a) it.downloadExtension == "m4a" else it.downloadExtension == "webm" }
+                ?.takeIf {
+                    when {
+                        requireM4a -> it.downloadExtension == "m4a"
+                        // High Efficiency wants its low-bitrate AAC, and takes
+                        // the lean Opus where there is none.
+                        maxKbps <= HIGH_EFFICIENCY_KBPS -> true
+                        else -> it.downloadExtension == "webm"
+                    }
+                }
             if (found != null) {
                 offered = true
                 if (found.kbps <= maxKbps) return@withContext found
@@ -736,9 +781,13 @@ object StreamResolver {
                     // the same setting, or the failsafe would quietly hand back
                     // a rendition the user said they didn't want to keep.
                     val matching = candidates.filter {
-                        if (requireM4a) it.second.isM4a else it.second.isWebmOpus
+                        when {
+                            requireM4a -> it.second.isM4a
+                            maxKbps <= HIGH_EFFICIENCY_KBPS -> it.second.isM4a || it.second.isWebmOpus
+                            else -> it.second.isWebmOpus
+                        }
                     }
-                    underCeiling(matching, maxKbps)
+                    underCeiling(matching, maxKbps) { it.isM4a }
                         ?.also { offered = true }
                 }
             }.onSuccess { return@withContext it }
@@ -757,20 +806,64 @@ object StreamResolver {
      * everything is above it (e.g. Low on a track that only has 130kbps+), take
      * the cheapest available rather than failing.
      */
-    private fun <T> pickForQuality(candidates: List<Pair<Int, T>>): T? =
-        underCeiling(candidates, maxKbps())
+    private fun pickForQuality(candidates: List<Pair<Int, AudioStream>>): AudioStream? =
+        underCeiling(candidates, maxKbps()) { it.isM4a }
 
     /**
      * Highest of [candidates] at or under [maxKbps]; if everything is above it
      * — Standard on a track whose AAC ladder starts at 256, say — the cheapest
      * available, because a rung over budget still beats no audio at all.
+     *
+     * On the High Efficiency rung an AAC within budget goes first: at these
+     * rates YouTube's is HE-AAC, which is what that option is described as.
      */
-    private fun <T> underCeiling(candidates: List<Pair<Int, T>>, maxKbps: Int): T? {
+    internal fun <T> underCeiling(
+        candidates: List<Pair<Int, T>>,
+        maxKbps: Int,
+        isAac: (T) -> Boolean = { false },
+    ): T? {
         if (candidates.isEmpty()) return null
         val withinBudget = candidates.filter { it.first <= maxKbps }
-        return (withinBudget.maxByOrNull { it.first } ?: candidates.minByOrNull { it.first })
-            ?.second
+        val lowAac = if (maxKbps <= HIGH_EFFICIENCY_KBPS) withinBudget.filter { isAac(it.second) } else emptyList()
+        return (
+            lowAac.maxByOrNull { it.first }
+                ?: withinBudget.maxByOrNull { it.first }
+                ?: candidates.minByOrNull { it.first }
+            )?.second
     }
+
+    /** Whether [kbps] is far enough past a High Efficiency ceiling to be worth looking for less. */
+    internal fun overspends(kbps: Int, maxKbps: Int): Boolean =
+        maxKbps <= HIGH_EFFICIENCY_KBPS && kbps > maxKbps * OVERSPEND_FACTOR
+
+    /**
+     * [found], or something nearer the High Efficiency ceiling when [found] is
+     * well past it.
+     *
+     * InnerTubeX answers that rung with the cheapest *AAC* it was offered, and
+     * for a track with no 48 kbps AAC the cheapest is the 128 kbps one — twice
+     * the data asked for, while a 50 kbps Opus of the same track goes unused.
+     * The extractor sees the whole ladder, so it is asked once, briefly, and
+     * only then. Anything but a proven, smaller stream leaves [found] in place.
+     */
+    private suspend fun leanerStream(videoId: String, found: Stream): Stream {
+        val ceiling = maxKbps()
+        if (!overspends(found.kbps, ceiling) || isLiveUrl(found.url)) return found
+        // On [resolverScope], so the wait ends on time even while the
+        // extractor sits in a blocking read.
+        val search = resolverScope.async(TrackLog.about(videoId)) {
+            runCatching { extractStream(videoId, ::pickForQuality) }
+                .getOrNull()
+                ?.takeIf { it.kbps in 1 until found.kbps && probe(it.url) == Probe.OK }
+        }
+        val leaner = withTimeoutOrNull(LEANER_TIMEOUT_MS) { search.await() }
+        if (leaner == null) search.cancel()
+        TrackLog.d(TAG, "$videoId: ${found.kbps}kbps is past the ${ceiling}kbps ceiling; using ${leaner?.kbps ?: found.kbps}kbps")
+        return leaner ?: found
+    }
+
+    private const val OVERSPEND_FACTOR = 1.5
+    private const val LEANER_TIMEOUT_MS = 4_000L
 
     // ---- Player JavaScript ----------------------------------------------------
 

@@ -1,8 +1,9 @@
 # Hello Music TV
 
 Android TV / Google TV build of Hello Music: a remote-first Compose-for-TV interface
-(home, library, search, settings, a full-screen now-playing view with synced
-lyrics, display refresh-rate switching, spatial audio, and QR-code sign-in).
+(Listen Now, Browse, Videos, Radio, Library and Search, album, artist, playlist
+and Made For You pages, a full-screen now-playing view with synced lyrics,
+display refresh-rate switching, spatial audio, and QR-code sign-in).
 
 This module holds only what differs from the phone app. Everything else — the
 data and playback layers, resources, native code — is built straight from
@@ -15,6 +16,19 @@ data and playback layers, resources, native code — is built straight from
 | `src/main/res` | TV-only resources: banner, fonts, TV theme |
 | `src/main/AndroidManifest.xml` | TV's own manifest (`LEANBACK_LAUNCHER`, `TvActivity`) |
 
+## The interface
+
+Laid out on a 960 × 540 dp canvas (1920 × 1080 px at the density TVs report), so
+720p, 1440p and 4K scale from the same numbers.
+
+| Under `ui/tv/` | What it does |
+| --- | --- |
+| `TvApp.kt` | The shell: destinations, page stack, menus, the way into the player |
+| `focus/TvFocusEngine.kt` | How things grow, spring and guard against a bounced Select |
+| `ambient/` | The moving background made from the playing cover (a shader on Android 13+, a drawn mesh before that or on low-power sets) |
+| `mix/`, `TvCatalog.kt` | Made For You from the listener's own history; Browse and Videos shelves |
+| `player/` | The artwork carousel, immersive mode, lyrics, queue and controls |
+
 ## Build
 
 ```bash
@@ -22,3 +36,14 @@ data and playback layers, resources, native code — is built straight from
 ```
 
 The module is only included when an Android SDK is available, like `:app`.
+
+## Test
+
+```bash
+./gradlew :tv:testDevDebugUnitTest
+```
+
+`TvRemoteTest` drives the real interface with remote-control key presses and
+checks where focus lands. `TvScreensTest` and `TvScreens4kTest` photograph every
+screen into `build/tv-screenshots/`, over made-up music and a silent player. They
+run on the JVM, so they say nothing about frame rate or playback on a television.

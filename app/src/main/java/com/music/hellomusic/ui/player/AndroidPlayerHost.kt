@@ -1,6 +1,5 @@
 package com.music.hellomusic.ui.player
 
-import com.music.hellomusic.wear.WearBridge
 import android.content.Context
 import android.database.ContentObserver
 import android.media.AudioManager
@@ -22,8 +21,8 @@ import com.music.hellomusic.data.lyrics.LyricLine
 import com.music.hellomusic.data.lyrics.LyricsTranslation
 import com.music.hellomusic.data.model.Song
 import com.music.hellomusic.data.settings.AppSettings
+import com.music.hellomusic.playback.smart.LyricsAutoTiming
 import com.music.hellomusic.data.settings.LastPlayerScreen
-import com.music.hellomusic.playback.MusicOnlyPlayback
 import com.music.hellomusic.playback.AudioOutputStatus
 import com.music.hellomusic.playback.AudioRouting
 import com.music.hellomusic.playback.AutoMixVisualFeed
@@ -64,6 +63,18 @@ class AndroidPlayerHost(context: Context) : PlayerHost {
 
     override fun onAutoMixScrubIntent() = AutoMixVisualFeed.cancel()
 
+    override fun onLongPressScrubber(song: Song, positionMs: Long, durationMs: Long) {
+        com.music.hellomusic.ui.components.MomentCaptureBus.open(song, positionMs, durationMs)
+    }
+
+    override fun setKaraokePlaybackSpeed(speed: Float) {
+        AppSettings.setPlaybackSpeed(speed.coerceIn(0.5f, 1.5f))
+    }
+
+    override fun setKaraokeVocalReduction(enabled: Boolean) {
+        com.music.hellomusic.playback.audio.KaraokeVocalReducer.enabled = enabled
+    }
+
     @Composable
     override fun autoMixIncomingReveal(
         eased: () -> Float,
@@ -90,7 +101,9 @@ class AndroidPlayerHost(context: Context) : PlayerHost {
         override val lastPlayerScreen get() = AppSettings.lastPlayerScreen
         override val playerTheme get() = AppSettings.playerTheme
         override val lyricsBlur get() = AppSettings.lyricsBlur
-        override val lyricsOffsetMs get() = AppSettings.lyricsOffsetMs
+        override val lyricsOffsetMs get() = LyricsAutoTiming.offsetMs
+        override val lyricsAutoTiming get() = AppSettings.lyricsAutoTiming
+        override val lyricsTimingStatus get() = LyricsAutoTiming.status
         override val lyricsSourceOrder get() = AppSettings.lyricsSourceOrder
         override val meteredConnection get() = AppSettings.meteredConnection
         override val streamCeilingOverride get() = AppSettings.streamCeilingOverride
@@ -119,7 +132,9 @@ class AndroidPlayerHost(context: Context) : PlayerHost {
         override val versionAlignmentInProgress get() = AppSettings.versionAlignmentInProgress
 
         override fun setLastPlayerScreen(value: LastPlayerScreen) = AppSettings.setLastPlayerScreen(value)
-        override fun setLyricsOffsetMs(value: Int) = AppSettings.setLyricsOffsetMs(value)
+        override fun setLyricsOffsetMs(value: Int) = LyricsAutoTiming.setByHand(value)
+        override fun resetLyricsOffset() = LyricsAutoTiming.reset()
+        override fun setLyricsAutoTiming(value: Boolean) = AppSettings.setLyricsAutoTiming(value)
         override fun setMixViewOpen(open: Boolean) {
             AppSettings.mixViewOpen.value = open
         }
@@ -130,9 +145,9 @@ class AndroidPlayerHost(context: Context) : PlayerHost {
     override suspend fun canvasFor(song: Song): CanvasArtwork? = CanvasRepository.canvasFor(song)
 
     override suspend fun bestPartMs(song: Song): Long? =
-        com.music.hellomusic.ui.replay.year.BestParts.startFor(app, song)
-            .takeIf { it.source != com.music.hellomusic.ui.replay.year.BestPartStart.Source.FALLBACK }
-            ?.startMs
+        com.music.hellomusic.ui.replay.year.BestParts.startFor(app, song).startMs
+
+    override val offersBestPart: Boolean get() = true
 
     @Composable
     override fun CanvasVideo(spec: CanvasVideoSpec, modifier: Modifier) = AndroidCanvasVideo(spec, modifier)
@@ -142,8 +157,6 @@ class AndroidPlayerHost(context: Context) : PlayerHost {
     @Composable
     override fun MusicVideo(videoId: String, fit: Boolean, onRenderedChanged: (Boolean) -> Unit, modifier: Modifier) =
         AndroidMusicVideo(videoId, fit, onRenderedChanged, modifier)
-
-    override fun showsMusicVideoPicture(videoId: String): Boolean = MusicOnlyPlayback.showsPicture(videoId)
 
     override val musicVideoAspect: StateFlow<Float> get() = MusicVideoEngine.aspect
 
@@ -169,10 +182,9 @@ class AndroidPlayerHost(context: Context) : PlayerHost {
     override fun rememberAudioOutputs(): List<AudioOutputDevice> {
         val outputs = rememberAndroidAudioOutputs()
         val cast by CastController.state.collectAsStateWithLifecycle()
-        val watch by WearBridge.watchOutput.collectAsStateWithLifecycle()
         // While a receiver is the speaker no output of this phone is the one
-        // playing, so none of them is lit; the Cast or watch row is.
-        return if (cast.casting || watch.active) outputs.map { it.copy(isActive = false) } else outputs
+        // playing, so none of them is lit; the Cast row is.
+        return if (cast.casting) outputs.map { it.copy(isActive = false) } else outputs
     }
 
     @Composable
@@ -183,23 +195,15 @@ class AndroidPlayerHost(context: Context) : PlayerHost {
         // is let go of, and the music carries on here if it was playing.
         if (CastController.state.value.casting) CastController.disconnect(resumeHere = true)
         AudioRouting.select(id)
-        WearBridge.leaveWatchOutput()
     }
 
     override val watchOutput: StateFlow<WatchOutputUi> by lazy {
-        WearBridge.watchOutput
-            .map { WatchOutputUi(available = it.available, name = it.name, active = it.active) }
-            .stateIn(scope, SharingStarted.Eagerly, WatchOutputUi())
+        MutableStateFlow(WatchOutputUi()).asStateFlow()
     }
 
-    override fun refreshWatchOutput() = WearBridge.refreshWatchOutput(app)
+    override fun refreshWatchOutput() {}
 
-    override fun selectWatchOutput() {
-        // One speaker at a time: a receiver lets go first, quietly, and the
-        // watch picks the queue up from where the phone's player is.
-        if (CastController.state.value.casting) CastController.disconnect(resumeHere = false)
-        WearBridge.selectWatchOutput()
-    }
+    override fun selectWatchOutput() {}
 
     override val outputFormat: StateFlow<OutputFormatUi> by lazy {
         combine(AudioOutputStatus.current, BitPerfectOutput.status) { status, bitPerfect ->
@@ -255,12 +259,8 @@ class AndroidPlayerHost(context: Context) : PlayerHost {
         com.music.hellomusic.ui.components.CastDialog(hazeState = hazeState, onDismiss = onDismiss)
 
     @Composable
-    override fun AudioPipelineDialog(hazeState: HazeState, isPlaying: Boolean, onDismiss: () -> Unit) =
-        com.music.hellomusic.ui.components.AudioPipelineDialog(
-            hazeState = hazeState,
-            onDismiss = onDismiss,
-            isPlaying = isPlaying,
-        )
+    override fun AudioInfoSheet(open: Boolean, onDismiss: () -> Unit, onOpenSettings: () -> Unit) =
+        com.music.hellomusic.ui.components.AudioInfoSheet(open, onDismiss, onOpenSettings)
 
     // The ⋯ menu's own material: a still of the player, blurred under each
     // panel exactly as [menuBackdropFrost] blurs it under the menu. Below
@@ -327,12 +327,10 @@ private class CastAwareVolume(
         system.level,
         CastController.volume,
         CastController.state.map { it.casting },
-        WearBridge.watchOutput,
         DacVolume.level,
-    ) { phone, receiver, casting, watch, dac ->
+    ) { phone, receiver, casting, dac ->
         when {
             casting -> receiver
-            watch.active -> watch.volume
             // Direct USB: the music stream no longer reaches the DAC, so its
             // own hardware volume is the only one that means anything.
             dac != null -> dac
@@ -344,7 +342,6 @@ private class CastAwareVolume(
     override fun set(level: Float) {
         when {
             CastController.state.value.casting -> CastController.setVolume(level)
-            WearBridge.watchOutput.value.active -> WearBridge.setWatchVolume(level)
             DacVolume.level.value != null -> DacVolume.set(level)
             else -> system.set(level)
         }

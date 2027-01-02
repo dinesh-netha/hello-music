@@ -8,6 +8,10 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,7 +19,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -25,14 +28,20 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.QrCodeScanner
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.BlurredEdgeTreatment
@@ -69,6 +78,8 @@ internal sealed interface PartySheet {
 
     /** Six cells, to look a party up. */
     data object JoinCode : PartySheet
+    data object Scan : PartySheet
+    data class Lookup(val code: String, val server: String?, val attempt: Int = 0) : PartySheet
 
     /**
      * Who is in the party this device is about to commit a slot to.
@@ -185,16 +196,14 @@ internal fun GlowingAvatar(
 /**
  * What the screen is when there is no party yet.
  *
- * Two doors rather than one, and they are not equals: creating is the common
- * case and gets the filled button; joining is what somebody does who already
- * has a code, and a text button is enough for a person who arrived looking for
- * it.
+ * Camera permission is requested only after the listener chooses Scan.
  */
 @Composable
 internal fun PartyLanding(
     avatarUrl: String?,
     enabled: Boolean,
     onCreate: () -> Unit,
+    onScan: () -> Unit,
     onJoin: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -236,6 +245,16 @@ internal fun PartyLanding(
                 fontWeight = FontWeight.SemiBold,
             )
         }
+        Spacer(Modifier.height(12.dp))
+        OutlinedButton(
+            onClick = onScan,
+            enabled = enabled,
+            modifier = Modifier.fillMaxWidth().height(52.dp),
+        ) {
+            Icon(Icons.Rounded.QrCodeScanner, null, Modifier.size(22.dp))
+            Spacer(Modifier.width(10.dp))
+            Text(stringResource(R.string.listen_together_scan_qr), style = MaterialTheme.typography.titleMedium)
+        }
         Spacer(Modifier.height(6.dp))
         TextButton(
             onClick = onJoin,
@@ -243,7 +262,7 @@ internal fun PartyLanding(
             modifier = Modifier.fillMaxWidth().height(48.dp),
         ) {
             Text(
-                text = stringResource(R.string.listen_together_join_existing),
+                text = stringResource(R.string.party_join_code),
                 style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -536,6 +555,24 @@ internal fun MemberAvatarStack(
     }
 }
 
+@Composable
+internal fun PartyLookupSheet(error: String?, onRetry: () -> Unit, onManual: () -> Unit) {
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        if (error == null) {
+            CircularProgressIndicator()
+            Text(stringResource(R.string.party_scan_lookup))
+        } else {
+            SheetError(error)
+            Button(onClick = onRetry) { Text(stringResource(R.string.retry)) }
+        }
+        TextButton(onClick = onManual) { Text(stringResource(R.string.party_scan_manual)) }
+    }
+}
+
 /**
  * The last step before a device slot is committed: who is in there, and a way
  * out that is not the back button.
@@ -549,14 +586,16 @@ internal fun JoinConfirmSheet(
     busy: Boolean,
     error: String?,
     onJoin: () -> Unit,
+    onRefresh: () -> Unit,
+    onManual: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     Column(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp),
+        modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         MemberAvatarStack(
-            members = preview.members.map { it.displayName to it.avatarUrl },
+            members = preview.members.sortedByDescending { it.isHost }.map { it.displayName to it.avatarUrl },
             total = preview.memberCount,
         )
         Spacer(Modifier.height(18.dp))
@@ -570,6 +609,10 @@ internal fun JoinConfirmSheet(
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
+        Text(stringResource(R.string.party_code_label, preview.code), style = MaterialTheme.typography.bodyMedium)
+        if (preview.hostConnected == false) {
+            SheetError(stringResource(R.string.party_scan_host_away))
+        }
         // Only when the server actually told us. A party looked up on a server
         // with no preview endpoint comes back as a code and nothing else, and
         // "0 of 5 listening" would be this screen inventing a fact about a
@@ -620,7 +663,7 @@ internal fun JoinConfirmSheet(
                     when {
                         preview.isFull -> R.string.listen_together_full
                         busy -> R.string.listen_together_joining
-                        else -> R.string.listen_together_join_action
+                        else -> R.string.party_join_confirm
                     },
                 ),
                 style = MaterialTheme.typography.titleMedium,
@@ -628,6 +671,12 @@ internal fun JoinConfirmSheet(
             )
         }
         SheetError(error)
+        if (error != null || preview.isFull || preview.hostConnected == false) {
+            Row {
+                TextButton(onClick = onRefresh, enabled = !busy) { Text(stringResource(R.string.retry)) }
+                TextButton(onClick = onManual, enabled = !busy) { Text(stringResource(R.string.party_scan_manual)) }
+            }
+        }
         Spacer(Modifier.height(4.dp))
         TextButton(
             onClick = onDismiss,
@@ -662,15 +711,51 @@ internal fun JoinConfirmSheet(
 internal fun InviteSheet(
     code: String,
     link: String,
+    hostName: String,
+    hostAvatar: String?,
     onShareLink: () -> Unit,
     onCopyCode: () -> Unit,
 ) {
+    var enlarged by remember(link) { mutableStateOf(false) }
+    if (enlarged) {
+        Dialog(onDismissRequest = { enlarged = false }) {
+            BoxWithConstraints(
+                Modifier.clip(RoundedCornerShape(26.dp)).background(Color.White)
+                    .clickable(onClickLabel = stringResource(R.string.close)) { enlarged = false }
+                    .padding(12.dp),
+            ) {
+                val qrSize = minOf(maxWidth, maxHeight - 48.dp).coerceAtLeast(96.dp)
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    QrCode(content = link, size = qrSize, quietZone = 24.dp)
+                    Text(code, style = MaterialTheme.typography.headlineSmall, letterSpacing = 3.sp, color = Color.Black)
+                }
+            }
+        }
+    }
     Column(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp),
+        modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        SheetHeader(title = stringResource(R.string.listen_together_invite_title))
-        Spacer(Modifier.height(20.dp))
+        PartySheetAvatar(url = hostAvatar)
+        Spacer(Modifier.height(8.dp))
+        SheetHeader(
+            title = if (hostName.isBlank()) stringResource(R.string.listen_together_invite_title)
+                    else stringResource(R.string.party_host_title, hostName),
+            subtitle = stringResource(R.string.listen_together_scan_qr_subtitle),
+        )
+        Spacer(Modifier.height(12.dp))
+        QrCode(
+            content = link,
+            size = 200.dp,
+            quietZone = 20.dp,
+            modifier = Modifier.clickable(onClickLabel = stringResource(R.string.party_enlarge_qr)) { enlarged = true },
+        )
+        TextButton(onClick = onCopyCode) {
+            Text(code, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, letterSpacing = 3.sp)
+            Spacer(Modifier.width(12.dp))
+            Text(stringResource(R.string.copy_code))
+        }
+        Spacer(Modifier.height(8.dp))
         Button(
             onClick = onShareLink,
             shape = RoundedCornerShape(percent = 50),
@@ -679,49 +764,10 @@ internal fun InviteSheet(
             Icon(Icons.Rounded.Link, contentDescription = null, modifier = Modifier.size(20.dp))
             Spacer(Modifier.width(8.dp))
             Text(
-                text = stringResource(R.string.listen_together_share_link),
+                text = stringResource(R.string.party_share_invite),
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold,
             )
-        }
-        Spacer(Modifier.height(24.dp))
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(Modifier.weight(1f).padding(end = 16.dp)) {
-                Text(
-                    text = stringResource(R.string.listen_together_scan_qr),
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    text = stringResource(R.string.listen_together_scan_qr_subtitle),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Spacer(Modifier.height(10.dp))
-                // The code under the square, because the square is useless to
-                // somebody on the phone the party was made on — reading six
-                // characters out is still the fastest way into a party in the
-                // same room.
-                TextButton(
-                    onClick = onCopyCode,
-                    contentPadding = ButtonDefaults.TextButtonWithIconContentPadding,
-                    modifier = Modifier.offset(x = (-12).dp),
-                ) {
-                    Text(
-                        text = code,
-                        style = MaterialTheme.typography.titleMedium.copy(
-                            fontWeight = FontWeight.Bold,
-                            letterSpacing = 3.sp,
-                        ),
-                        color = MaterialTheme.colorScheme.primary,
-                    )
-                }
-            }
-            QrCode(content = link, size = 132.dp)
         }
         Spacer(Modifier.height(16.dp))
     }

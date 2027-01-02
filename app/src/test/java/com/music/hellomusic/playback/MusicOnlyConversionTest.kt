@@ -46,4 +46,13 @@ class MusicOnlyConversionTest {
         assertEquals(PlaybackSourceType.BROWSE, converted.playbackSourceType)
         assertEquals("PL1", converted.playbackSourceId)
     }
+
+    @Test
+    fun convertedRowWearsTheReleasesOwnCover() {
+        val wide = video.copy(thumbnailUrl = "video-frame")
+
+        assertEquals("cover", audio.copy(thumbnailUrl = "cover").asMusicOnlyOf(wide).thumbnailUrl)
+        // The video's frame only where the release has no cover at all.
+        assertEquals("video-frame", audio.asMusicOnlyOf(wide).thumbnailUrl)
+    }
 }

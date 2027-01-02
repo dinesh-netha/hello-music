@@ -40,6 +40,8 @@ type Release struct {
 	Title       string   `json:"title"`
 	Description string   `json:"description,omitempty"`
 	Features    []string `json:"features"`
+	// ImageURL is the picture shown over "what's new" in the update popup.
+	ImageURL string `json:"imageUrl,omitempty"`
 	// Mandatory: apps older than this version must update before carrying on.
 	// For a genuinely incompatible or security-critical release only.
 	Mandatory bool `json:"mandatory"`
@@ -65,6 +67,7 @@ type Input struct {
 	Title       string   `json:"title"`
 	Description string   `json:"description"`
 	Features    []string `json:"features"`
+	ImageURL    string   `json:"imageUrl"`
 	Mandatory   bool     `json:"mandatory"`
 	DownloadURL string   `json:"downloadUrl"`
 	SHA256      string   `json:"sha256"`
@@ -132,6 +135,11 @@ func validPlatform(p string) bool {
 	return false
 }
 
+func validLink(link string) bool {
+	u, err := url.Parse(link)
+	return err == nil && u.Scheme == "https" && u.Host != "" && len(link) <= MaxURL
+}
+
 // normalise trims what the admin typed and checks it. Android releases that
 // are about to be published must say where the APK is.
 func normalise(in Input, publishing bool) (Input, error) {
@@ -139,6 +147,7 @@ func normalise(in Input, publishing bool) (Input, error) {
 	in.Version = strings.TrimPrefix(strings.TrimSpace(in.Version), "v")
 	in.Title = strings.TrimSpace(in.Title)
 	in.Description = strings.TrimSpace(in.Description)
+	in.ImageURL = strings.TrimSpace(in.ImageURL)
 	in.DownloadURL = strings.TrimSpace(in.DownloadURL)
 	in.SHA256 = strings.ToLower(strings.TrimSpace(in.SHA256))
 
@@ -170,11 +179,11 @@ func normalise(in Input, publishing bool) (Input, error) {
 	}
 	in.Features = features
 
-	if in.DownloadURL != "" {
-		u, err := url.Parse(in.DownloadURL)
-		if err != nil || u.Scheme != "https" || u.Host == "" || len(in.DownloadURL) > MaxURL {
-			return in, invalid("download URL must be an https:// link")
-		}
+	if in.ImageURL != "" && !validLink(in.ImageURL) {
+		return in, invalid("picture URL must be an https:// link")
+	}
+	if in.DownloadURL != "" && !validLink(in.DownloadURL) {
+		return in, invalid("download URL must be an https:// link")
 	}
 	if in.SHA256 != "" && !sha256Pattern.MatchString(in.SHA256) {
 		return in, invalid("SHA-256 must be 64 hex characters")
@@ -190,6 +199,9 @@ func normalise(in Input, publishing bool) (Input, error) {
 		}
 		if in.VersionCode <= 0 {
 			return in, invalid("an Android release needs its version code before it can be published")
+		}
+		if in.SHA256 == "" {
+			return in, invalid("an Android release needs the APK's SHA-256 before it can be published, so phones can check the download")
 		}
 	}
 	return in, nil
@@ -468,6 +480,7 @@ func apply(r *Release, in Input) {
 	r.Platform, r.Version = in.Platform, in.Version
 	r.Title, r.Description = in.Title, in.Description
 	r.Features = append([]string(nil), in.Features...)
+	r.ImageURL = in.ImageURL
 	r.Mandatory = in.Mandatory
 	r.DownloadURL, r.SHA256, r.Size, r.VersionCode = in.DownloadURL, in.SHA256, in.Size, in.VersionCode
 }
@@ -475,7 +488,7 @@ func apply(r *Release, in Input) {
 func inputOf(r *Release) Input {
 	return Input{
 		Platform: r.Platform, Version: r.Version, Title: r.Title, Description: r.Description,
-		Features: r.Features, Mandatory: r.Mandatory, DownloadURL: r.DownloadURL,
+		Features: r.Features, ImageURL: r.ImageURL, Mandatory: r.Mandatory, DownloadURL: r.DownloadURL,
 		SHA256: r.SHA256, Size: r.Size, VersionCode: r.VersionCode,
 	}
 }

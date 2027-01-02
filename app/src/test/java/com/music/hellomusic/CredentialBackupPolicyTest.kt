@@ -11,6 +11,11 @@ class CredentialBackupPolicyTest {
 
     /** Every credential or Keystore-bound store, and the party identity. */
     private val excluded = listOf(
+        "hellomusic_auth.xml",
+        "hellomusic_auth_plain.xml",
+        "hellomusic_sources.xml",
+        "hellomusic_sources_plain.xml",
+        "hellomusic_drive_backup.xml",
         "hellomusic_tester.xml",
         "hellomusic_tester_secure.xml",
         "hellomusic_addon_auth.xml",

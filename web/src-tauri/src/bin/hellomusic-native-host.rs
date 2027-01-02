@@ -10,8 +10,10 @@
 //! - `hellomusic-native-host.exe --self-test`
 
 use hellomusic_desktop_lib::protocol::{
-    is_valid_chrome_extension_id, named_pipe_name, now_epoch_ms, read_native_frame,
-    validate_v1_message, write_native_frame, HOST_VERSION, NATIVE_PROTOCOL_VERSION,
+    is_valid_chrome_extension_id, named_pipe_name, now_epoch_ms, read_bounded_line,
+    read_native_frame,
+    validate_v1_message, write_native_frame, HOST_VERSION, MAX_INBOUND_FRAME_BYTES,
+    NATIVE_PROTOCOL_VERSION,
 };
 use hellomusic_desktop_lib::registry::{ensure_native_host_registered, unregister_native_host};
 use serde_json::json;
@@ -20,7 +22,7 @@ use std::path::PathBuf;
 use std::process::Command;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
-use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
+use tokio::io::{AsyncWriteExt, BufReader};
 use tokio::sync::mpsc;
 
 fn verify_chrome_caller_arg(arg: &str) -> bool {
@@ -36,7 +38,11 @@ fn write_stdout_locked(stdout_lock: &Arc<Mutex<io::Stdout>>, msg: &serde_json::V
     let Ok(mut out) = stdout_lock.lock() else {
         return false;
     };
-    write_native_frame(&mut *out, msg).is_ok()
+    match write_native_frame(&mut *out, msg) {
+        Ok(()) => true,
+        // Too large for Chrome: this message is lost, the connection isn't.
+        Err(e) => e.kind() == io::ErrorKind::InvalidInput,
+    }
 }
 
 fn launch_sibling_desktop_app() -> Result<(), String> {
@@ -101,9 +107,16 @@ async fn run_native_messaging_bridge() {
     std::thread::spawn(move || {
         let stdin = io::stdin();
         let mut handle = stdin.lock();
-        while let Ok(Some(frame)) = read_native_frame(&mut handle) {
-            if stdin_tx.send(frame).is_err() {
-                break;
+        loop {
+            match read_native_frame(&mut handle) {
+                Ok(Some(frame)) => {
+                    if stdin_tx.send(frame).is_err() {
+                        break;
+                    }
+                }
+                // One oversized or malformed message; the next one is still readable.
+                Err(e) if e.kind() == io::ErrorKind::InvalidData => continue,
+                _ => break,
             }
         }
     });
@@ -116,15 +129,17 @@ async fn run_native_messaging_bridge() {
     let pipe_task = tokio::spawn(async move {
         #[cfg(windows)]
         {
+            use hellomusic_desktop_lib::pipe_security::server_is_same_user;
             use tokio::net::windows::named_pipe::ClientOptions;
 
             let pipe_name = named_pipe_name();
             let mut reported_disconnected = true;
 
             loop {
+                // Another account's program under the same name counts as no desktop app.
                 let client = match ClientOptions::new().open(&pipe_name) {
-                    Ok(c) => c,
-                    Err(_) => {
+                    Ok(c) if server_is_same_user(&c) => c,
+                    _ => {
                         if !reported_disconnected {
                             reported_disconnected = true;
                             pipe_flag.store(false, Ordering::SeqCst);
@@ -178,12 +193,23 @@ async fn run_native_messaging_bridge() {
                     continue;
                 }
 
-                let mut lines = BufReader::new(reader).lines();
+                let (line_tx, mut line_rx) = mpsc::channel::<String>(64);
+                // Its own task: select! would drop a line that is half read.
+                let read_task = tokio::spawn(async move {
+                    let mut reader = BufReader::new(reader);
+                    while let Ok(Some(line)) =
+                        read_bounded_line(&mut reader, MAX_INBOUND_FRAME_BYTES).await
+                    {
+                        if line_tx.send(line).await.is_err() {
+                            break;
+                        }
+                    }
+                });
                 loop {
                     tokio::select! {
-                        inbound = lines.next_line() => {
+                        inbound = line_rx.recv() => {
                             match inbound {
-                                Ok(Some(line)) => {
+                                Some(line) => {
                                     if line.trim().is_empty() {
                                         continue;
                                     }
@@ -195,7 +221,7 @@ async fn run_native_messaging_bridge() {
                                         }
                                     }
                                 }
-                                _ => {
+                                None => {
                                     // Pipe EOF: Desktop App closed or restarted.
                                     break;
                                 }
@@ -216,6 +242,7 @@ async fn run_native_messaging_bridge() {
                     }
                 }
 
+                read_task.abort();
                 pipe_flag.store(false, Ordering::SeqCst);
                 reported_disconnected = true;
                 let offline = json!({

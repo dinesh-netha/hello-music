@@ -136,6 +136,7 @@ object ListeningStats {
      */
     fun record(song: Song, playedMs: Long, countsAsPlay: Boolean) {
         if (!ready) return
+        if (com.music.hellomusic.data.intelligence.ListeningModeStore.privateListening.value) return
         if (playedMs <= 0 && !countsAsPlay) return
         if (song.videoId.isBlank()) return
         val now = System.currentTimeMillis()
@@ -418,6 +419,19 @@ object ListeningStats {
             summary.songs.firstOrNull { it.song.videoId == best }?.song
         }
         ReplayYearData(year, summary, dayMs, monthTops, busiestDaySong)
+    }
+
+    /**
+     * Every song listened to, its months added together: plays, minutes and
+     * when it was last on. What [summary] ranks, for a caller that needs the
+     * dates as well — see [com.music.hellomusic.data.mood.MoodMixes].
+     */
+    suspend fun tracks(): List<TrackEntry> = withContext(Dispatchers.IO) {
+        if (!ready) return@withContext emptyList()
+        flushAndAwait()
+        val merged = MergedBucket()
+        allMonths().forEach { month -> bucketsOf(month).forEach(merged::add) }
+        merged.tracks.values.toList()
     }
 
     /** This device's copy of [month], then imported history & other devices'. See [summary]. */

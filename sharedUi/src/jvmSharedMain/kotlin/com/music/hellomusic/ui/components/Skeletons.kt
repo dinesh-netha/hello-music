@@ -226,49 +226,26 @@ fun LazyListScope.feedMoreSkeleton() {
     item(key = "skeleton:more") { ShelfSkeleton() }
 }
 
-/**
- * The Library page's row of Replay cards while the listening history is still
- * being read — two cards at the real ones' 300dp width, credit-card ratio and
- * corner, so the row lands in place rather than pushing the shelves down.
- */
-@Composable
-fun ReplayCardRowSkeleton(modifier: Modifier = Modifier) {
-    LazyRow(
-        modifier = modifier.padding(vertical = 6.dp),
-        contentPadding = PaddingValues(horizontal = PAGE_GUTTER),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        userScrollEnabled = false,
-    ) {
-        items(2) {
-            ShimmerBox(
-                modifier = Modifier.width(300.dp).aspectRatio(1.586f),
-                shape = RoundedCornerShape(20.dp),
-            )
-        }
-    }
-}
-
-/** The signed-in library: saved collections, then the run of liked tracks. */
-fun LazyListScope.librarySkeleton() {
-    item(key = "skeleton:library:shelf") { ShelfSkeleton() }
-    item(key = "skeleton:library:header") { SectionHeaderSkeleton(index = 1) }
-    songListSkeleton(count = 7, keyPrefix = "skeleton:library:song")
-}
-
 /** The Play / Shuffle pair, which only appears once there is something to play. */
 @Composable
 private fun DetailActionsSkeleton(isArtist: Boolean) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            // Matches the real pair's inset, height and corner, so the header
+            // Matches the real row's inset, height and corner, so the header
             // above them doesn't shift when the track list lands.
             .padding(horizontal = PAGE_GUTTER + 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
+        horizontalArrangement = Arrangement.spacedBy(if (isArtist) 18.dp else 10.dp, Alignment.CenterHorizontally),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        ShimmerBox(Modifier.size(50.dp), CircleShape)
-        ShimmerBox(Modifier.width(130.dp).height(50.dp), CircleShape)
-        if (!isArtist) {
+        if (isArtist) {
+            // Shuffle • Play • Star
+            ShimmerBox(Modifier.size(50.dp), CircleShape)
+            ShimmerBox(Modifier.size(68.dp), CircleShape)
+            ShimmerBox(Modifier.size(50.dp), CircleShape)
+        } else {
+            ShimmerBox(Modifier.size(50.dp), CircleShape)
+            ShimmerBox(Modifier.width(130.dp).height(50.dp), CircleShape)
             ShimmerBox(Modifier.size(50.dp), CircleShape)
         }
     }

@@ -4,7 +4,9 @@ import {
   FALLBACK_CROSSFADE_SEC,
   LYRIC_BUFFER_SEC,
   MIN_AUTOMIX_DURATION_SEC,
+  TAIL_SILENCE_GUARD_SEC,
 } from './mixWindow';
+import { detectAudibleBounds } from '../analysis/energy';
 
 describe('computeMixWindow', () => {
   it('returns null when the real playing audio duration is unknown or invalid', () => {
@@ -73,5 +75,44 @@ describe('computeMixWindow', () => {
       desiredBlendSec: 8,
     });
     expect(result).toBeNull();
+  });
+
+  it('completes fallback crossfades before the 3-second trailing silence guard', () => {
+    const result = computeMixWindow({
+      actualDurationSec: 210,
+      outroStartSec: null,
+      lastLyricEndSec: null,
+      desiredBlendSec: FALLBACK_CROSSFADE_SEC,
+    });
+    expect(result).not.toBeNull();
+    expect(result!.endSec).toBeLessThanOrEqual(210 - TAIL_SILENCE_GUARD_SEC);
+    expect(result!.startSec).toBe(210 - TAIL_SILENCE_GUARD_SEC - FALLBACK_CROSSFADE_SEC);
+  });
+
+  it('ends the blend before detected audibleEndSec when trailing silence is longer than 3s', () => {
+    const result = computeMixWindow({
+      actualDurationSec: 200,
+      analysisDurationSec: 200,
+      audibleEndSec: 193.5,
+      desiredBlendSec: 8,
+    });
+    expect(result).not.toBeNull();
+    expect(result!.endSec).toBeLessThanOrEqual(193.5);
+    expect(result!.startSec).toBeCloseTo(185.5, 2);
+  });
+
+  it('detects audibleStartSec and audibleEndSec accurately across leading and trailing silence', () => {
+    const sr = 1000;
+    const totalSec = 30;
+    const samples = new Float32Array(sr * totalSec);
+    // 2.2s leading silence, audible music from 2.2s to 25.6s, then 4.4s trailing silence
+    for (let i = Math.round(2.2 * sr); i < Math.round(25.6 * sr); i++) {
+      samples[i] = Math.sin((2 * Math.PI * 220 * i) / sr) * 0.5;
+    }
+    const bounds = detectAudibleBounds(samples, sr);
+    expect(bounds.audibleStartSec).toBeGreaterThanOrEqual(2.1);
+    expect(bounds.audibleStartSec).toBeLessThanOrEqual(2.4);
+    expect(bounds.audibleEndSec).toBeGreaterThanOrEqual(25.4);
+    expect(bounds.audibleEndSec).toBeLessThanOrEqual(25.7);
   });
 });

@@ -56,6 +56,9 @@
           <label>What's new <span class="muted">(one per line)</span>
             <textarea id="features" rows="5" placeholder="High-resolution album artwork&#10;Improved lyrics synchronization"></textarea>
           </label>
+          <label>Picture URL <span class="muted">(https, optional: shown wide, 16:9, over What's new in the Android app)</span>
+            <input id="imageUrl" type="url" placeholder="https://…/whats-new.png" />
+          </label>
 
           <fieldset id="android-fields">
             <legend>Android APK</legend>
@@ -70,7 +73,7 @@
                 <input id="size" type="number" min="0" step="1" />
               </label>
             </div>
-            <label>SHA-256 <span class="muted">(optional, recommended: the app refuses a file that doesn't match)</span>
+            <label>SHA-256 <span class="muted">(needed to publish: the app refuses a file that doesn't match)</span>
               <input id="sha256" maxlength="64" pattern="[0-9a-fA-F]{64}" placeholder="64 hex characters" />
             </label>
           </fieldset>

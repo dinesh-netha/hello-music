@@ -60,7 +60,9 @@ private const val TOKEN_RETRY_MS = 500L
 
 /** Discord login may only navigate on Discord's own hosts. */
 internal fun isAllowedDiscordWebUrl(url: String?): Boolean {
-    val host = runCatching { java.net.URI(url ?: return false).host?.lowercase() }.getOrNull() ?: return false
+    val uri = runCatching { java.net.URI(url ?: return false) }.getOrNull() ?: return false
+    if (!uri.scheme.equals("https", ignoreCase = true)) return false
+    val host = uri.host?.lowercase() ?: return false
     return host == "discord.com" || host.endsWith(".discord.com") ||
         host == "discordapp.com" || host.endsWith(".discordapp.com")
 }

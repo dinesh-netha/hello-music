@@ -17,6 +17,7 @@ import com.music.hellomusic.ui.theme.HelloMusicTheme
 import com.music.hellomusic.ui.tv.TvApp
 import com.music.hellomusic.ui.tv.display.TvRefreshRateController
 import com.music.hellomusic.ui.tv.theme.HelloMusicTvTheme
+import com.music.hellomusic.ui.tv.theme.TvThemeColors
 
 /**
  * Dedicated TV Activity for Android TV, Google TV, and Fire TV devices.
@@ -40,7 +41,7 @@ class TvActivity : ComponentActivity() {
             HelloMusicTvTheme {
                 // The phone's Material theme too, so the components shared with
                 // it (lyrics, mood sleeves) are set in SF Pro on its type scale.
-                HelloMusicTheme(darkTheme = true) {
+                HelloMusicTheme(darkTheme = TvThemeColors.current.isDark) {
                     val mediaController = rememberMediaController()
                     val playerState = rememberPlayerState(mediaController)
 

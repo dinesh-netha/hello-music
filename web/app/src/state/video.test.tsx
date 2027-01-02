@@ -155,14 +155,19 @@ describe('Album-first video state & Convert to Video controls', () => {
     expect(toggleBtn?.getAttribute('aria-label')).toBe('Show Album Art');
     expect(toggleBtn?.textContent).toContain('Show Album Art');
 
-    // Open Lyrics alongside active video mode
+    // Open Lyrics alongside active video mode: Convert to Video/Show Album Art hides while Lyrics is open
     await act(async () => {
       (container.querySelector('button[aria-label="Lyrics"]') as HTMLButtonElement).click();
     });
     expect(container.querySelector('button[aria-label="Lyrics"]')?.getAttribute('aria-pressed')).toBe('true');
     expect(useVideo.getState().mode).toBe('video');
+    expect(container.querySelector('button[data-video-toggle]')).toBeNull();
 
-    // Click Show Album Art -> returns to album artwork mode while keeping Lyrics & playback intact
+    // Close Lyrics, then click Show Album Art -> returns to album artwork mode cleanly
+    await act(async () => {
+      (container.querySelector('button[aria-label="Lyrics"]') as HTMLButtonElement).click();
+    });
+    expect(container.querySelector('button[aria-label="Lyrics"]')?.getAttribute('aria-pressed')).toBe('false');
     await act(async () => {
       (container.querySelector('button[data-video-toggle]') as HTMLButtonElement).click();
     });

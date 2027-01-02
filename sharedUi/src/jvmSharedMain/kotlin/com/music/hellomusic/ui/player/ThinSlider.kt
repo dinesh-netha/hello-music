@@ -62,6 +62,7 @@ fun ThinSlider(
     onValueChange: (Float) -> Unit,
     modifier: Modifier = Modifier,
     onValueChangeFinished: (() -> Unit)? = null,
+    onLongPress: (() -> Unit)? = null,
     /**
      * Sends the same travelling sheen across the bar while a version swap is crossfading.
      * Kept separate from [loading]: a mix is playback feedback, not a wait state. An Automix
@@ -161,11 +162,53 @@ fun ThinSlider(
             // One gesture loop for both taps and drags. Two separate detectors
             // — a drag one plus a tap one — meant taps never landed: the drag
             // detector took the pointer and a tap has no drag to report.
-            .pointerInput(Unit) {
+            .pointerInput(onLongPress) {
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false)
+                    val downX = down.position.x
+                    val downY = down.position.y
+                    val slop = viewConfiguration.touchSlop
+                    var longPressed = false
+                    if (onLongPress != null) {
+                        val timedOut = withTimeoutOrNull(450L) {
+                            while (true) {
+                                val event = awaitPointerEvent()
+                                val pointer = event.changes.firstOrNull { it.id == down.id } ?: return@withTimeoutOrNull false
+                                if (!pointer.pressed) {
+                                    // Short tap: seek immediately to tap position.
+                                    dragging = true
+                                    onValueChange((downX / size.width).coerceIn(0f, 1f))
+                                    pointer.consume()
+                                    dragging = false
+                                    onValueChangeFinished?.invoke()
+                                    return@withTimeoutOrNull true
+                                }
+                                if (kotlin.math.abs(pointer.position.x - downX) > slop ||
+                                    kotlin.math.abs(pointer.position.y - downY) > slop
+                                ) {
+                                    return@withTimeoutOrNull false
+                                }
+                            }
+                        }
+                        if (timedOut == true) return@awaitEachGesture
+                        if (timedOut == null) {
+                            longPressed = true
+                            onLongPress()
+                        }
+                    }
+
+                    if (longPressed) {
+                        while (true) {
+                            val event = awaitPointerEvent()
+                            val pointer = event.changes.firstOrNull { it.id == down.id } ?: break
+                            pointer.consume()
+                            if (!pointer.pressed) break
+                        }
+                        return@awaitEachGesture
+                    }
+
                     dragging = true
-                    onValueChange((down.position.x / size.width).coerceIn(0f, 1f))
+                    onValueChange((downX / size.width).coerceIn(0f, 1f))
 
                     while (true) {
                         val event = awaitPointerEvent()

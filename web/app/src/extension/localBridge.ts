@@ -1,5 +1,5 @@
 import { BridgeCallError, type Bridge, type DetectedExtension } from '@hellomusic/shared/bridge';
-import { isTauriDesktop, tauriNativeBridge } from '@/desktop/tauriClient';
+import { desktopProxyBase, isTauriDesktop, tauriNativeBridge } from '@/desktop/tauriClient';
 
 /**
  * The page side of the local/desktop stand-in for the extension
@@ -8,11 +8,11 @@ import { isTauriDesktop, tauriNativeBridge } from '@/desktop/tauriClient';
  */
 
 function proxyPrefix(): string {
-  return isTauriDesktop() ? 'http://hmproxy.localhost/proxy/' : '/__proxy/';
+  return isTauriDesktop() ? `${desktopProxyBase()}proxy/` : '/__proxy/';
 }
 
 function bridgeEndpoint(): string {
-  return isTauriDesktop() ? 'http://hmproxy.localhost/bridge' : '/__bridge';
+  return isTauriDesktop() ? `${desktopProxyBase()}bridge` : '/__bridge';
 }
 
 function needsProxy(url: URL): boolean {
@@ -105,7 +105,7 @@ export async function detectLocalBridge(): Promise<DetectedExtension | null> {
     } catch {
       return {
         bridge: tauriNativeBridge,
-        info: { version: 'desktop-standalone', protocol: 1, browser: 'chromium', capabilities: ['yt', 'lyrics', 'addon'] },
+        info: { version: 'desktop-standalone', protocol: 1, browser: 'chromium', capabilities: ['yt', 'lyrics'] },
       };
     }
   }

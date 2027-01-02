@@ -5,6 +5,8 @@ export const LYRIC_BUFFER_SEC = 1.5;
 export const MIN_MIX_ROOM_SEC = 3;
 export const MIN_MIX_DURATION_SEC = 2;
 export const FALLBACK_CROSSFADE_SEC = 8;
+/** Default guard before track end so mixes complete before trailing ~3s of no music. */
+export const TAIL_SILENCE_GUARD_SEC = 3;
 
 export interface MixWindowInput {
   /** Real duration reported by the playing <audio> element, in seconds. */
@@ -13,6 +15,10 @@ export interface MixWindowInput {
   analysisDurationSec?: number | null;
   /** Detected outro start from energy analysis, if available. */
   outroStartSec?: number | null;
+  /** Detected end of audible music before trailing silence, if available. */
+  audibleEndSec?: number | null;
+  /** Minimum guard before track end when silence bounds aren't sharper (defaults to 3s). */
+  tailSilenceGuardSec?: number;
   /** End time (in seconds) of the last synced lyric line, if the song has synced lyrics. */
   lastLyricEndSec?: number | null;
   /** Desired crossfade/blend duration in seconds. */
@@ -43,6 +49,8 @@ export function computeMixWindow(input: MixWindowInput): SafeMixWindow | null {
     actualDurationSec,
     analysisDurationSec = null,
     outroStartSec = null,
+    audibleEndSec = null,
+    tailSilenceGuardSec = TAIL_SILENCE_GUARD_SEC,
     lastLyricEndSec = null,
     desiredBlendSec,
   } = input;
@@ -57,6 +65,13 @@ export function computeMixWindow(input: MixWindowInput): SafeMixWindow | null {
     }
   }
 
+  const guardEnd = Math.max(MIN_AUTOMIX_DURATION_SEC - TAIL_SILENCE_GUARD_SEC, actualDurationSec - Math.max(0, tailSilenceGuardSec));
+  const detectedAudibleEnd =
+    audibleEndSec !== null && Number.isFinite(audibleEndSec) && audibleEndSec > actualDurationSec - MAX_OUTRO_WINDOW_SEC
+      ? Math.min(actualDurationSec, audibleEndSec)
+      : actualDurationSec;
+  const effectiveEndSec = Math.min(guardEnd, detectedAudibleEnd);
+
   const outroFloor = Math.max(actualDurationSec - MAX_OUTRO_WINDOW_SEC, actualDurationSec * MIN_OUTRO_FRACTION);
   const lyricFloor =
     lastLyricEndSec !== null && Number.isFinite(lastLyricEndSec) && lastLyricEndSec > 0
@@ -68,15 +83,18 @@ export function computeMixWindow(input: MixWindowInput): SafeMixWindow | null {
     return null;
   }
 
+  const targetEndSec = Math.max(earliestAllowedSec + MIN_MIX_DURATION_SEC, effectiveEndSec);
+  const clampedEndSec = Math.min(actualDurationSec, targetEndSec);
+
   const clampedDesired = Math.max(MIN_MIX_DURATION_SEC, desiredBlendSec);
   const safeOutro =
     outroStartSec !== null && Number.isFinite(outroStartSec)
-      ? Math.min(actualDurationSec, Math.max(outroStartSec, earliestAllowedSec))
-      : actualDurationSec;
+      ? Math.min(clampedEndSec, Math.max(outroStartSec, earliestAllowedSec))
+      : clampedEndSec;
 
-  const maxStart = actualDurationSec - MIN_MIX_DURATION_SEC;
+  const maxStart = clampedEndSec - MIN_MIX_DURATION_SEC;
   const startSec = Math.min(maxStart, Math.max(earliestAllowedSec, safeOutro - clampedDesired));
-  const durationSec = Math.min(clampedDesired, actualDurationSec - startSec);
+  const durationSec = Math.min(clampedDesired, clampedEndSec - startSec);
   if (durationSec < MIN_MIX_DURATION_SEC) return null;
 
   return {

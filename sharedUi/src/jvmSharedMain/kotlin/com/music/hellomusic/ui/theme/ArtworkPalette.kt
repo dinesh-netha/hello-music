@@ -102,19 +102,28 @@ fun rememberArtworkPalette(
      */
     artPx: Int = CARD_ART_PX,
     keyColors: ArtworkKeyColors? = null,
+    /**
+     * True while the picture itself is not up yet, for a page whose colours
+     * must arrive with it and not before: the theme's own until then. Whoever
+     * puts the picture up has its colours read by then, with [readArtworkColors].
+     */
+    hold: Boolean = false,
 ): ArtworkPalette {
     val scheme = MaterialTheme.colorScheme
     val reduceAnimation by PlayerPlatform.host.settings.reduceAnimation.collectAsStateWithLifecycle()
     // Always asked, so the composable call is unconditional; handed nothing to
     // read when the colours are already in hand.
-    val decoded = rememberArtworkSeed(if (keyColors == null) imageUrl else null, artPx)
-    val seed = keyColors?.toSeed() ?: decoded
+    val decoded = rememberArtworkSeed(if (keyColors == null) imageUrl else null, artPx, hold)
+    val seed = if (hold) null else keyColors?.toSeed() ?: decoded
     // Whether the colours were there from the first frame. If they were, there
     // is nothing to crossfade *from* and animating would only put a delay in
     // front of a surface that could already be right.
-    val knownUpFront = remember(imageUrl) { decoded != null }
+    val knownUpFront = remember(imageUrl) { decoded != null && !hold }
 
-    val target = seed?.toPalette(dark) ?: ArtworkPalette(
+    val target = seed?.toPalette(dark) ?: if (hold && dark && scheme.background.luminance() >= 0.5f) {
+        // A page that is dark whatever the theme waits in the dark as well.
+        NeutralDark.copy(accent = scheme.primary)
+    } else ArtworkPalette(
         background = scheme.background,
         wash = scheme.background,
         elevated = scheme.surfaceVariant,
@@ -142,6 +151,25 @@ fun rememberArtworkPalette(
     )
 }
 
+private val NeutralDark = ArtworkPalette(
+    background = Color.Black,
+    wash = Color.Black,
+    elevated = Color(0xFF1C1C1E),
+    accent = Color.White,
+    onBackground = Color.White,
+    onBackgroundVariant = Color.White.copy(alpha = 0.6f),
+    divider = Color.White.copy(alpha = 0.12f),
+)
+
+/**
+ * Reads the colours of [picture], the artwork at [imageUrl], so that a palette
+ * of it has them the moment it is asked. Call it on the main thread.
+ */
+suspend fun readArtworkColors(imageUrl: String, picture: ImageBitmap) {
+    if (seedCache[imageUrl] != null) return
+    withContext(Dispatchers.Default) { seedOf(picture) }?.let { seedCache[imageUrl] = it }
+}
+
 /**
  * Reads top-band relative luminance from the cached palette decode.
  * Returns raw artwork luminance without applying top scrim calculations.
@@ -153,12 +181,13 @@ fun rememberArtworkTopBandLuminance(
 ): Float? = rememberArtworkSeed(imageUrl, artPx)?.topBandLuminance
 
 @Composable
-private fun rememberArtworkSeed(imageUrl: String?, artPx: Int): Seed? {
+private fun rememberArtworkSeed(imageUrl: String?, artPx: Int, hold: Boolean = false): Seed? {
     val context = LocalPlatformContext.current
-    var seed by remember(imageUrl) { mutableStateOf(imageUrl?.let(seedCache::get)) }
+    // Asked again as the hold ends: the colours were read meanwhile.
+    var seed by remember(imageUrl, hold) { mutableStateOf(imageUrl?.let(seedCache::get)) }
 
-    LaunchedEffect(imageUrl, artPx) {
-        if (imageUrl == null || seed != null) return@LaunchedEffect
+    LaunchedEffect(imageUrl, artPx, hold) {
+        if (hold || imageUrl == null || seed != null) return@LaunchedEffect
         val request = ImageRequest.Builder(context)
             .data(imageUrl.artworkAt(artPx))
             .size(PALETTE_PX)
@@ -191,7 +220,7 @@ private const val SEED_CACHE_ENTRIES = 128
 private const val PALETTE_PX = 128
 
 /** Short: this is a surface settling into its colour, not an effect in itself. */
-private const val TINT_FADE_MS = 260
+const val TINT_FADE_MS = 260
 
 /**
  * The raw artwork colours: what the page is mostly made of, its brightest

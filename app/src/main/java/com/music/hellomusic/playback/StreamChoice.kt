@@ -49,18 +49,30 @@ import java.util.concurrent.ConcurrentHashMap
  */
 object StreamChoice {
 
-    private class Choice(val stream: SourceStream, val at: Long, val substituted: Boolean)
+    private class Choice(
+        val stream: SourceStream,
+        val at: Long,
+        val substituted: Boolean,
+        val expiresAtEpochMs: Long? = extractUrlExpiryEpochMs(stream.url),
+    )
 
     private val chosen = ConcurrentHashMap<String, Choice>()
 
     /**
      * The stream already serving [videoId], or null if this is the first read
-     * for it — or the last one was long enough ago that its URL is no longer
-     * worth trusting.
+     * for it — or the last one was long enough ago (or close enough to its
+     * signed `expire=` timestamp) that its URL is no longer worth trusting.
      */
     fun of(videoId: String): SourceStream? {
         val choice = chosen[videoId] ?: return null
-        if (SystemClock.elapsedRealtime() - choice.at > TTL_MS) {
+        // A song that is playing keeps its copy for as long as the URL lives:
+        // letting the choice lapse mid-song could finish it from another file.
+        val expired = if (QualityLock.isPlaying(videoId)) {
+            choice.expiresAtEpochMs?.let { System.currentTimeMillis() >= it } == true
+        } else {
+            isChoiceExpired(choice)
+        }
+        if (expired) {
             chosen.remove(videoId)
             return null
         }
@@ -92,9 +104,10 @@ object StreamChoice {
             // pin, so a promise can outlive several other tracks' worth of
             // entries, and the blunt version became reachable.
             val now = SystemClock.elapsedRealtime()
-            chosen.entries.removeIf { now - it.value.at > TTL_MS }
+            val nowEpochMs = System.currentTimeMillis()
+            chosen.entries.removeIf { !QualityLock.isPlaying(it.key) && isExpired(it.value.at, it.value.expiresAtEpochMs, now, nowEpochMs) }
             if (chosen.size >= MAX_REMEMBERED) {
-                chosen.minByOrNull { it.value.at }?.let { chosen.remove(it.key) }
+                chosen.entries.filterNot { QualityLock.isPlaying(it.key) }.minByOrNull { it.value.at }?.let { chosen.remove(it.key) }
             }
         }
         chosen[videoId] = Choice(stream, SystemClock.elapsedRealtime(), substituted)
@@ -191,6 +204,32 @@ object StreamChoice {
 
     /** Long enough to outlast any one play, far short of any signed URL's life. */
     private const val TTL_MS = 15 * 60 * 1000L
+
+    /** Refresh preloaded signed URLs at least 90s before their explicit `expire=` epoch. */
+    internal const val EXPIRY_SAFETY_MARGIN_MS = 90_000L
+
+    private val EXPIRE_PARAM_REGEX = Regex("""[?&]expire=(\d{10,13})(?:[&#]|$)""")
+
+    internal fun extractUrlExpiryEpochMs(url: String): Long? {
+        val raw = EXPIRE_PARAM_REGEX.find(url)?.groupValues?.getOrNull(1)?.toLongOrNull() ?: return null
+        return when {
+            raw >= 1_000_000_000_000L -> raw
+            raw >= 1_000_000_000L -> raw * 1_000L
+            else -> null
+        }
+    }
+
+    internal fun isExpired(
+        atElapsedMs: Long,
+        expiresAtEpochMs: Long?,
+        nowElapsedMs: Long = SystemClock.elapsedRealtime(),
+        nowEpochMs: Long = System.currentTimeMillis(),
+    ): Boolean =
+        nowElapsedMs - atElapsedMs > TTL_MS ||
+            (expiresAtEpochMs != null && nowEpochMs + EXPIRY_SAFETY_MARGIN_MS >= expiresAtEpochMs)
+
+    private fun isChoiceExpired(choice: Choice): Boolean =
+        isExpired(choice.at, choice.expiresAtEpochMs)
 
     /**
      * How long a track stays off substitution after one broke it.

@@ -1,5 +1,19 @@
 package com.music.hellomusic.ui.tv.screens
 
+import android.Manifest
+import android.app.Activity
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Bundle
+import android.speech.RecognitionListener
+import android.speech.RecognizerIntent
+import android.speech.SpeechRecognizer
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -11,29 +25,38 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Mic
+import androidx.compose.material.icons.rounded.MicOff
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.media3.session.MediaController
+import androidx.core.content.ContextCompat
 import com.music.hellomusic.data.model.BrowseItem
 import com.music.hellomusic.data.model.BrowseType
 import com.music.hellomusic.data.model.EntityType
@@ -42,8 +65,8 @@ import com.music.hellomusic.data.model.SearchHistoryEntity
 import com.music.hellomusic.data.model.SearchResult
 import com.music.hellomusic.data.model.Song
 import com.music.hellomusic.data.model.UiState
-import com.music.hellomusic.playback.playSongs
 import com.music.hellomusic.ui.MainViewModel
+import com.music.hellomusic.ui.tv.LocalTvActions
 import com.music.hellomusic.ui.tv.components.TvActivityIndicator
 import com.music.hellomusic.ui.tv.components.TvButton
 import com.music.hellomusic.ui.tv.components.TvChromeScrollEffect
@@ -56,24 +79,23 @@ import com.music.hellomusic.ui.tv.components.TvShelf
 import com.music.hellomusic.ui.tv.components.TvShelfTitle
 import com.music.hellomusic.ui.tv.components.TvSongRow
 import com.music.hellomusic.ui.tv.components.TvTextField
-import com.music.hellomusic.ui.tv.dialogs.TvSongMenu
+import com.music.hellomusic.ui.tv.focus.tvClick
+import com.music.hellomusic.ui.tv.focus.tvLift
 import com.music.hellomusic.ui.tv.theme.TvDimensions
-import kotlinx.coroutines.launch
+import com.music.hellomusic.ui.tv.theme.TvGlass
 
 private val SearchFilters = listOf(
     SearchFilter.ALL,
     SearchFilter.SONGS,
     SearchFilter.ALBUMS,
     SearchFilter.ARTISTS,
+    SearchFilter.VIDEOS,
     SearchFilter.PLAYLISTS,
 )
 
 @Composable
 fun TvSearchScreen(
     viewModel: MainViewModel,
-    mediaController: MediaController?,
-    onNavigateToDetail: (browseId: String, title: String, subtitle: String, thumbnailUrl: String?, type: BrowseType) -> Unit,
-    onNavigateToNowPlaying: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val query by viewModel.query.collectAsState()
@@ -83,15 +105,117 @@ fun TvSearchScreen(
     val suggestions by viewModel.suggestions.collectAsState()
     val loadingMore by viewModel.searchLoadingMore.collectAsState()
     val keyboard = LocalSoftwareKeyboardController.current
-    val scope = rememberCoroutineScope()
-    var menuSong by remember { mutableStateOf<Song?>(null) }
+    val context = LocalContext.current
+    val actions = LocalTvActions.current
+
+    var isListening by remember { mutableStateOf(false) }
+    val speechRecognizer = remember(context) {
+        if (SpeechRecognizer.isRecognitionAvailable(context)) {
+            SpeechRecognizer.createSpeechRecognizer(context)
+        } else {
+            null
+        }
+    }
+
+    DisposableEffect(speechRecognizer) {
+        if (speechRecognizer != null) {
+            speechRecognizer.setRecognitionListener(object : RecognitionListener {
+                override fun onReadyForSpeech(params: Bundle?) { isListening = true }
+                override fun onBeginningOfSpeech() {}
+                override fun onRmsChanged(rmsdB: Float) {}
+                override fun onBufferReceived(buffer: ByteArray?) {}
+                override fun onEndOfSpeech() { isListening = false }
+                override fun onError(error: Int) { isListening = false }
+                override fun onPartialResults(partialResults: Bundle?) {
+                    val partial = partialResults
+                        ?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
+                        ?.firstOrNull()
+                        ?.trim()
+                        .orEmpty()
+                    if (partial.isNotEmpty()) {
+                        viewModel.onQueryChange(partial)
+                    }
+                }
+                override fun onResults(results: Bundle?) {
+                    isListening = false
+                    val spoken = results
+                        ?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
+                        ?.firstOrNull()
+                        ?.trim()
+                        .orEmpty()
+                    if (spoken.isNotEmpty()) {
+                        keyboard?.hide()
+                        viewModel.onQueryChange(spoken)
+                        viewModel.submitSearch()
+                    }
+                }
+                override fun onEvent(eventType: Int, params: Bundle?) {}
+            })
+        }
+        onDispose {
+            runCatching { speechRecognizer?.destroy() }
+        }
+    }
+
+    val voiceFallbackLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult(),
+    ) { result ->
+        isListening = false
+        if (result.resultCode == Activity.RESULT_OK) {
+            val spoken = result.data
+                ?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)
+                ?.firstOrNull()
+                ?.trim()
+                .orEmpty()
+            if (spoken.isNotEmpty()) {
+                keyboard?.hide()
+                viewModel.onQueryChange(spoken)
+                viewModel.submitSearch()
+            }
+        }
+    }
+
+    val startVoiceSearch = {
+        keyboard?.hide()
+        if (isListening) {
+            runCatching { speechRecognizer?.stopListening() }
+            isListening = false
+        } else if (speechRecognizer != null) {
+            val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+                putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
+            }
+            isListening = true
+            runCatching { speechRecognizer.startListening(intent) }.onFailure {
+                isListening = false
+            }
+        } else {
+            val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                putExtra(RecognizerIntent.EXTRA_PROMPT, "Speak a song, artist, or album")
+            }
+            runCatching { voiceFallbackLauncher.launch(intent) }.onFailure {
+                Toast.makeText(context, "Voice search is not available on this TV", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
+    val micPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        if (granted) {
+            startVoiceSearch()
+        } else {
+            Toast.makeText(context, "Microphone permission is needed for voice search", Toast.LENGTH_SHORT).show()
+        }
+    }
 
     val listState = rememberLazyListState()
     TvChromeScrollEffect(listState)
 
     val playSong: (Song) -> Unit = { song ->
-        scope.launch { mediaController?.playSongs(listOf(song), 0) }
-        onNavigateToNowPlaying()
+        if (song.isVideo && filter == SearchFilter.VIDEOS) actions.playVideo(song) else actions.play(listOf(song))
     }
     // Whatever is played or opened from here is remembered, as the phone does,
     // so it shows under Recent Searches next time.
@@ -122,7 +246,7 @@ fun TvSearchScreen(
                 },
             ),
         )
-        onNavigateToDetail(item.browseId, item.title, item.subtitle, item.thumbnailUrl, item.type)
+        actions.openDetail(item.browseId, item.title, item.subtitle, item.thumbnailUrl)
     }
 
     val results = (resultsState as? UiState.Success)?.data
@@ -145,21 +269,68 @@ fun TvSearchScreen(
     ) {
         item(key = "field") {
             Column(
-                modifier = Modifier.padding(horizontal = TvDimensions.SafeMarginHorizontal),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = TvDimensions.SafeMarginHorizontal),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                TvTextField(
-                    value = query,
-                    onValueChange = viewModel::onQueryChange,
-                    placeholder = "Artists, Songs, Albums and More",
-                    leadingIcon = Icons.Rounded.Search,
-                    imeAction = ImeAction.Search,
-                    onImeAction = {
-                        keyboard?.hide()
-                        viewModel.submitSearch()
-                    },
-                    modifier = Modifier.widthIn(max = 576.dp),
-                )
+                Box(
+                    modifier = Modifier.widthIn(max = 576.dp).fillMaxWidth(),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    TvTextField(
+                        value = query,
+                        onValueChange = viewModel::onQueryChange,
+                        placeholder = if (isListening) "Listening… speak a song or artist" else "Artists, Songs, Albums and More",
+                        leadingIcon = Icons.Rounded.Search,
+                        imeAction = ImeAction.Search,
+                        onImeAction = {
+                            keyboard?.hide()
+                            viewModel.submitSearch()
+                        },
+                        trailingPadding = 40.dp,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    val micInteraction = remember { MutableInteractionSource() }
+                    val micFocused by micInteraction.collectIsFocusedAsState()
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.CenterEnd)
+                            .padding(end = 6.dp)
+                            .size(32.dp)
+                            .tvLift(micInteraction, CircleShape, focusedScale = 1.15f, elevation = 8.dp)
+                            .tvClick(micInteraction) {
+                                val hasMic = ContextCompat.checkSelfPermission(
+                                    context,
+                                    Manifest.permission.RECORD_AUDIO,
+                                ) == PackageManager.PERMISSION_GRANTED
+                                if (hasMic || speechRecognizer == null) {
+                                    startVoiceSearch()
+                                } else {
+                                    micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                                }
+                            }
+                            .semantics { contentDescription = if (isListening) "Stop voice search" else "Voice search" }
+                            .background(
+                                when {
+                                    isListening -> Color(0xFFFA233B)
+                                    micFocused -> TvGlass.Platter
+                                    else -> TvGlass.Fill
+                                },
+                                CircleShape,
+                            ),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = if (isListening) Icons.Rounded.MicOff else Icons.Rounded.Mic,
+                            contentDescription = null,
+                            tint = when {
+                                isListening -> Color.White
+                                micFocused -> TvGlass.OnPlatter
+                                else -> TvGlass.OnFill
+                            },
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
+                }
                 if (resultsState != null) {
                     Spacer(modifier = Modifier.height(14.dp))
                     TvSegmented(
@@ -200,7 +371,7 @@ fun TvSearchScreen(
                             else -> BrowseType.OTHER
                         }
                         when {
-                            type != null -> onNavigateToDetail(entity.id, entity.title, entity.subtitle, entity.artworkUrl, type)
+                            type != null -> actions.openDetail(entity.id, entity.title, entity.subtitle, entity.artworkUrl)
                             // A typed query with nothing behind it: run it again.
                             entity.id.startsWith("q:") || entity.id.isBlank() -> viewModel.searchFor(entity.title)
                             else -> playSong(
@@ -233,28 +404,15 @@ fun TvSearchScreen(
                     )
                 }
             } else if (filter == SearchFilter.ALL) {
-                groupedResults(deduped, playResult, openBrowse, onSongMenu = { menuSong = it })
+                groupedResults(deduped, playResult, openBrowse, onSongMenu = actions::songMenu)
+            } else if (filter == SearchFilter.VIDEOS) {
+                videoGrid(deduped.mapNotNull { it.song() }, playResult, actions::songMenu)
+                if (loadingMore) loadingRow()
             } else {
-                filteredResults(deduped, playResult, openBrowse, onSongMenu = { menuSong = it })
-                if (loadingMore) {
-                    item(key = "more") {
-                        Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
-                            TvActivityIndicator()
-                        }
-                    }
-                }
+                filteredResults(deduped, playResult, openBrowse, onSongMenu = actions::songMenu)
+                if (loadingMore) loadingRow()
             }
         }
-    }
-
-    menuSong?.let { song ->
-        TvSongMenu(
-            song = song,
-            viewModel = viewModel,
-            mediaController = mediaController,
-            onNavigateToDetail = onNavigateToDetail,
-            onDismiss = { menuSong = null },
-        )
     }
 }
 
@@ -352,7 +510,7 @@ private fun LazyListScope.groupedResults(
                         subtitle = if (type == BrowseType.ARTIST) null else item.subtitle,
                         artworkUrl = item.thumbnailUrl,
                         circle = type == BrowseType.ARTIST,
-                        width = if (type == BrowseType.ARTIST) 120.dp else 131.dp,
+                        width = TvDimensions.CardWidth,
                         onClick = { onOpen(item) },
                     )
                 }
@@ -389,6 +547,38 @@ private fun LazyListScope.filteredResults(
         }
     }
 }
+
+private fun LazyListScope.loadingRow() {
+    item(key = "more") {
+        Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) { TvActivityIndicator() }
+    }
+}
+
+/** Videos three across, in the shape they were made. */
+private fun LazyListScope.videoGrid(videos: List<Song>, onPlay: (Song) -> Unit, onSongMenu: (Song) -> Unit) {
+    items(videos.chunked(VideoColumns), key = { row -> "vrow:${row.first().videoId}" }) { row ->
+        Row(
+            modifier = Modifier.padding(horizontal = TvDimensions.SafeMarginHorizontal, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(TvDimensions.CardSpacing),
+        ) {
+            row.forEach { video ->
+                TvLockup(
+                    title = video.title,
+                    subtitle = video.artist,
+                    artworkUrl = video.thumbnailUrl,
+                    width = Dp.Unspecified,
+                    aspectRatio = 16f / 9f,
+                    onClick = { onPlay(video) },
+                    onLongClick = { onSongMenu(video) },
+                    modifier = Modifier.weight(1f),
+                )
+            }
+            repeat(VideoColumns - row.size) { Spacer(Modifier.weight(1f)) }
+        }
+    }
+}
+
+private const val VideoColumns = 3
 
 private fun LazyListScope.songGrid(
     songs: List<Song>,
@@ -428,7 +618,7 @@ private fun ResultLockup(
             title = song.title,
             subtitle = song.artist,
             artworkUrl = song.thumbnailUrl,
-            width = 131.dp,
+            width = TvDimensions.CardWidth,
             onClick = { onPlaySong(song) },
             onLongClick = { onSongMenu(song) },
         )
@@ -439,7 +629,7 @@ private fun ResultLockup(
             subtitle = if (item.type == BrowseType.ARTIST) null else item.subtitle,
             artworkUrl = item.thumbnailUrl,
             circle = item.type == BrowseType.ARTIST,
-            width = if (item.type == BrowseType.ARTIST) 120.dp else 131.dp,
+            width = TvDimensions.CardWidth,
             onClick = { onOpen(item) },
         )
     }

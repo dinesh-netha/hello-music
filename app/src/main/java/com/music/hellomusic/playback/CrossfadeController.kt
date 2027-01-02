@@ -1067,7 +1067,12 @@ class CrossfadeController(
         }
 
         val duration = player.duration
-        if (duration == C.TIME_UNSET || duration <= 0L) return
+        if (duration == C.TIME_UNSET || duration <= 0L) {
+            // Start fetching/analyzing current + next track immediately from second 0
+            // without waiting for ExoPlayer to resolve the current track's duration.
+            if (AppSettings.smartFadeEnabled.value) requestAnalysisAround(player, 0L)
+            return
+        }
 
         // Repeating one track would crossfade it into itself, so nothing is
         // armed and no window is marked — but the queue behind the loop has not

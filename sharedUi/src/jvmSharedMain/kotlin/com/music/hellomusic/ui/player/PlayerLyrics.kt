@@ -51,6 +51,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Language
+import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.Translate
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -535,23 +536,27 @@ private data class TranslationParticle(
 )
 
 /**
- * Source/status caption, with the provider chooser hung off the caption itself.
+ * Status caption, with the provider chooser hung off the caption itself.
  *
- * The provider's name is the one line here that names something the reader can
- * act on — it is a choice, not a fact — so it is the line that opens the
- * chooser, underlined the way the other actions are.
- *
- * The link is absent where it has nothing to open: a line that only says the
- * lookup is still running is a fact, and one that says there are no lyrics is a
- * finding rather than a choice.
+ * A blank [status] keeps the line's height, so the controls around it don't
+ * move as messages come and go, but draws nothing and takes no taps.
  */
 @Composable
 internal fun LyricsStatusWithChange(
     status: String,
-    /** Present when [status] names something the reader can switch away from. */
+    /** Opens the provider chooser; ignored while [status] is blank. */
     onStatusClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
+    if (status.isBlank()) {
+        Text(
+            text = "\u00A0",
+            style = MaterialTheme.typography.titleMedium,
+            maxLines = 1,
+            modifier = modifier,
+        )
+        return
+    }
     val haptics = rememberHaptics()
     Row(
         modifier = modifier.additiveChrome(LocalPlayerChrome.current),
@@ -1537,6 +1542,104 @@ internal fun TranslationToggleButton(
     }
 }
 
+/** Hello Karaoke toggle placed immediately to the left of [TranslationToggleButton]. */
+@Composable
+internal fun KaraokeToggleButton(
+    active: Boolean,
+    enabled: Boolean,
+    onClick: () -> Unit,
+) {
+    val chrome = LocalPlayerChrome.current
+    val tint = when {
+        !enabled -> chromeWhite(0.42f)
+        active -> Color.White.copy(alpha = if (chrome) CHROME_FULL_ALPHA else 1f)
+        else -> chromeWhite(0.78f)
+    }
+    val discAlpha by animateFloatAsState(
+        targetValue = if (active) 0.34f else 0.18f,
+        label = "karaokeDisc",
+    )
+    Box(
+        modifier = Modifier
+            .size(34.dp)
+            .clip(CircleShape)
+            .additiveChrome(chrome)
+            .background(Color.White.copy(alpha = discAlpha))
+            .clickable(
+                enabled = enabled,
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = onClick,
+            ),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            imageVector = Icons.Rounded.Mic,
+            contentDescription = "Hello Karaoke",
+            tint = tint,
+            modifier = Modifier.size(19.dp),
+        )
+    }
+}
+
+/**
+ * Compact frosted-glass Karaoke control strip shown at the bottom-center of
+ * Lyrics mode when Hello Karaoke is active: vocal reduction, verse loop, and speed.
+ */
+@Composable
+internal fun KaraokeControlBar(
+    vocalReduction: Boolean,
+    verseLoopActive: Boolean,
+    speed: Float,
+    onToggleVocalReduction: () -> Unit,
+    onToggleVerseLoop: () -> Unit,
+    onCycleSpeed: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val speedLabel = when {
+        kotlin.math.abs(speed - 1.0f) < 0.01f -> "1x"
+        else -> "${speed}x"
+    }
+    Row(
+        modifier = modifier
+            .clip(CircleShape)
+            .background(Color.White.copy(alpha = 0.20f))
+            .padding(horizontal = 6.dp, vertical = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        KaraokeMiniPill(label = "Vocals -", active = vocalReduction, onClick = onToggleVocalReduction)
+        KaraokeMiniPill(label = "Loop", active = verseLoopActive, onClick = onToggleVerseLoop)
+        KaraokeMiniPill(label = speedLabel, active = kotlin.math.abs(speed - 1.0f) >= 0.01f, onClick = onCycleSpeed)
+    }
+}
+
+@Composable
+private fun KaraokeMiniPill(
+    label: String,
+    active: Boolean,
+    onClick: () -> Unit,
+) {
+    Box(
+        modifier = Modifier
+            .clip(CircleShape)
+            .background(if (active) Color.White.copy(alpha = 0.34f) else Color.Transparent)
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = onClick,
+            )
+            .padding(horizontal = 8.dp, vertical = 4.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = if (active) Color.White else Color.White.copy(alpha = 0.80f),
+        )
+    }
+}
+
 /** The left-hand companion to [TranslationToggleButton], producing Latin script. */
 @Composable
 internal fun RomanizationToggleButton(
@@ -1826,6 +1929,12 @@ internal fun LyricsPanel(
      * read from its top edge leaves most of the screen below the words.
      */
     centerFocus: Boolean = false,
+    /**
+     * Where the sung line sits from the panel's top, where the lyrics are
+     * not centred. Null for the player's own spacing. The lock screen sets it
+     * to clear the deep fade it lays over the panel's top.
+     */
+    focusTop: Dp? = null,
     modifier: Modifier = Modifier,
 ) {
     val lines = remember(lines) { lines.withSynthesizedWordTimings() }
@@ -2099,7 +2208,7 @@ internal fun LyricsPanel(
             top = if (centered) {
                 with(LocalDensity.current) { viewportHeight.toDp() } * 0.5f
             } else {
-                40.dp - GLOW_ROOM
+                (focusTop ?: 40.dp) - GLOW_ROOM
             },
             bottom = with(LocalDensity.current) { viewportHeight.toDp() } * 0.8f,
             start = PLAYER_GUTTER - GLOW_ROOM,
@@ -3301,8 +3410,8 @@ internal fun rememberLyricsTranslation(
             }
         }
     }
-    // The one line that sits above the scrubber while the lyrics are open: which
-    // of the providers the timings came from, or what the translation is doing.
+    // The one line that sits above the scrubber while the lyrics are open: what
+    // the lookup or the translation is doing, and blank once lyrics are showing.
     // Worked out once for both layouts — the portrait player puts it over its
     // half-player, the landscape one under its lyric column — so the two can
     // never disagree about what it says.
@@ -3319,7 +3428,8 @@ internal fun rememberLyricsTranslation(
             stringResource(Res.string.lyrics_already_in_language, translationLanguageName)
         romanizationState is LyricsTranslationUiState.SameLanguage ->
             stringResource(Res.string.lyrics_already_romanized)
-        lyricsSource != null -> stringResource(Res.string.lyrics_by, lyricsSource.label)
+        // Found lyrics speak for themselves: the provider is not credited here.
+        lyricsSource != null -> ""
         lyricsUnavailable -> stringResource(Res.string.no_lyrics_found)
         lyrics.isNullOrEmpty() -> loadingText
         else -> stringResource(Res.string.lyrics_saved_with_download)

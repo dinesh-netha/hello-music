@@ -4,7 +4,12 @@
 import type { TrackAnalysis } from '../analysis/types';
 import type { Deck } from './deck';
 import { gridOf, phraseAtOrBefore, phraseAtOrAfter, downbeatAtOrAfter, BEATS_PER_BAR } from './grid';
-import { computeMixWindow, FALLBACK_CROSSFADE_SEC } from './mixWindow';
+import {
+  computeMixWindow,
+  FALLBACK_CROSSFADE_SEC,
+  MIN_MIX_DURATION_SEC,
+  TAIL_SILENCE_GUARD_SEC,
+} from './mixWindow';
 
 export interface TransitionRequest {
   from: Deck;
@@ -126,6 +131,10 @@ export function scheduleTransition(req: TransitionRequest): TransitionPlan {
   const fromPos = from.expectedTrackTime ?? 0;
   const actualDur = req.actualDurationSec ?? from.durationSec;
   const safeDuration = Number.isFinite(actualDur) && actualDur > 0 ? actualDur : fromAnalysis.durationSec;
+  const effectiveEnd = Math.min(
+    Math.max(MIN_MIX_DURATION_SEC, safeDuration - TAIL_SILENCE_GUARD_SEC),
+    fromAnalysis.audibleEndSec ?? safeDuration,
+  );
   if (forceNow) {
     const earliestTrack = from.timeline.trackTimeAt(earliest) ?? fromPos;
     mixOutTrackTime = downbeatAtOrAfter(fromGrid, earliestTrack);
@@ -135,6 +144,7 @@ export function scheduleTransition(req: TransitionRequest): TransitionPlan {
       actualDurationSec: safeDuration,
       analysisDurationSec: fromAnalysis.durationSec,
       outroStartSec: fromAnalysis.outroStartSec,
+      audibleEndSec: fromAnalysis.audibleEndSec ?? null,
       lastLyricEndSec: req.lastLyricEndSec ?? null,
       desiredBlendSec: blendInputSec,
     });
@@ -145,7 +155,7 @@ export function scheduleTransition(req: TransitionRequest): TransitionPlan {
     mixOutTrackTime = phraseTarget >= safeWindow.earliestAllowedSec
       ? phraseTarget
       : phraseAtOrAfter(fromGrid, safeWindow.earliestAllowedSec);
-    const latestStart = safeDuration - blendInputSec - fromGrid.barSec;
+    const latestStart = effectiveEnd - blendInputSec;
     if (latestStart >= safeWindow.earliestAllowedSec) {
       const latestPhrase = phraseAtOrBefore(fromGrid, latestStart);
       if (latestPhrase >= safeWindow.earliestAllowedSec) {
@@ -165,10 +175,12 @@ export function scheduleTransition(req: TransitionRequest): TransitionPlan {
   }
 
   // --- incoming mix-in point (track time) ---
-  const introEnd = toAnalysis.introEndSec ?? 0;
-  const fullEnergyPhrase = phraseAtOrAfter(toGrid, Math.max(introEnd, toGrid.downbeatSec));
+  const audibleStart = toAnalysis.audibleStartSec ?? 0;
+  const introEnd = Math.max(audibleStart, toAnalysis.introEndSec ?? 0);
+  const minIncomingStart = Math.max(toGrid.downbeatSec, audibleStart);
+  const fullEnergyPhrase = phraseAtOrAfter(toGrid, Math.max(introEnd, minIncomingStart));
   let mixInTrackTime = fullEnergyPhrase - durationSec * rate;
-  if (mixInTrackTime < toGrid.downbeatSec) mixInTrackTime = toGrid.downbeatSec;
+  if (mixInTrackTime < minIncomingStart) mixInTrackTime = downbeatAtOrAfter(toGrid, minIncomingStart);
 
   // --- schedule transport ---
   to.playAt({ ctxTime: t0, trackTime: mixInTrackTime, rate });
@@ -264,6 +276,10 @@ function scheduleFilterMix(
   const fromPos = from.expectedTrackTime ?? 0;
   const actualDur = req.actualDurationSec ?? from.durationSec;
   const safeDuration = Number.isFinite(actualDur) && actualDur > 0 ? actualDur : fromAnalysis.durationSec;
+  const effectiveEnd = Math.min(
+    Math.max(MIN_MIX_DURATION_SEC, safeDuration - TAIL_SILENCE_GUARD_SEC),
+    fromAnalysis.audibleEndSec ?? safeDuration,
+  );
   let mixOutTrackTime: number;
   if (forceNow) {
     mixOutTrackTime = downbeatAtOrAfter(fromGrid, from.timeline.trackTimeAt(earliest) ?? fromPos);
@@ -272,6 +288,7 @@ function scheduleFilterMix(
       actualDurationSec: safeDuration,
       analysisDurationSec: fromAnalysis.durationSec,
       outroStartSec: fromAnalysis.outroStartSec,
+      audibleEndSec: fromAnalysis.audibleEndSec ?? null,
       lastLyricEndSec: req.lastLyricEndSec ?? null,
       desiredBlendSec: blendInputSec,
     });
@@ -293,16 +310,19 @@ function scheduleFilterMix(
     if (t0 === null) return scheduleFallback(req, earliest, reason);
   }
 
-  // never past the outgoing track's end: shorten to the bars that still fit
-  const room = safeDuration - 0.3 - mixOutTrackTime;
+  // finish before the outgoing track's silent tail: shorten to the bars that fit before effectiveEnd
+  const room = Math.max(fromGrid.barSec, effectiveEnd - mixOutTrackTime);
   if (blendInputSec > room) {
     bars = Math.max(1, Math.floor(room / fromGrid.barSec));
     durationSec = bars * barOutSec;
     blendInputSec = durationSec * outRate;
   }
 
-  // the incoming track from its first downbeat (its intro is what a filter mix is for)
-  const mixInTrackTime = toGrid ? toGrid.downbeatSec : Math.min(toAnalysis.introEndSec ?? 0, 1);
+  // start incoming track at its first audible downbeat (skipping leading silence without skipping the intro)
+  const audibleStart = toAnalysis.audibleStartSec ?? 0;
+  const mixInTrackTime = toGrid
+    ? downbeatAtOrAfter(toGrid, Math.max(toGrid.downbeatSec, audibleStart))
+    : audibleStart;
   to.playAt({ ctxTime: t0, trackTime: mixInTrackTime, rate: 1 });
   from.pauseAt(t0 + durationSec + 0.05);
   applyEqualPowerCross(from.gain.gain, to.gain.gain, t0, durationSec);
@@ -341,13 +361,57 @@ const FILTER_HP_END_HZ = 1800;
 /** Where the incoming low-pass starts: kick and bass only, the rest arriving as it opens. */
 const FILTER_LP_START_HZ = 350;
 
-/** No usable grid: plain equal-power volume fade, no beatmatch, no EQ moves. */
+/** No usable grid: plain equal-power volume fade ending before the silent tail. */
 function scheduleFallback(req: TransitionRequest, earliest: number, reason: string | null = null): TransitionPlan {
-  const { from, to, toAnalysis } = req;
+  const { from, to, fromAnalysis, toAnalysis, forceNow } = req;
   const ctx = from.ctx;
-  const durationSec = FALLBACK_CROSSFADE_SEC;
-  const t0 = earliest;
-  const mixInTrackTime = toAnalysis.introEndSec ?? 0;
+  const now = ctx.currentTime;
+  const fromPos = from.expectedTrackTime ?? from.reportedTrackTime ?? 0;
+  const actualDur = req.actualDurationSec ?? from.durationSec;
+  const safeDuration = Number.isFinite(actualDur) && actualDur > 0 ? actualDur : fromAnalysis.durationSec;
+  const effectiveEnd =
+    Number.isFinite(safeDuration) && safeDuration > TAIL_SILENCE_GUARD_SEC + MIN_MIX_DURATION_SEC
+      ? Math.min(safeDuration - TAIL_SILENCE_GUARD_SEC, fromAnalysis.audibleEndSec ?? safeDuration)
+      : safeDuration;
+
+  let mixOutTrackTime = fromPos;
+  let t0 = earliest;
+  let durationSec = FALLBACK_CROSSFADE_SEC;
+
+  if (!forceNow && Number.isFinite(safeDuration) && safeDuration > 0) {
+    const safeWindow = computeMixWindow({
+      actualDurationSec: safeDuration,
+      analysisDurationSec: fromAnalysis.durationSec,
+      outroStartSec: fromAnalysis.outroStartSec,
+      audibleEndSec: fromAnalysis.audibleEndSec ?? null,
+      lastLyricEndSec: req.lastLyricEndSec ?? null,
+      desiredBlendSec: FALLBACK_CROSSFADE_SEC,
+    });
+    if (safeWindow) {
+      mixOutTrackTime = Math.max(fromPos, safeWindow.startSec);
+      const scheduledT0 = from.timeline.ctxTimeAt(mixOutTrackTime, now);
+      if (scheduledT0 !== null && scheduledT0 >= earliest) {
+        t0 = scheduledT0;
+      } else {
+        t0 = earliest;
+        mixOutTrackTime = from.timeline.trackTimeAt(earliest) ?? fromPos;
+      }
+      durationSec = Math.max(
+        MIN_MIX_DURATION_SEC,
+        Math.min(FALLBACK_CROSSFADE_SEC, Math.max(MIN_MIX_DURATION_SEC, effectiveEnd - mixOutTrackTime)),
+      );
+    }
+  } else if (Number.isFinite(effectiveEnd) && effectiveEnd > 0) {
+    mixOutTrackTime = from.timeline.trackTimeAt(earliest) ?? fromPos;
+    const availableBeforeSilence = effectiveEnd - mixOutTrackTime;
+    durationSec = Math.max(
+      MIN_MIX_DURATION_SEC,
+      Math.min(FALLBACK_CROSSFADE_SEC, availableBeforeSilence > MIN_MIX_DURATION_SEC ? availableBeforeSilence : 3.5),
+    );
+  }
+
+  // Start right where audible music begins on the incoming song (never skip into mid-song introEndSec).
+  const mixInTrackTime = Math.max(0, toAnalysis.audibleStartSec ?? 0);
   to.playAt({ ctxTime: t0, trackTime: mixInTrackTime, rate: 1 });
   from.pauseAt(t0 + durationSec + 0.05);
   applyEqualPowerCross(from.gain.gain, to.gain.gain, t0, durationSec);
@@ -359,7 +423,7 @@ function scheduleFallback(req: TransitionRequest, earliest: number, reason: stri
     t0,
     durationSec,
     mixInTrackTime,
-    mixOutTrackTime: from.expectedTrackTime ?? 0,
+    mixOutTrackTime,
     rate: 1,
     fallback: true,
     style: 'crossfade',

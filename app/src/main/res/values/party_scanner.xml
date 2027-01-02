@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="party_scan_hint">Scan the host’s QR code to join the party.</string>
+    <string name="party_scan_gallery">Scan QR from Gallery</string>
+    <string name="party_scan_manual">Enter code manually</string>
+    <string name="party_join_code">Join with code</string>
+    <string name="party_join_confirm">Join party</string>
+    <string name="party_scan_torch_on">Turn flashlight on</string>
+    <string name="party_scan_torch_off">Turn flashlight off</string>
+    <string name="party_scan_success">Invite scanned</string>
+    <string name="party_scan_invalid">That isn’t a Hello Music party QR code. Try the host’s invite again.</string>
+    <string name="party_scan_no_qr">No readable QR code found. Try a clearer image.</string>
+    <string name="party_scan_denied">Allow camera access to scan a code, or choose a photo instead.</string>
+    <string name="party_scan_unavailable">Camera unavailable. Close other camera apps and try again.</string>
+    <string name="party_scan_settings">Open app settings</string>
+    <string name="party_scan_lookup">Looking up the party…</string>
+    <string name="party_scan_expired">This invite has expired or the party has ended. Ask the host for a new code.</string>
+    <string name="party_scan_network">Can’t reach the party. Check your internet connection and try again.</string>
+    <string name="party_scan_already">You’re already in this party.</string>
+    <string name="party_scan_host_away">The host is disconnected. You can wait and retry or join the remaining listeners.</string>
+    <string name="party_scan_server_confirm">Check that you trust this party server before connecting.\n\n%1$s\n\nPreview party %2$s?</string>
+    <string name="party_scan_preview">Preview party</string>
+    <string name="party_share_invite">Share invite</string>
+    <string name="party_enlarge_qr">Enlarge party QR code</string>
+    <string name="party_host_title">%1$s’s party</string>
+    <string name="party_code_label">Party code · %1$s</string>
+    <string name="party_guest_name">Listener</string>
+</resources>

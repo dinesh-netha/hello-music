@@ -1,5 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+use hellomusic_desktop_lib::external::open_external;
 use hellomusic_desktop_lib::ipc::DesktopIpcHub;
 use hellomusic_desktop_lib::protocol::{DesktopConnectionSnapshot, YtmPlaybackCommand};
 use hellomusic_desktop_lib::proxy::{
@@ -7,7 +8,8 @@ use hellomusic_desktop_lib::proxy::{
 };
 use hellomusic_desktop_lib::registry::ensure_native_host_registered;
 use serde_json::json;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
+#[cfg(windows)]
 use std::process::Command;
 use tauri::{Manager, State};
 
@@ -15,6 +17,14 @@ struct AppState {
     hub: DesktopIpcHub,
     http_client: reqwest::Client,
     extension_dir: Option<PathBuf>,
+}
+
+/// Whether a folder holds a built extension, not the placeholder build.rs leaves in a development checkout.
+fn is_extension_dir(dir: &Path) -> bool {
+    std::fs::read_to_string(dir.join("manifest.json"))
+        .ok()
+        .and_then(|raw| serde_json::from_str::<serde_json::Value>(&raw).ok())
+        .is_some_and(|manifest| manifest.get("manifest_version").is_some())
 }
 
 fn locate_bundled_extension_dir(app: &tauri::AppHandle) -> Option<PathBuf> {
@@ -40,27 +50,8 @@ fn locate_bundled_extension_dir(app: &tauri::AppHandle) -> Option<PathBuf> {
     }
     candidates
         .into_iter()
-        .find(|p| p.join("manifest.json").is_file())
+        .find(|p| is_extension_dir(p))
         .and_then(|p| p.canonicalize().ok().or(Some(p)))
-}
-
-fn open_in_windows_shell(target: &str) -> Result<(), String> {
-    #[cfg(windows)]
-    {
-        use std::os::windows::process::CommandExt;
-        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-        Command::new("cmd")
-            .args(["/C", "start", "", target])
-            .creation_flags(CREATE_NO_WINDOW)
-            .spawn()
-            .map_err(|e| format!("Failed to open {target}: {e}"))?;
-        Ok(())
-    }
-    #[cfg(not(windows))]
-    {
-        let _ = target;
-        Err("Windows shell opener is only supported on Windows.".to_string())
-    }
 }
 
 #[tauri::command]
@@ -83,7 +74,7 @@ async fn desktop_ytm_command(
     command: YtmPlaybackCommand,
 ) -> Result<bool, String> {
     if command.action == "openTab" && !state.hub.is_extension_connected() {
-        open_in_windows_shell("https://music.youtube.com/")?;
+        open_external("https://music.youtube.com/")?;
         return Ok(true);
     }
     state.hub.send_ytm_command(command)?;
@@ -143,11 +134,7 @@ async fn desktop_bridge_call(
 
 #[tauri::command]
 fn desktop_open_external_url(url: String) -> Result<(), String> {
-    let trimmed = url.trim();
-    if !trimmed.starts_with("https://") && !trimmed.starts_with("http://") {
-        return Err("Only http:// and https:// URLs may be opened externally.".to_string());
-    }
-    open_in_windows_shell(trimmed)
+    open_external(&url)
 }
 
 #[tauri::command]

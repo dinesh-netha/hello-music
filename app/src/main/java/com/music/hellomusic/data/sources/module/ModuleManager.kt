@@ -137,12 +137,20 @@ class ModuleManager {
 
                 TrackLog.d(TAG, "▶ fetchIndex(${redactModuleUrl(sourceUrl)})")
                 runCatching {
+                    if (!ModuleSandboxPolicy.allowsModuleDownload(sourceUrl)) {
+                        throw Exception("A module index must be served over HTTPS, or from your own network")
+                    }
                     val request = Request.Builder().url(sourceUrl).build()
                     Http.transportClient.newCall(request).execute().use { resp ->
                         if (!resp.isSuccessful) {
                             throw Exception("HTTP ${resp.code} from ${redactModuleUrl(sourceUrl)}")
                         }
-                        val body = resp.body?.string()
+                        if (!ModuleSandboxPolicy.allowsModuleDownload(resp.request.url.toString())) {
+                            throw Exception("The module index redirected to an address that is not HTTPS")
+                        }
+                        val body = resp.body?.byteStream()
+                            ?.use { readBounded(it, ModuleSandboxPolicy.MAX_INDEX_BYTES) }
+                            ?.toString(Charsets.UTF_8)
                             ?: throw Exception("Empty body from ${redactModuleUrl(sourceUrl)}")
                         val modules = ModuleIndex.parseModules(json, body)
                         TrackLog.d(TAG, "  Parsed ${modules.size} modules")

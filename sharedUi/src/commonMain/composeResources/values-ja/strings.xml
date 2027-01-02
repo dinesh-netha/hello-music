@@ -5,7 +5,6 @@
     <string name="analysis_refining">分析済み、調整中…</string>
     <string name="audio_output">Audio output</string>
     <string name="audio_output_playing">Playing here</string>
-    <string name="audio_pipeline">Audio Pipeline</string>
     <string name="automix_analysis_status">オートミックス · この曲：%1$s · 次：%2$s</string>
     <string name="automix_not_supported_video">動画の曲では Automix はサポートされていません</string>
     <string name="automix_stopped_in_party">Automix: 一緒に聴く中は停止</string>
@@ -29,7 +28,10 @@
     <string name="downgraded_from">↓ %1$sから</string>
     <string name="drag_to_reorder">ドラッグして並べ替え</string>
     <string name="failed">失敗しました</string>
+    <string name="audio_info">オーディオ情報</string>
+    <string name="upgrading_audio_quality">音質をアップグレード中</string>
     <string name="hi_res_lossless">ハイレゾロスレス</string>
+    <string name="high_efficiency">高効率</string>
     <string name="high_quality">高音質</string>
     <string name="high_quality_upgrading">高音質、アップグレード中</string>
     <string name="increase_lyrics_offset">Increase lyrics offset</string>
@@ -82,6 +84,12 @@
     <string name="lyrics_offset">Lyrics offset</string>
     <string name="lyrics_offset_description">Positive values show lyrics later</string>
     <string name="lyrics_offset_reset">Reset</string>
+    <string name="lyrics_auto_timing">自動タイミング調整</string>
+    <string name="lyrics_timing_off">下のオフセットをすべての曲に適用します</string>
+    <string name="lyrics_timing_listening">曲を解析中…</string>
+    <string name="lyrics_timing_matched">この曲に合わせました</string>
+    <string name="lyrics_timing_unsure">はっきり一致しませんでした。必要なら下で調整してください。</string>
+    <string name="lyrics_timing_by_hand">この曲用に手動で設定済み</string>
     <string name="lyrics_provider_current">現在の提供元</string>
     <string name="lyrics_provider_fetching">歌詞を取得中…</string>
     <string name="lyrics_provider_found">歌詞が見つかりました · タップして使用</string>
@@ -122,7 +130,6 @@
     <string name="translate_lyrics">歌詞を翻訳</string>
     <string name="translating_lyrics_to">%1$sに翻訳中…</string>
     <string name="up_next">次の曲</string>
-    <string name="upgrading_quality">音質をアップグレード中</string>
     <string name="waiting">待機中</string>
     <string name="widget_next">次へ</string>
     <string name="widget_previous">前へ</string>
@@ -209,4 +216,13 @@
     <string name="queue_add_all_to_playlist">すべてプレイリストに追加</string>
     <string name="mixes_yours">あなたのミックス</string>
     <string name="mixes_none">まだミックスはありません。聴き続けると、YouTube Music があなた向けのミックスを作成します。</string>
+    <string name="recently_added">最近追加した項目</string>
+    <string name="favorite_songs">お気に入りの曲</string>
+    <string name="pin_card_title">よく聴く音楽をピンで固定</string>
+    <string name="pin_card_body">ライブラリに追加した音楽をピンで固定すると、ここに表示されます。</string>
+    <string name="library_nothing_here">まだ何もありません</string>
+    <string name="move_earlier">前へ移動</string>
+    <string name="move_later">後ろへ移動</string>
+    <string name="unpin">ピン留めを解除</string>
+    <string name="close">閉じる</string>
 </resources>

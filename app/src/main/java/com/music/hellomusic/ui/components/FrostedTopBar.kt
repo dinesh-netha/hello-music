@@ -16,7 +16,10 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -45,14 +48,25 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.ClipOp
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.graphicsLayer
@@ -60,20 +74,27 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.max
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import kotlinx.coroutines.launch
 import com.music.hellomusic.R
 import com.music.hellomusic.data.model.Account
 import com.music.hellomusic.data.settings.AppSettings
+import com.music.hellomusic.ui.haptics.Haptic
+import com.music.hellomusic.ui.haptics.rememberHaptics
+import com.music.hellomusic.ui.screens.LIBRARY_GUTTER
 import com.music.hellomusic.ui.theme.stableStatusBarInsets
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
@@ -168,6 +189,12 @@ fun FrostedTopBar(
     /** Source sampled by floating top-bar surfaces when liquid glass is off. */
     backButtonHazeState: HazeState? = null,
     trailingTitle: String? = null,
+    /**
+     * A title that is always up, centred between the ends of the bar: Settings'
+     * pages, which have no heading of their own to give it back to. Their back
+     * button is edged to match — see [ArtworkPageBackButton].
+     */
+    pinnedTitle: String? = null,
     onBack: (() -> Unit)? = null,
     refreshing: Boolean = false,
     // A lambda, not a value: the drag changes every frame, and reading it in
@@ -179,6 +206,10 @@ fun FrostedTopBar(
      * Root tabs have no back button there for it to collide with.
      */
     accessory: (@Composable () -> Unit)? = null,
+    /** A page's own large heading, kept in the bar's row at the leading end: the Library's. */
+    heading: (@Composable () -> Unit)? = null,
+    /** False where each of [actions] is a circle of its own ([TopBarCircleButton]) rather than one pill's. */
+    pillActions: Boolean = true,
     actions: @Composable () -> Unit = {},
 ) {
     val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
@@ -285,6 +316,36 @@ fun FrostedTopBar(
                 }
             }
              */
+            // Whatever a page puts at the far end — Listen Together's ping — can
+            // be wider than the back button; the title clears the wider of them.
+            var actionsWidth by remember { mutableIntStateOf(0) }
+            if (pinnedTitle != null) {
+                val actionsRoom = with(LocalDensity.current) { actionsWidth.toDp() }
+                AnimatedContent(
+                    targetState = pinnedTitle,
+                    transitionSpec = { fadeIn(tween(220, delayMillis = 40)) togetherWith fadeOut(tween(120)) },
+                    contentAlignment = Alignment.Center,
+                    label = "topBarPinnedTitle",
+                    modifier = Modifier
+                        .align(Alignment.Center)
+                        // The same at both ends, or the title sits off centre.
+                        .padding(horizontal = max(BAR_GUTTER + TOP_CONTROL_SIZE, actionsRoom) + 10.dp)
+                        .fillMaxWidth(),
+                ) { text ->
+                    Text(
+                        text = text,
+                        style = MaterialTheme.typography.titleMedium.copy(
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.W700,
+                        ),
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth().semantics { heading() },
+                    )
+                }
+            }
             // On a pushed page the back affordance is always visible, since
             // there is no large in-list header to fall back on.
             if (onBack != null) {
@@ -292,6 +353,7 @@ fun FrostedTopBar(
                     ArtworkPageBackButton(
                         onClick = onBack,
                         hazeState = backButtonHazeState,
+                        edged = pinnedTitle != null,
                         // The surface edge aligns with the floating navbar. The
                         // padding belongs outside the circle; its icon remains
                         // centred in the same 44dp control in every material.
@@ -316,10 +378,18 @@ fun FrostedTopBar(
             // their large heading instead (LargePageTitle in :sharedUi).
             // The accessory takes everything from the leading gutter up to the
             // actions, which keep their own width at the trailing end.
-            val edge = if (useFloatingChrome) BAR_GUTTER else 4.dp
+            val edge = when {
+                !pillActions -> LIBRARY_GUTTER - (TOUCH_TARGET - TOP_CONTROL_SIZE) / 2
+                useFloatingChrome -> BAR_GUTTER
+                else -> 4.dp
+            }
+            if (heading != null) {
+                Box(Modifier.align(Alignment.CenterStart).padding(start = LIBRARY_GUTTER, end = HEADING_END)) { heading() }
+            }
             Row(
                 modifier = Modifier
                     .align(Alignment.CenterEnd)
+                    .onSizeChanged { actionsWidth = it.width }
                     .then(if (accessory != null) Modifier.fillMaxWidth().padding(start = edge) else Modifier)
                     // The page's gutter (the navbar keeps Apple's wider one);
                     // the pill's inset below is internal padding around the
@@ -333,7 +403,9 @@ fun FrostedTopBar(
                     }
                     Spacer(Modifier.width(ACCESSORY_GAP))
                 }
-                if (useFloatingChrome) {
+                if (!pillActions) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), content = { actions() })
+                } else if (useFloatingChrome) {
                     ArtworkPageActions(hazeState = backButtonHazeState, content = actions)
                 } else {
                     actions()
@@ -345,13 +417,19 @@ fun FrostedTopBar(
     }
 }
 
-/** Circular floating back affordance, material-matched to the navbar. */
+/**
+ * Circular floating back affordance, material-matched to the navbar.
+ *
+ * [edged] is for a plain white or black page, which gives the material nothing
+ * to frost: a hairline and a faint shadow draw the circle there instead.
+ */
 @OptIn(ExperimentalHazeMaterialsApi::class)
 @Composable
 private fun ArtworkPageBackButton(
     onClick: () -> Unit,
     hazeState: HazeState?,
     modifier: Modifier = Modifier,
+    edged: Boolean = false,
 ) {
     val shape = CircleShape
     val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
@@ -362,16 +440,100 @@ private fun ArtworkPageBackButton(
         MaterialTheme.colorScheme.onSurface
     }
 
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val pressScale by animateFloatAsState(
+        targetValue = if (edged && pressed) BACK_PRESSED_SCALE else 1f,
+        animationSpec = spring(dampingRatio = 0.6f, stiffness = Spring.StiffnessMedium),
+        label = "backButtonPress",
+    )
+
     IconButton(
         onClick = onClick,
+        interactionSource = interaction,
         modifier = modifier
+            .graphicsLayer {
+                scaleX = pressScale
+                scaleY = pressScale
+            }
             .size(TOP_CONTROL_SIZE)
-            .then(artworkPageSurface(shape = shape, hazeState = hazeState)),
+            .then(if (edged) Modifier.shadow(BACK_SHADOW, shape, ambientColor = BackShadow, spotColor = BackShadow) else Modifier)
+            .then(artworkPageSurface(shape = shape, hazeState = hazeState))
+            .then(if (edged) Modifier.border(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.09f), shape) else Modifier),
     ) {
         Icon(
             SfIcons.ArrowBack,
             contentDescription = stringResource(R.string.back),
             tint = contentColor,
+        )
+    }
+}
+
+/**
+ * One action in a circle of its own: the bar's glass, a hairline, a soft shadow
+ * and a little give under the finger. The circle is [TOP_CONTROL_SIZE] in a
+ * [TOUCH_TARGET] target.
+ */
+@Composable
+fun TopBarCircleButton(
+    icon: ImageVector,
+    contentDescription: String,
+    hazeState: HazeState?,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val haptics = rememberHaptics()
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        if (pressed) 0.9f else 1f,
+        spring(dampingRatio = 0.6f, stiffness = Spring.StiffnessMedium),
+        label = "circleButton",
+    )
+    val light = MaterialTheme.colorScheme.background.luminance() > 0.5f
+    Box(
+        modifier
+            .size(TOUCH_TARGET)
+            .clickable(interaction, indication = null, role = Role.Button) {
+                haptics.play(Haptic.Tap)
+                onClick()
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(
+            Modifier
+                .size(TOP_CONTROL_SIZE)
+                .graphicsLayer {
+                    scaleX = scale
+                    scaleY = scale
+                }
+                .softCircleShadow(if (light) 0.10f else 0.30f)
+                .then(artworkPageSurface(shape = CircleShape, hazeState = hazeState))
+                // Frosted rather than clear: a bright cover passing under tints it, no more.
+                .background(MaterialTheme.colorScheme.background.copy(alpha = 0.6f), CircleShape)
+                .border(GLASS_EDGE_WIDTH, if (light) Color.Black.copy(alpha = 0.12f) else Color.Transparent, CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(icon, contentDescription, Modifier.size(22.dp), MaterialTheme.colorScheme.onSurface)
+        }
+    }
+}
+
+/** A shadow drawn only outside the circle: a platform one would show through its glass. */
+private fun Modifier.softCircleShadow(alpha: Float): Modifier = drawBehind {
+    val radius = size.minDimension / 2
+    val spread = 7.dp.toPx()
+    val centre = center.copy(y = center.y + 1.5.dp.toPx())
+    clipPath(Path().apply { addOval(Rect(center, radius)) }, ClipOp.Difference) {
+        drawCircle(
+            Brush.radialGradient(
+                (radius - spread) / (radius + spread) to Color.Black.copy(alpha = alpha),
+                1f to Color.Transparent,
+                center = centre,
+                radius = radius + spread,
+            ),
+            radius = radius + spread,
+            center = centre,
         )
     }
 }
@@ -665,6 +827,17 @@ private val PUCK_SIZE = 40.dp
  * alike — and each action's slot in the pill: Apple's 44pt.
  */
 private val TOP_CONTROL_SIZE = 44.dp
+
+/** What a finger gets of a [TopBarCircleButton], around the circle it sees. */
+private val TOUCH_TARGET = 48.dp
+
+/** Kept clear for two [TopBarCircleButton]s beside a [FrostedTopBar] heading. */
+private val HEADING_END = 124.dp
+
+/** A back button on a plain page: how far it gives under the finger, and its shadow. */
+private const val BACK_PRESSED_SCALE = 0.92f
+private val BACK_SHADOW = 3.dp
+private val BackShadow = Color.Black.copy(alpha = 0.35f)
 
 /**
  * Between two actions in the pill, and from each end to the action there,

@@ -41,6 +41,9 @@ enum class TopPickKind {
 
     /** Music the listener hasn't played yet — YouTube's Discover Mix. */
     DISCOVERY_STATION,
+
+    /** Individual language-based Hello Cinema discovery card in Top Picks for You. */
+    HELLO_CINEMA,
 }
 
 /**
@@ -152,4 +155,9 @@ data class TopPick(
     val exclude: List<String> = emptyList(),
     /** Words that steer a mood station toward the listener's own scene, e.g. "bollywood". */
     val hints: List<String> = emptyList(),
+    /** Language identifier for [TopPickKind.HELLO_CINEMA] cards (e.g. "TELUGU", "HINDI"). */
+    val cinemaLanguageId: String? = null,
+    val primaryColorArgb: Long? = null,
+    val secondaryColorArgb: Long? = null,
+    val eyebrowColorArgb: Long? = null,
 )

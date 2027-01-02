@@ -46,8 +46,25 @@ class PlayerDock {
      */
     var sheetOffset: (() -> Float)? by mutableStateOf(null)
 
-    /** How far the sheet travels from fully open to gone, in pixels. */
-    var sheetTravel by mutableFloatStateOf(0f)
+    /** The sheet's height, which is the window's. Set by the host. */
+    var sheetHeight by mutableFloatStateOf(0f)
+
+    /** The whole mini player, held as coordinates as [miniArt] is. */
+    private var miniBar: LayoutCoordinates? = null
+
+    /**
+     * How far the sheet travels from fully open to docked, in pixels: down to
+     * the mini player's top edge, as Apple Music's does, not off the foot of
+     * the screen. So a pull has the player's edge under the finger from its
+     * first pixel, rather than a bar's height behind it. The whole sheet's
+     * height with no mini player on screen.
+     */
+    val sheetTravel: Float
+        get() {
+            val bar = miniBar?.takeIf { it.isAttached } ?: return sheetHeight
+            val top = bar.localToWindow(Offset.Zero).y
+            return if (top > sheetHeight / 2f) top else sheetHeight
+        }
 
     /**
      * Whether the player on screen takes part. Only its portrait shape does —
@@ -66,6 +83,16 @@ class PlayerDock {
     /** From the cover leaving composition, so a stale rect is never flown to. */
     fun releaseMiniArt(coordinates: LayoutCoordinates) {
         if (miniArt === coordinates) miniArt = null
+    }
+
+    /** Reported by the mini player itself whenever it is placed. */
+    fun reportMiniBar(coordinates: LayoutCoordinates) {
+        miniBar = coordinates
+    }
+
+    /** From the mini player leaving composition. */
+    fun releaseMiniBar(coordinates: LayoutCoordinates) {
+        if (miniBar === coordinates) miniBar = null
     }
 
     internal fun hasMiniArt(): Boolean = miniArt?.isAttached == true
@@ -116,7 +143,41 @@ class PlayerDock {
     // player: a full redraw, liquid glass and all, for a cover that hadn't
     // changed.
     private val coversMiniArtState = derivedStateOf { attached && openFraction() > 0f }
+
+    /**
+     * How much of the mini player shows: gone almost as soon as the player
+     * leaves it, so what lifts off is the cover alone. Derived like the above,
+     * so the page hears of it only over the stretch it changes in.
+     */
+    val miniBarAlpha: Float
+        get() = miniBarAlphaState.value
+
+    private val miniBarAlphaState = derivedStateOf {
+        if (attached) (1f - openFraction() / BAR_FADE_RUN).coerceIn(0f, 1f) else 1f
+    }
+
+    /**
+     * How far the tabs have slid off the foot of the screen, 0 to 1: quickly
+     * at first, then slower, and gone early in the player's travel.
+     */
+    val tabsAway: Float
+        get() = tabsAwayState.value
+
+    private val tabsAwayState = derivedStateOf {
+        if (attached) {
+            val left = 1f - (openFraction() / TABS_AWAY_RUN).coerceIn(0f, 1f)
+            1f - left * left
+        } else {
+            0f
+        }
+    }
 }
+
+/** The share of the player's travel the mini player fades out over. */
+private const val BAR_FADE_RUN = 0.03f
+
+/** The share of the player's travel the tabs take to leave the screen. */
+private const val TABS_AWAY_RUN = 0.12f
 
 /** The [PlayerDock] around the player, if its host has a mini player to dock into. */
 val LocalPlayerDock = staticCompositionLocalOf<PlayerDock?> { null }

@@ -5,7 +5,6 @@
     <string name="analysis_refining">วิเคราะห์แล้ว กำลังปรับแต่ง…</string>
     <string name="audio_output">Audio output</string>
     <string name="audio_output_playing">Playing here</string>
-    <string name="audio_pipeline">Audio Pipeline</string>
     <string name="automix_analysis_status">Automix · เพลงนี้: %1$s · ถัดไป: %2$s</string>
     <string name="automix_not_supported_video">Automix ไม่รองรับเพลงแบบวิดีโอ</string>
     <string name="automix_stopped_in_party">Automix: หยุดทำงานขณะฟังด้วยกัน</string>
@@ -29,7 +28,10 @@
     <string name="downgraded_from">↓ จาก %1$s</string>
     <string name="drag_to_reorder">ลากเพื่อจัดลำดับใหม่</string>
     <string name="failed">ล้มเหลว</string>
+    <string name="audio_info">ข้อมูลเสียง</string>
+    <string name="upgrading_audio_quality">กำลังอัปเกรดคุณภาพ</string>
     <string name="hi_res_lossless">Hi-Res ไม่สูญเสียคุณภาพ</string>
+    <string name="high_efficiency">ประสิทธิภาพสูง</string>
     <string name="high_quality">คุณภาพสูง</string>
     <string name="high_quality_upgrading">คุณภาพสูง กำลังอัปเกรด</string>
     <string name="increase_lyrics_offset">Increase lyrics offset</string>
@@ -82,6 +84,12 @@
     <string name="lyrics_offset">Lyrics offset</string>
     <string name="lyrics_offset_description">Positive values show lyrics later</string>
     <string name="lyrics_offset_reset">Reset</string>
+    <string name="lyrics_auto_timing">ปรับเวลาอัตโนมัติ</string>
+    <string name="lyrics_timing_off">ค่าชดเชยด้านล่างใช้กับทุกเพลง</string>
+    <string name="lyrics_timing_listening">กำลังฟังเพลง…</string>
+    <string name="lyrics_timing_matched">ปรับให้ตรงกับเพลงนี้แล้ว</string>
+    <string name="lyrics_timing_unsure">ไม่พบจังหวะที่ตรงชัดเจน ปรับด้านล่างได้หากจำเป็น</string>
+    <string name="lyrics_timing_by_hand">คุณตั้งค่าไว้สำหรับเพลงนี้</string>
     <string name="lyrics_provider_current">ผู้ให้บริการปัจจุบัน</string>
     <string name="lyrics_provider_fetching">กำลังดึงเนื้อเพลง…</string>
     <string name="lyrics_provider_found">พบเนื้อเพลง · แตะเพื่อใช้</string>
@@ -122,7 +130,6 @@
     <string name="translate_lyrics">แปลเนื้อเพลง</string>
     <string name="translating_lyrics_to">กำลังแปลเป็น %1$s…</string>
     <string name="up_next">กำลังจะเล่นต่อไป</string>
-    <string name="upgrading_quality">กำลังอัปเกรดคุณภาพ</string>
     <string name="waiting">กำลังรอ</string>
     <string name="widget_next">ถัดไป</string>
     <string name="widget_previous">ก่อนหน้า</string>
@@ -209,4 +216,13 @@
     <string name="queue_add_all_to_playlist">เพิ่มทั้งหมดลงเพลย์ลิสต์</string>
     <string name="mixes_yours">มิกซ์ของคุณ</string>
     <string name="mixes_none">ยังไม่มีมิกซ์ ฟังต่อไปแล้ว YouTube Music จะสร้างมิกซ์ให้คุณ</string>
+    <string name="recently_added">เพิ่มล่าสุด</string>
+    <string name="favorite_songs">เพลงโปรด</string>
+    <string name="pin_card_title">ปักหมุดเพลงที่ฟังประจำ</string>
+    <string name="pin_card_body">เพลงในคลังที่คุณปักหมุดจะปรากฏที่นี่</string>
+    <string name="library_nothing_here">ยังไม่มีอะไรที่นี่</string>
+    <string name="move_earlier">ย้ายไปก่อนหน้า</string>
+    <string name="move_later">ย้ายไปถัดไป</string>
+    <string name="unpin">เลิกปักหมุด</string>
+    <string name="close">ปิด</string>
 </resources>

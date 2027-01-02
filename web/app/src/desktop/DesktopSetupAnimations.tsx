@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import logo from '@/assets/logo.png';
 
 export function usePrefersReducedMotion(): boolean {
   const [reduced, setReduced] = useState(() =>
@@ -55,14 +56,7 @@ function WelcomeIllustration({ reduced }: { reduced: boolean }) {
   return (
     <svg viewBox="0 0 280 120" className="h-[118px] w-full max-w-[280px]">
       <g className={reduced ? undefined : 'dw-s1-logo'}>
-        <rect x="108" y="18" width="64" height="64" rx="16" fill="#fa2d48" />
-        <path
-          d="M126 62V36M154 62V36M126 36c0-8 10-8 14 2s14 10 14-2"
-          fill="none"
-          stroke="#fff"
-          strokeWidth="4.5"
-          strokeLinecap="round"
-        />
+        <image href={logo} x="108" y="18" width="64" height="64" />
       </g>
       <g className={reduced ? undefined : 'dw-s1-check'}>
         <circle cx="168" cy="74" r="14" fill="#30d158" stroke="#141418" strokeWidth="3" />
@@ -224,14 +218,7 @@ function EnableExtensionIllustration({ reduced }: { reduced: boolean }) {
   return (
     <svg viewBox="0 0 280 120" className="h-[118px] w-full max-w-[280px]">
       <rect x="44" y="20" width="192" height="80" rx="12" fill="#202028" stroke="rgba(255,255,255,0.14)" />
-      <rect x="58" y="34" width="32" height="32" rx="8" fill="#fa2d48" />
-      <path
-        d="M67 57V43M81 57V43M67 43c0-4 5-4 7 1s7 5 7-1"
-        fill="none"
-        stroke="#fff"
-        strokeWidth="2.5"
-        strokeLinecap="round"
-      />
+      <image href={logo} x="58" y="34" width="32" height="32" />
       <text x="100" y="47" fill="#fff" fontSize="11" fontWeight="600">
         Hello Music
       </text>
@@ -342,14 +329,7 @@ function ConnectIllustration({ reduced }: { reduced: boolean }) {
   return (
     <svg viewBox="0 0 280 120" className="h-[118px] w-full max-w-[280px]">
       {/* Hello Music app icon */}
-      <rect x="44" y="32" width="52" height="52" rx="14" fill="#fa2d48" />
-      <path
-        d="M58 68V48M82 68V48M58 48c0-6 8-6 12 2s12 8 12-2"
-        fill="none"
-        stroke="#fff"
-        strokeWidth="3.5"
-        strokeLinecap="round"
-      />
+      <image href={logo} x="44" y="32" width="52" height="52" />
       {/* Pulsing bridge line */}
       <line
         x1="100"

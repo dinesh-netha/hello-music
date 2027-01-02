@@ -1,10 +1,8 @@
 import java.util.Properties
 import java.security.MessageDigest
-import java.io.FileInputStream
 
 plugins {
     id("com.android.application")
-    id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
     id("org.jetbrains.kotlin.plugin.serialization")
 }
@@ -24,16 +22,20 @@ val localProps = Properties().apply {
     val file = rootProject.file("local.properties")
     if (file.exists()) file.inputStream().use { load(it) }
 }
-val lastfmApiKey: String = (
-    localProps.getProperty("LASTFM_API_KEY")
-        ?: System.getenv("LASTFM_API_KEY")
-        ?: ""
-    ).trim()
-val lastfmSecret: String = (
-    localProps.getProperty("LASTFM_SECRET")
-        ?: System.getenv("LASTFM_SECRET")
-        ?: ""
-    ).trim()
+
+/** A build setting from local.properties, else the environment. A blank one, as CI writes for a missing secret, counts as unset. */
+fun setting(name: String, default: String = ""): String =
+    (localProps.getProperty(name)?.takeIf { it.isNotBlank() } ?: System.getenv(name)?.takeIf { it.isNotBlank() } ?: default).trim()
+
+val lastfmApiKey: String = setting("LASTFM_API_KEY")
+val lastfmSecret: String = setting("LASTFM_SECRET")
+
+/*
+ * The app's id on developers.facebook.com. A public number, not a secret:
+ * Instagram asks for it on its "add to story" intent. Empty is supported, and
+ * shares through Instagram's own share sheet entry; see InstagramStories.kt.
+ */
+val facebookAppId: String = setting("FACEBOOK_APP_ID")
 
 /*
  * Where Listen Together's party server lives. Not a credential — it is a public
@@ -41,17 +43,12 @@ val lastfmSecret: String = (
  * deployment-specific rather than a property of the source, which is what puts
  * it here beside the others instead of in a constant.
  *
- * Empty is a supported state, not a broken build: the field below is only the
- * *default* the address box on the Listen Together screen starts with, and
- * anything typed there wins and persists. So a fresh checkout without this line
- * builds and runs, and simply asks for an address the first time somebody opens
- * the screen. See ListenTogether.DEFAULT_SERVER.
+ * This is only the *default* the address box on the Listen Together screen
+ * starts with; anything typed there wins and persists. Keep the fallback the
+ * same in app/ and tv/, or a phone and a TV start out on different servers and
+ * can't find each other's parties. See ListenTogether.DEFAULT_SERVER.
  */
-val listenTogetherServer: String = (
-    localProps.getProperty("LISTEN_TOGETHER_SERVER")
-        ?: System.getenv("LISTEN_TOGETHER_SERVER")
-        ?: "https://hello-music-server.onrender.com"
-    ).trim().trimEnd('/')
+val listenTogetherServer: String = setting("LISTEN_TOGETHER_SERVER", "https://hello-music-server.onrender.com").trimEnd('/')
 
 /*
  * The service that checks this app's hardware key attestation and issues addon
@@ -59,23 +56,16 @@ val listenTogetherServer: String = (
  * points this at its own server gains nothing: addons only trust tokens signed
  * by the official service's key.
  */
-val addonAuthServer: String = (
-    localProps.getProperty("ADDON_AUTH_SERVER")
-        ?: System.getenv("ADDON_AUTH_SERVER")
-        ?: "https://hellomusic-auth.kushagrasingh.in"
-    ).trim().trimEnd('/')
+val addonAuthServer: String = setting("ADDON_AUTH_SERVER").trimEnd('/')
 
 /*
- * Hello Music's update channel: the backend that serves /api/releases (the Go
- * server in backend/). Set UPDATE_SERVER in local.properties or the
- * environment, e.g. https://hello-music.onrender.com. Empty turns the in-app
+ * Hello Music's update channel: the public GitHub repository ("owner/name")
+ * whose releases the app offers as updates. Set UPDATE_GITHUB_REPO in
+ * local.properties or the environment to use another; "none" turns the in-app
  * update check off.
  */
-val updateServer: String = (
-    localProps.getProperty("UPDATE_SERVER")
-        ?: System.getenv("UPDATE_SERVER")
-        ?: ""
-    ).trim().trimEnd('/')
+val updateGithubRepo: String = setting("UPDATE_GITHUB_REPO", "dinesh-netha/hello-music")
+    .takeIf { Regex("[\\w.-]+/[\\w.-]+").matches(it) }.orEmpty()
 
 /** Hours "Remind Me Later" waits before the same update pops up again. */
 val remindLaterHours: Int = (localProps.getProperty("UPDATE_REMIND_HOURS") ?: System.getenv("UPDATE_REMIND_HOURS"))
@@ -111,6 +101,7 @@ android {
         // Last.fm credentials are supplied locally and never committed.
         buildConfigField("String", "LASTFM_API_KEY", "\"${lastfmApiKey.replace("\\", "\\\\").replace("\"", "\\\"")}\"")
         buildConfigField("String", "LASTFM_SECRET", "\"${lastfmSecret.replace("\\", "\\\\").replace("\"", "\\\"")}\"")
+        buildConfigField("String", "FACEBOOK_APP_ID", "\"${facebookAppId.filter(Char::isDigit)}\"")
         buildConfigField(
             "String",
             "LISTEN_TOGETHER_SERVER",
@@ -121,10 +112,8 @@ android {
             "ADDON_AUTH_URL",
             "\"${addonAuthServer.replace("\\", "\\\\").replace("\"", "\\\"")}\"",
         )
-        // The update channel (see AppUpdateChecker): which server, which
-        // platform's releases this app installs, and the snooze length.
-        buildConfigField("String", "UPDATE_SERVER_URL", "\"${updateServer.replace("\\", "\\\\").replace("\"", "\\\"")}\"")
-        buildConfigField("String", "UPDATE_PLATFORM", "\"android\"")
+        // The update channel (see AppUpdateChecker): whose releases, and the snooze length.
+        buildConfigField("String", "UPDATE_GITHUB_REPO", "\"$updateGithubRepo\"")
         buildConfigField("int", "UPDATE_REMIND_HOURS", "$remindLaterHours")
     }
 
@@ -135,12 +124,6 @@ android {
             include("armeabi-v7a", "arm64-v8a", "x86_64")
             isUniversalApk = true
         }
-    }
-
-    // The phone <-> watch protocol, one file shared with the watch app so the
-    // two cannot drift. See wearos/protocol/.../WearProtocol.kt.
-    sourceSets {
-        getByName("main") { java.srcDir("../wearos/protocol") }
     }
 
     externalNativeBuild {
@@ -257,6 +240,7 @@ android {
     buildFeatures {
         compose = true
         buildConfig = true
+        resValues = true
     }
     testOptions {
         unitTests {
@@ -267,8 +251,11 @@ android {
             // so a test of that layer fails on the logging rather than on the
             // logic it was written to check.
             isReturnDefaultValues = true
+            // The app's own fonts and strings, for the Robolectric tests.
+            isIncludeAndroidResources = true
         }
     }
+    ndkVersion = "28.2.13676358"
 }
 
 kotlin {
@@ -389,15 +376,11 @@ dependencies {
 
     // ---- Frosted glass / progressive blur (Telegram-style bars) ----
     implementation("dev.chrisbanes.haze:haze:1.3.1")
+    // Plays the lock screen player's face unlock animation.
+    implementation("com.airbnb.android:lottie:6.7.1")
     implementation("dev.chrisbanes.haze:haze-materials:1.3.1")
 
-    // ---- QR encoding, for the party invite ----
-    // `core` only: the `android-core`/`zxing-android-embedded` artifacts bring
-    // a camera scanner and an Activity with it, and nothing here reads a code —
-    // a party is joined by tapping somebody else's link or typing six
-    // characters. This produces the bit matrix; the drawing is ours, in
-    // [com.music.hellomusic.ui.components.QrCode], so the result is styled like
-    // the rest of the app rather than a stock black-and-white bitmap.
+    // Party invites: encode the host QR and decode Camera2 frames and gallery images locally.
     implementation("com.google.zxing:core:3.5.3")
 
     // ---- Markdown rendering (release notes in the update dialog) ----
@@ -443,7 +426,7 @@ dependencies {
     implementation("org.mozilla:rhino-engine:1.8.1")
 
     // ---- Auth/session storage ----
-    implementation("androidx.security:security-crypto:1.1.0-alpha06")
+    implementation("androidx.security:security-crypto:1.1.0")
 
     // ---- JS module execution: QuickJS VM for style source plugins ----
     // Held at InnerTubeX's version; the same VM runs QuickJsExecutor's module sources.
@@ -468,32 +451,21 @@ dependencies {
     implementation("com.google.android.gms:play-services-cast-framework:22.2.0")
     implementation("androidx.mediarouter:mediarouter:1.8.1")
 
-    // ---- The watch app (wearos/): Data Layer state out, commands in ----
-    // See com.music.hellomusic.wear.WearBridge. Rides on the Play services base
-    // the Cast framework already brings, so it adds very little.
-    implementation("com.google.android.gms:play-services-wearable:20.0.1")
-
     // ---- Google Drive backup: the device's own Google sign-in ----
     // See com.music.hellomusic.data.backup.DriveAuth. Only the authorization
     // client: Drive itself is three REST calls over OkHttp, which is far
     // lighter than the google-api-services-drive client and its HTTP stack.
     implementation("com.google.android.gms:play-services-auth:21.3.0")
-    // Opens the watch app after an update, so its install prompt is on screen.
-    implementation("androidx.wear:wear-remote-interactions:1.1.0")
-
-    // ---- "Hello Music for Wear OS": the first install onto a watch ----
-    // Without the Play Store only ADB can install on a watch, so this phone is
-    // the ADB client, over the watch's Wireless debugging — see WatchInstaller.
-    // GPL-3.0/Apache-2.0 dual-licensed. Its own BouncyCastle (jdk15to18) is the
-    // same classes as the jdk18on one SMBJ already brings, so it is excluded;
-    // bcpkix supplies the certificate the ADB client identifies itself with.
-    implementation("com.github.MuntashirAkon:libadb-android:3.1.1") {
-        exclude(group = "org.bouncycastle")
-    }
-    implementation("org.conscrypt:conscrypt-android:2.5.3")
+    // Finds the face in an artist's photograph. The model is Play services' own,
+    // so the app grows by next to nothing.
+    implementation("com.google.android.gms:play-services-mlkit-face-detection:17.1.0")
     implementation("org.bouncycastle:bcpkix-jdk18on:1.85")
 
     testImplementation("junit:junit:4.13.2")
+    // Android's real canvas and text on the JVM, for the lyrics share card:
+    // whether a verse fits is a question for the text engine, not for a stub.
+    testImplementation("org.robolectric:robolectric:4.16")
+    testImplementation("androidx.test:core:1.7.0")
     // A real HTTP server for the addon tests. The addon protocol is entirely
     // "what does this app send, and what does it do with what comes back", and
     // a hand-rolled fake of the client would be a test of the fake. Pinned to
@@ -538,63 +510,4 @@ val verifyDevInstall = tasks.register("verifyDevInstall") {
 }
 tasks.matching { it.name == "installDevDebug" }.configureEach { finalizedBy(verifyDevInstall) }
 
-/*
- * The watch app rides inside the phone app, so "Hello Music for Wear OS" in
- * Settings can put it on a watch — or update it — with no computer involved.
- *
- * Each phone variant carries the watch build of the same flavor *and* build
- * type: the same package (dev with dev, prod with prod) and the same signing
- * key, which is what the Wearable Data Layer needs before the two will talk at
- * all. A SHA-256 travels with it, so the phone can tell the watch's build from
- * the one it carries even when the version numbers match.
- *
- * Costs a watch build per phone build; -Phellomusic.bundleWear=false skips it
- * for a quick local iteration (Settings then offers no install).
- */
-abstract class BundleWearApk : DefaultTask() {
-    @get:InputFiles
-    abstract val apks: ConfigurableFileCollection
 
-    @get:OutputDirectory
-    abstract val outputDir: DirectoryProperty
-
-    @TaskAction
-    fun bundle() {
-        val out = outputDir.get().asFile.resolve("wear")
-        out.deleteRecursively()
-        out.mkdirs()
-        val apk = apks.asFileTree.matching { include("*.apk") }.files.singleOrNull()
-            ?: throw GradleException("Expected exactly one watch APK in ${apks.files}")
-        val target = out.resolve("HelloMusicWear.apk")
-        apk.copyTo(target, overwrite = true)
-        val digest = MessageDigest.getInstance("SHA-256")
-        target.inputStream().use { input ->
-            val buffer = ByteArray(64 * 1024)
-            while (true) {
-                val read = input.read(buffer)
-                if (read < 0) break
-                digest.update(buffer, 0, read)
-            }
-        }
-        out.resolve("HelloMusicWear.sha256").writeText(digest.digest().joinToString("") { "%02x".format(it) })
-    }
-}
-
-if (providers.gradleProperty("hellomusic.bundleWear").orNull != "false" && findProject(":wearos") != null) {
-    androidComponents.onVariants { variant ->
-        val type = variant.buildType ?: return@onVariants
-        // The benchmark build has no watch counterpart.
-        if (type != "debug" && type != "release") return@onVariants
-        val cap = variant.name.replaceFirstChar { it.uppercase() }
-        val wearApk = configurations.create("wearApk$cap") {
-            isCanBeConsumed = false
-            isCanBeResolved = true
-            isTransitive = false
-        }
-        dependencies.add(wearApk.name, dependencies.project(mapOf("path" to ":wearos", "configuration" to "wearApk$cap")))
-        val bundle = tasks.register<BundleWearApk>("bundleWearApk$cap") {
-            apks.from(wearApk)
-        }
-        variant.sources.assets?.addGeneratedSourceDirectory(bundle, BundleWearApk::outputDir)
-    }
-}

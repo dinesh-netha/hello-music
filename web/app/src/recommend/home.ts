@@ -1,8 +1,9 @@
 import { HOME, HOME_SCORE } from './config';
 import { isEligible } from './eligibility';
+import { freshFirst } from './opening';
 import { pickDiverse } from './ranking';
 import type { TasteStore } from './taste';
-import type { SongLanguage, SongProfile } from './types';
+import type { Mood, SongLanguage, SongProfile } from './types';
 
 /**
  * Personalised Home (Step 5): about 70% strong matches for the listener's
@@ -30,6 +31,8 @@ export interface ComposeHomeInput {
   /** id → when it was last shown on Home. */
   shownAt: ReadonlyMap<string, number>;
   now: number;
+  /** The moods this opening leans towards. They reorder songs, never admit them. */
+  openingMoods?: readonly Mood[];
   totalSongs?: number;
 }
 
@@ -59,16 +62,12 @@ export function homeLanguages(taste: TasteStore, selected: readonly SongLanguage
   return out;
 }
 
-export function composeHome({ pool, taste, selected, shownAt, now, totalSongs = HOME.totalSongs }: ComposeHomeInput): HomeRow[] {
+export function composeHome({ pool, taste, selected, shownAt, now, openingMoods = [], totalSongs = HOME.totalSongs }: ComposeHomeInput): HomeRow[] {
   const languages = homeLanguages(taste, selected);
   if (!languages.size) return [];
   const hidden = taste.hidden();
-  const liked = taste.liked();
   const heard = new Set(taste.recentPlays(400).map((r) => r.id));
-  const recentlyShown = (p: SongProfile) => {
-    const at = shownAt.get(p.id);
-    return at != null && now - at < HOME.avoidShownForMs && !liked.has(p.id);
-  };
+  const avoid = new Map([...shownAt].filter(([, at]) => now - at < HOME.avoidShownForMs));
 
   const rows: HomeRow[] = [];
   const used = new Set<string>();
@@ -78,18 +77,19 @@ export function composeHome({ pool, taste, selected, shownAt, now, totalSongs = 
     const count = Math.max(6, Math.round(totalSongs * share));
     // The hard filter first: this row's language, nothing hidden.
     const eligible = pool.filter((p) => isEligible(p, { languages: [language], moods: [] }, hidden));
-    // Songs shown in the last 24 hours go to the back, not out: a short catalogue still fills Home.
-    const fresh = (list: SongProfile[]) => [...list.filter((p) => !recentlyShown(p)), ...list.filter(recentlyShown)];
     const avail = () => eligible.filter((p) => !used.has(p.id) && !usedVersions.has(p.versionKey));
     const take = (ranked: SongProfile[], n: number) => {
-      const picked = pickDiverse(fresh(ranked), n, { blockedIds: used, blockedVersions: usedVersions });
+      // Songs shown lately go to the back, not out: a short catalogue still fills Home.
+      const picked = pickDiverse(freshFirst(ranked, (p) => p.id, avoid), n, { blockedIds: used, blockedVersions: usedVersions });
       for (const p of picked) {
         used.add(p.id);
         usedVersions.add(p.versionKey);
       }
       return picked;
     };
-    const score = (p: SongProfile) => taste.affinity(p) * HOME_SCORE.taste + p.popularity * HOME_SCORE.popularity;
+    const boost = (p: SongProfile) => (p.moods.some((m) => openingMoods.includes(m)) ? HOME_SCORE.openingMood : 0);
+    const score = (p: SongProfile) =>
+      taste.affinity(p) * HOME_SCORE.taste + p.popularity * HOME_SCORE.popularity + boost(p);
 
     const strong = take(
       avail().sort((a, b) => score(b) - score(a)),
@@ -98,7 +98,7 @@ export function composeHome({ pool, taste, selected, shownAt, now, totalSongs = 
     const similar = take(
       avail()
         .filter((p) => !heard.has(p.id))
-        .sort((a, b) => taste.affinity(b) - taste.affinity(a)),
+        .sort((a, b) => taste.affinity(b) + boost(b) - taste.affinity(a) - boost(a)),
       Math.round(count * HOME.similarShare),
     );
     const trending = take(

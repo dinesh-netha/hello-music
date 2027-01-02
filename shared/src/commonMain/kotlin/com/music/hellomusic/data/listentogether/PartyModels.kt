@@ -1,5 +1,9 @@
 package com.music.hellomusic.data.listentogether
 
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -47,6 +51,41 @@ data class PartyMember(
     val joinedAtMs: Long = 0,
     val lastSeenMs: Long = 0,
 )
+
+/** Whether nobody but [youId] is connected, however many are still on the list. */
+fun isAloneInParty(members: List<PartyMember>, youId: String?): Boolean =
+    members.none { it.connected && it.memberId != youId }
+
+/** How long a party with one person connected lasts before their app leaves it. */
+const val ALONE_IN_PARTY_LIMIT_MS = 2 * 60 * 1000L
+
+/**
+ * Calls [onLimit] once [alone] has stayed true for [limitMs]. Anybody
+ * connecting in the meantime starts the wait over.
+ */
+suspend fun watchAloneInParty(
+    alone: Flow<Boolean>,
+    limitMs: Long = ALONE_IN_PARTY_LIMIT_MS,
+    onLimit: suspend () -> Unit,
+) = alone.distinctUntilChanged().collectLatest { isAlone ->
+    if (isAlone) {
+        delay(limitMs)
+        onLimit()
+    }
+}
+
+/**
+ * Who has left between two member lists of one party.
+ *
+ * Only somebody gone from the list: one whose connection dropped stays on it,
+ * marked offline, until they come back or the server gives them up. Somebody
+ * back under a new membership has not left either.
+ */
+fun departedMembers(before: List<PartyMember>, after: List<PartyMember>): List<PartyMember> {
+    val memberIds = after.mapTo(HashSet()) { it.memberId }
+    val userIds = after.mapNotNullTo(HashSet()) { it.userId.ifBlank { null } }
+    return before.filter { it.memberId !in memberIds && it.userId !in userIds }
+}
 
 /**
  * Where the party is, as of a server timestamp.
@@ -143,6 +182,8 @@ data class PartyPreview(
     val maxMembers: Int = 5,
     val isFull: Boolean = false,
     val members: List<PartyPreviewMember> = emptyList(),
+    /** Older servers omit presence in their preview response. */
+    val hostConnected: Boolean? = null,
 )
 
 @Serializable

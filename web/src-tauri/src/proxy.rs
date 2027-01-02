@@ -41,6 +41,47 @@ const DROP_RESPONSE_HEADERS: &[&str] = &[
     "access-control-expose-headers",
 ];
 
+/// The lyric and artwork hosts `lyrics.fetch` serves; the extension's list (web/extension/lib/lyricHosts.ts).
+const LYRIC_HOSTS: &[&str] = &[
+    "lrc.red",
+    "lyrics-api.binimum.org",
+    "lyrics-api.boidu.dev",
+    "unison.boidu.dev",
+    "lyricsplus.prjktla.my.id",
+    "lyricsplus.atomix.one",
+    "lyricsplus.binimum.org",
+    "lyricsplus.prjktla.workers.dev",
+    "lrclib.net",
+    "mobileservice.kugou.com",
+    "lyrics.kugou.com",
+    "genius.com",
+    "music.apple.com",
+    "amp-api.music.apple.com",
+];
+
+/// The largest answer kept in memory for the page.
+const MAX_RESPONSE_BYTES: usize = 64 * 1024 * 1024;
+
+/// The pages that may use this proxy: the app's own, and the dev server in debug builds.
+fn allowed_page_origin(origin: &str) -> bool {
+    matches!(
+        origin,
+        "http://tauri.localhost" | "https://tauri.localhost" | "tauri://localhost"
+    ) || (cfg!(debug_assertions) && origin == "http://localhost:5173")
+}
+
+/// Reads an answer, giving up once it is larger than the page could need.
+async fn read_limited(mut response: reqwest::Response) -> Result<Vec<u8>, String> {
+    let mut body = Vec::new();
+    while let Some(chunk) = response.chunk().await.map_err(|e| e.to_string())? {
+        if body.len() + chunk.len() > MAX_RESPONSE_BYTES {
+            return Err("The answer is too large".to_string());
+        }
+        body.extend_from_slice(&chunk);
+    }
+    Ok(body)
+}
+
 fn allowed_proxy_host(host: &str) -> bool {
     host == "music.youtube.com"
         || host == "www.youtube.com"
@@ -85,23 +126,42 @@ fn identity_headers_for(url: &Url) -> Vec<(&'static str, &'static str)> {
     Vec::new()
 }
 
-fn cors_response(status: u16, content_type: &str, body: Vec<u8>) -> Response<Vec<u8>> {
-    Response::builder()
+/// An answer the page can read: `origin` is the page that asked, already checked.
+fn cors_response(
+    origin: Option<&str>,
+    status: u16,
+    content_type: &str,
+    body: Vec<u8>,
+) -> Response<Vec<u8>> {
+    let mut builder = Response::builder()
         .status(StatusCode::from_u16(status).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR))
         .header("content-type", content_type)
-        .header("access-control-allow-origin", "*")
-        .header("access-control-allow-methods", "GET, POST, HEAD, OPTIONS")
-        .header("access-control-allow-headers", "*")
-        .header("access-control-expose-headers", "*")
-        .body(body)
-        .unwrap()
+        .header("vary", "Origin");
+    if let Some(origin) = origin {
+        builder = builder
+            .header("access-control-allow-origin", origin)
+            .header("access-control-allow-methods", "GET, POST, HEAD, OPTIONS")
+            .header("access-control-allow-headers", "*")
+            .header("access-control-expose-headers", "*")
+            .header("access-control-max-age", "86400");
+    }
+    builder.body(body).unwrap()
 }
 
 pub fn build_http_client() -> reqwest::Client {
     reqwest::Client::builder()
         .user_agent("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36")
         .timeout(Duration::from_secs(45))
-        .redirect(reqwest::redirect::Policy::limited(6))
+        // The first address is checked by host; a redirect may move on, but never to plain http.
+        .redirect(reqwest::redirect::Policy::custom(|attempt| {
+            if attempt.previous().len() > 6 {
+                attempt.error("too many redirects")
+            } else if attempt.url().scheme() != "https" {
+                attempt.stop()
+            } else {
+                attempt.follow()
+            }
+        }))
         .build()
         .expect("Failed to construct reqwest HTTP client")
 }
@@ -112,20 +172,29 @@ pub async fn handle_hmproxy_request(
     request: Request<Vec<u8>>,
 ) -> Response<Vec<u8>> {
     let method_str = request.method().as_str().to_uppercase();
+    let origin = request
+        .headers()
+        .get("origin")
+        .and_then(|v| v.to_str().ok())
+        .map(str::to_string);
+    if request.headers().contains_key("origin")
+        && !origin.as_deref().is_some_and(allowed_page_origin)
+    {
+        return cors_response(None, 403, "text/plain", b"Not allowed".to_vec());
+    }
+    let cors_response = |status: u16, content_type: &str, body: Vec<u8>| {
+        cors_response(origin.as_deref(), status, content_type, body)
+    };
     if method_str == "OPTIONS" {
-        return Response::builder()
-            .status(StatusCode::NO_CONTENT)
-            .header("access-control-allow-origin", "*")
-            .header("access-control-allow-methods", "GET, POST, HEAD, OPTIONS")
-            .header("access-control-allow-headers", "*")
-            .header("access-control-expose-headers", "*")
-            .header("access-control-max-age", "86400")
-            .body(Vec::new())
-            .unwrap();
+        return cors_response(204, "text/plain", Vec::new());
     }
 
     let path = request.uri().path();
     if path == "/bridge" || path == "/__bridge" {
+        // A page always names itself on a POST; without that it isn't the app asking.
+        if origin.is_none() {
+            return cors_response(403, "text/plain", b"Not allowed".to_vec());
+        }
         if method_str != "POST" {
             return cors_response(
                 405,
@@ -211,8 +280,11 @@ pub async fn handle_hmproxy_request(
     let status = upstream.status().as_u16();
     let mut resp_builder = Response::builder()
         .status(StatusCode::from_u16(status).unwrap_or(StatusCode::BAD_GATEWAY))
-        .header("access-control-allow-origin", "*")
+        .header("vary", "Origin")
         .header("access-control-expose-headers", "*");
+    if let Some(origin) = origin.as_deref() {
+        resp_builder = resp_builder.header("access-control-allow-origin", origin);
+    }
 
     for (k, v) in upstream.headers().iter() {
         let lower = k.as_str().to_ascii_lowercase();
@@ -227,8 +299,8 @@ pub async fn handle_hmproxy_request(
     let bytes = if req_method == reqwest::Method::HEAD {
         Vec::new()
     } else {
-        match upstream.bytes().await {
-            Ok(b) => b.to_vec(),
+        match read_limited(upstream).await {
+            Ok(b) => b,
             Err(e) => {
                 return cors_response(
                     502,
@@ -322,10 +394,7 @@ async fn server_fetch(
         }
     }
 
-    let bytes = response
-        .bytes()
-        .await
-        .map_err(|e| ("network", e.to_string()))?;
+    let bytes = read_limited(response).await.map_err(|e| ("network", e))?;
     let textual = content_type.is_empty()
         || content_type.contains("json")
         || content_type.contains("text")
@@ -352,7 +421,7 @@ async fn server_fetch(
     }
 }
 
-/// Standalone local bridge fallback (`ping`, `yt.fetch`, `lyrics.fetch`, `addon.fetch`, `lyrics.permissions`).
+/// Standalone local bridge fallback (`ping`, `yt.fetch`, `lyrics.fetch`, `lyrics.permissions`).
 pub async fn handle_local_bridge_method(
     client: &reqwest::Client,
     method: &str,
@@ -363,7 +432,7 @@ pub async fn handle_local_bridge_method(
             "version": "desktop-standalone",
             "protocol": 1,
             "browser": "chromium",
-            "capabilities": ["yt", "lyrics", "addon"]
+            "capabilities": ["yt", "lyrics"]
         })),
         "yt.fetch" => {
             let req: HttpRequestParams = serde_json::from_value(params)
@@ -391,7 +460,11 @@ pub async fn handle_local_bridge_method(
             let req: HttpRequestParams = serde_json::from_value(params)
                 .map_err(|e| ("protocol", format!("Bad lyrics.fetch params: {e}")))?;
             let parsed = Url::parse(&req.url).map_err(|e| ("protocol", e.to_string()))?;
-            let extra = if parsed.host_str() == Some("amp-api.music.apple.com") {
+            let host = parsed.host_str().unwrap_or_default();
+            if parsed.scheme() != "https" || parsed.port().is_some() || !LYRIC_HOSTS.contains(&host) {
+                return Err(("forbidden", format!("lyrics.fetch doesn't serve {host}")));
+            }
+            let extra = if host == "amp-api.music.apple.com" {
                 vec![
                     ("origin", "https://music.apple.com"),
                     ("referer", "https://music.apple.com/"),
@@ -400,12 +473,6 @@ pub async fn handle_local_bridge_method(
                 Vec::new()
             };
             let res = server_fetch(client, req, extra).await?;
-            Ok(serde_json::to_value(res).unwrap())
-        }
-        "addon.fetch" => {
-            let req: HttpRequestParams = serde_json::from_value(params)
-                .map_err(|e| ("protocol", format!("Bad addon.fetch params: {e}")))?;
-            let res = server_fetch(client, req, Vec::new()).await?;
             Ok(serde_json::to_value(res).unwrap())
         }
         "lyrics.permissions" => {
@@ -445,5 +512,69 @@ async fn handle_local_bridge_json(client: &reqwest::Client, body: &[u8]) -> serd
             "ok": false,
             "error": { "code": code, "message": message }
         }),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn request(method: &str, uri: &str, origin: Option<&str>) -> Request<Vec<u8>> {
+        let mut builder = Request::builder().method(method).uri(uri);
+        if let Some(origin) = origin {
+            builder = builder.header("origin", origin);
+        }
+        builder
+            .body(br#"{"method":"ping","params":{}}"#.to_vec())
+            .unwrap()
+    }
+
+    const BRIDGE: &str = "http://hmproxy.localhost/bridge";
+    const APP: &str = "http://tauri.localhost";
+
+    #[tokio::test]
+    async fn the_app_can_use_the_bridge() {
+        let response =
+            handle_hmproxy_request(build_http_client(), request("POST", BRIDGE, Some(APP))).await;
+        assert_eq!(response.status(), 200);
+        assert_eq!(response.headers()["access-control-allow-origin"], APP);
+    }
+
+    #[tokio::test]
+    async fn other_origins_are_refused() {
+        for origin in [Some("https://example.com"), Some("null"), None] {
+            let response =
+                handle_hmproxy_request(build_http_client(), request("POST", BRIDGE, origin)).await;
+            assert_eq!(response.status(), 403, "{origin:?}");
+        }
+        let preflight = request("OPTIONS", BRIDGE, Some("https://example.com"));
+        let response = handle_hmproxy_request(build_http_client(), preflight).await;
+        assert!(!response.headers().contains_key("access-control-allow-origin"));
+    }
+
+    #[tokio::test]
+    async fn only_youtube_hosts_are_proxied() {
+        for target in ["https%3A%2F%2Fexample.com%2F", "http%3A%2F%2Fmusic.youtube.com%2F"] {
+            let uri = format!("http://hmproxy.localhost/proxy/{target}");
+            let response =
+                handle_hmproxy_request(build_http_client(), request("GET", &uri, Some(APP))).await;
+            assert_eq!(response.status(), 403, "{target}");
+        }
+    }
+
+    #[tokio::test]
+    async fn lyrics_come_from_the_known_hosts_only() {
+        let client = build_http_client();
+        for url in [
+            "http://127.0.0.1/",
+            "http://169.254.169.254/latest/meta-data/",
+            "https://example.com/",
+            "http://lrclib.net/",
+            "https://lrclib.net:8443/",
+        ] {
+            let refused =
+                handle_local_bridge_method(&client, "lyrics.fetch", json!({ "url": url })).await;
+            assert_eq!(refused.unwrap_err().0, "forbidden", "{url}");
+        }
     }
 }

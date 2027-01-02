@@ -1,5 +1,6 @@
 package com.music.hellomusic.data.innertube
 
+import com.music.hellomusic.data.settings.HIGH_EFFICIENCY_KBPS
 import com.music.hellomusic.data.MonotonicClock
 import com.metrolist.innertubex.InnerTube
 import com.metrolist.innertubex.InnerTubeLogLevel
@@ -251,8 +252,10 @@ object InnerTubeXResolver {
                 .withStreamCapabilities(allowHls = false, allowSabr = false, allowBoundedRange = true),
             excludedClients = excludedFor(videoId) + skipClients,
             audioQuality = when {
-                requireM4a -> AudioQuality.MP4
+                // First, because it is the cheapest AAC and so satisfies an
+                // ask for MP4 too; [AudioQuality.MP4] is the dearest one.
                 maxKbps <= LOW_KBPS -> AudioQuality.LOW
+                requireM4a -> AudioQuality.MP4
                 premiumOpus -> AudioQuality.HIGH
                 else -> AudioQuality.AUTO
             },
@@ -412,7 +415,7 @@ object InnerTubeXResolver {
 
     private const val PLAYER_CONFIG_URL =
         "https://raw.githubusercontent.com/ZemerTeam/zemer-cipher/master/library/src/main/assets/player_configs.json"
-    private const val LOW_KBPS = 64
+    private const val LOW_KBPS = HIGH_EFFICIENCY_KBPS
     /** Itag 774, Premium's Opus rung. */
     private const val PREMIUM_OPUS_KBPS = 256
     private const val EXCLUDE_MS = 10 * 60 * 1000L

@@ -38,7 +38,14 @@ import com.music.hellomusic.data.lyrics.EmbeddedLyrics
 import com.music.hellomusic.data.lyrics.LyricLine
 import com.music.hellomusic.data.lyrics.LyricsRepository
 import com.music.hellomusic.data.lyrics.LyricsSource
+import com.music.hellomusic.playback.smart.LyricsAutoTiming
+import com.music.hellomusic.data.flow.HelloFlowContext
+import com.music.hellomusic.data.flow.HelloFlowEngine
+import com.music.hellomusic.data.flow.HelloScene
+import com.music.hellomusic.data.flow.NaturalLanguageSearch
+import com.music.hellomusic.data.flow.TimeOfDayBucket
 import com.music.hellomusic.data.settings.AppSettings
+import com.music.hellomusic.data.settings.LibrarySeen
 import com.music.hellomusic.ui.navigation.AppNavigator
 import com.music.hellomusic.data.innertube.Innertube
 import com.music.hellomusic.data.innertube.PlaybackTracker
@@ -50,12 +57,21 @@ import com.music.hellomusic.data.model.Account
 import com.music.hellomusic.data.model.AccountChannel
 import com.music.hellomusic.data.model.BrowseType
 import com.music.hellomusic.data.model.DetailPage
+import com.music.hellomusic.data.model.HomeChip
+import com.music.hellomusic.data.model.HomeFeedAssembler
+import com.music.hellomusic.data.model.HomeFeedSlot
 import com.music.hellomusic.data.model.HomeShelf
-import com.music.hellomusic.data.model.withoutRepeatsOf
 import com.music.hellomusic.data.model.LibraryPage
 import com.music.hellomusic.data.model.LibraryState
 import com.music.hellomusic.data.model.LikeStatus
 import com.music.hellomusic.data.model.MoodGenre
+import com.music.hellomusic.data.model.TopPickMood
+import com.music.hellomusic.data.home.HomeArranger
+import com.music.hellomusic.data.home.HomeFreshener
+import com.music.hellomusic.data.mood.MoodLibrary
+import com.music.hellomusic.data.mood.MoodMix
+import com.music.hellomusic.data.mood.MoodMixes
+import com.music.hellomusic.data.mood.TasteStore
 import com.music.hellomusic.data.model.MoodGenreSection
 import com.music.hellomusic.data.model.PlaylistPrivacy
 import com.music.hellomusic.data.model.SearchFilter
@@ -72,6 +88,7 @@ import com.music.hellomusic.data.model.EntityType
 import com.music.hellomusic.data.settings.SearchHistory
 import com.music.hellomusic.download.Downloads
 import android.util.LruCache
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job
@@ -113,7 +130,6 @@ import com.music.hellomusic.data.LocalGroup
 import com.music.hellomusic.data.LocalGroups
 import com.music.hellomusic.data.OfflinePlaylists
 import com.music.hellomusic.data.matchesSearch
-import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicLong
 
@@ -139,8 +155,40 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      */
     private var homeContinuation: String? = null
 
-    /** Titles already on screen, so a later page can't repeat a shelf. */
-    private val homeSeenTitles = mutableSetOf<String>()
+    /** Every request's shelves, each in its own place — see [HomeFeedAssembler]. Main thread. */
+    private val homeFeed = HomeFeedAssembler()
+
+    /** Puts this opening's shelves in order; answers null when it couldn't be made. */
+    private var homeArranger: Deferred<HomeArranger?>? = null
+    private var homeReopenJob: Job? = null
+
+    private val homeChipsFile get() = File(getApplication<Application>().filesDir, HOME_CHIPS_FILE)
+
+    /**
+     * The mood buttons over Home. The last ones are kept on disk, so the row is
+     * there from the start rather than pushing the page down as it arrives.
+     */
+    private val _homeChips = MutableStateFlow<List<HomeChip>>(emptyList())
+    val homeChips: StateFlow<List<HomeChip>> = _homeChips.asStateFlow()
+
+    /** The button Home is filtered by, or null for all of Home. */
+    private val _homeChip = MutableStateFlow<HomeChip?>(null)
+    val homeChip: StateFlow<HomeChip?> = _homeChip.asStateFlow()
+
+    /** Home in the mood of [homeChip]. */
+    private val _homeMoodFeed = MutableStateFlow<UiState<List<HomeShelf>>>(UiState.Loading)
+    val homeMoodFeed: StateFlow<UiState<List<HomeShelf>>> = _homeMoodFeed.asStateFlow()
+    private val _homeMoodLoadingMore = MutableStateFlow(false)
+    val homeMoodLoadingMore: StateFlow<Boolean> = _homeMoodLoadingMore.asStateFlow()
+
+    private class MoodFeed(val feed: HomeFeedAssembler, var continuation: String?)
+
+    /** The moods opened since Home last loaded, so going between them is instant. Main thread. */
+    private val homeMoodFeeds = HashMap<String, MoodFeed>()
+    private var homeMoodJob: Job? = null
+
+    /** When the app was last left, on the clock that runs through sleep; 0 while it is open. */
+    private var appLeftAt = 0L
 
     private val _homeLoadingMore = MutableStateFlow(false)
 
@@ -171,6 +219,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val _topPicksLoading = MutableStateFlow(false)
     val topPicksLoading: StateFlow<Boolean> = _topPicksLoading.asStateFlow()
     private var topPicksJob: Job? = null
+    private var cinemaArtworkJob: Job? = null
+    private val cinemaCardArtwork = java.util.concurrent.ConcurrentHashMap<com.music.hellomusic.data.cinema.CinemaLanguage, List<String>>()
+    private var latestPersonalTopPicks: List<TopPick> = emptyList()
+    /** Only Card 1 (Telugu Cinema) is shown on Home; other languages stay reachable inside the sheet. */
+    private val homeCinemaLanguages = listOf(com.music.hellomusic.data.cinema.CinemaLanguage.TELUGU)
 
     private val _explore = MutableStateFlow<UiState<List<MoodGenreSection>>>(UiState.Loading)
     val explore: StateFlow<UiState<List<MoodGenreSection>>> = _explore.asStateFlow()
@@ -331,6 +384,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** Synced lyrics for whatever is playing; null while unknown or absent. */
     private val _lyrics = MutableStateFlow<List<LyricLine>?>(null)
     val lyrics: StateFlow<List<LyricLine>?> = _lyrics.asStateFlow()
+
+    init {
+        // Whatever ends up shown, however it was chosen, is what gets timed.
+        viewModelScope.launch {
+            _lyrics.collect { lines -> LyricsAutoTiming.showing(currentLyricsRequest?.videoId, lines) }
+        }
+    }
 
     /** Which of the four databases [lyrics] came from, for the panel's credit. */
     private val _lyricsSource = MutableStateFlow<LyricsSource?>(null)
@@ -909,6 +969,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val _songMenu = MutableStateFlow<SongMenu?>(null)
     val songMenu: StateFlow<SongMenu?> = _songMenu.asStateFlow()
 
+    /** True while [loadSongMenu]'s lookup is out, so a menu can tell "not yet" from "not offered". */
+    private val _songMenuLoading = MutableStateFlow(false)
+    val songMenuLoading: StateFlow<Boolean> = _songMenuLoading.asStateFlow()
+
     private var songMenuJob: Job? = null
 
     /** In-flight liked-library continuation sync — see [syncLikedMusic]. */
@@ -932,11 +996,38 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun loadSongMenu(videoId: String?) {
         songMenuJob?.cancel()
         _songMenu.value = null
+        _songMenuLoading.value = false
         if (videoId == null || !_signedIn.value) return
+        _songMenuLoading.value = true
         songMenuJob = viewModelScope.launch {
-            val menu = YtMusicRepository.songMenu(videoId).getOrNull() ?: return@launch
+            val menu = YtMusicRepository.songMenu(videoId).getOrNull()
+            // A lookup that was replaced must not end the one that replaced it.
+            ensureActive()
+            _songMenuLoading.value = false
+            if (menu == null) return@launch
             _songMenu.value = menu
             LikeState.rememberStated(videoId, menu.likeStatus)
+        }
+    }
+
+    /**
+     * Saves the open menu's track to the library, or takes it out. Optimistic
+     * and rolled back on refusal, as [toggleLibrary] is for a page. A no-op
+     * when YouTube gave no token for the direction asked for.
+     */
+    fun toggleSongLibrary() {
+        if (!requireSignIn()) return
+        val before = _songMenu.value ?: return
+        val token = before.libraryToggleToken ?: return
+        val after = before.copy(inLibrary = !before.inLibrary)
+        _songMenu.value = after
+        viewModelScope.launch {
+            if (YtMusicRepository.setLibraryStatus(token).isSuccess) {
+                libraryStale = true
+            } else {
+                // Only if this is still the menu on screen.
+                _songMenu.compareAndSet(after, before)
+            }
         }
     }
 
@@ -1678,7 +1769,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             YtMusicRepository.homeRecentlyPlayed().onSuccess { shelf ->
                 // A full load that started meanwhile fetches Recents itself.
                 if (!isCurrentHomeLoad(identity, generation)) return@onSuccess
-                shelf?.let { publishHomeShelves(listOf(it), prepend = true) }
+                shelf?.let { publishHomeShelves(HomeFeedSlot.Recents, listOf(it)) }
             }
         }
     }
@@ -1737,7 +1828,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         _refreshing.value = _refreshing.value + feed
         viewModelScope.launch {
             when (feed) {
-                Feed.HOME -> refreshHome(identity)
+                Feed.HOME -> {
+                    homeReopenJob?.cancel()
+                    refreshHome(identity)
+                }
                 Feed.EXPLORE -> fetchExplore()
                 Feed.LIBRARY -> fetchLibrary(identity)
                 Feed.MIXES -> fetchMixes(identity)
@@ -1866,22 +1960,39 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val generation = homeLoadGeneration.incrementAndGet()
         _home.value = UiState.Loading
         homeContinuation = null
-        homeSeenTitles.clear()
+        homeFeed.clear()
         _homeLoadingMore.value = false
         _homeRecentlyPlayedLoading.value = _signedIn.value
-        // The core feed plus one browse per supplement. Recently played is left
-        // out: it has its own skeleton at the head of the page rather than the
-        // one at the tail.
-        _homePendingShelves.value = 1 + YtMusicRepository.HOME_SUPPLEMENT_BROWSE_IDS.size
-        loadTopPicks(identity, rebuild = false)
+        val flowQueries = homeFlowQueries()
+        homeReopenJob?.cancel()
+        val arranger = openHome(identity)
+        closeHomeChip()
+        homeMoodFeeds.clear()
+        if (_homeChips.value.isEmpty()) viewModelScope.launch { readHomeChips() }
+        // The core feed plus one browse per supplement plus Hello Flow / language shelves.
+        _homePendingShelves.value = 1 + YtMusicRepository.HOME_SUPPLEMENT_BROWSE_IDS.size + flowQueries.size
+        loadTopPicks(identity)
         viewModelScope.launch {
+            // Looked for once Home's own requests are out of the way, and kept
+            // for the next opening.
+            launch {
+                val home = arranger.await() ?: return@launch
+                delay(HOME_FIND_DELAY_MS)
+                HomeFreshener.save(getApplication(), identity, home)
+                HomeFreshener.find(home)
+                HomeFreshener.save(getApplication(), identity, home)
+            }
             launch {
                 try {
                     YtMusicRepository.home()
                         .onSuccess { feed ->
                             if (!isCurrentHomeLoad(identity, generation)) return@onSuccess
+                            val shelves = arranged(feed.shelves)
+                            if (!isCurrentHomeLoad(identity, generation)) return@onSuccess
                             homeContinuation = feed.continuation
-                            publishHomeShelves(feed.shelves)
+                            showHomeChips(feed.chips)
+                            publishHomeShelves(HomeFeedSlot.Core, shelves)
+                            loadPlacedHomeShelves(identity, generation)
                         }
                         .onFailure { failure ->
                             if (isCurrentHomeLoad(identity, generation) && _home.value !is UiState.Success) {
@@ -1898,7 +2009,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                         .onSuccess { shelf ->
                             if (isCurrentHomeLoad(identity, generation)) {
                                 _homeRecentlyPlayedLoading.value = false
-                                shelf?.let { publishHomeShelves(listOf(it), prepend = true) }
+                                shelf?.let { publishHomeShelves(HomeFeedSlot.Recents, listOf(it)) }
                             }
                         }
                         .onFailure {
@@ -1906,11 +2017,27 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                         }
                 }
             }
-            YtMusicRepository.HOME_SUPPLEMENT_BROWSE_IDS.forEach { browseId ->
+            flowQueries.forEachIndexed { idx, query ->
                 launch {
                     try {
-                        YtMusicRepository.homeSupplement(browseId).onSuccess { shelves ->
-                            if (isCurrentHomeLoad(identity, generation)) publishHomeShelves(shelves)
+                        homeFlowShelf(idx, query)?.let { shelf ->
+                            if (isCurrentHomeLoad(identity, generation)) {
+                                publishHomeShelves(HomeFeedSlot.flow(idx), listOf(shelf))
+                            }
+                        }
+                    } finally {
+                        homeShelfRequestSettled(identity, generation)
+                    }
+                }
+            }
+            YtMusicRepository.HOME_SUPPLEMENT_BROWSE_IDS.forEachIndexed { idx, browseId ->
+                launch {
+                    try {
+                        YtMusicRepository.homeSupplement(browseId).onSuccess { answer ->
+                            val shelves = arranged(answer)
+                            if (isCurrentHomeLoad(identity, generation)) {
+                                publishHomeShelves(HomeFeedSlot.supplement(idx), shelves)
+                            }
                         }
                     } finally {
                         homeShelfRequestSettled(identity, generation)
@@ -1920,62 +2047,279 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    // ---- A new Home at each opening -----------------------------------------
+
+    /** Begins an opening: what is arranged from here on is new against the ones before it. */
+    private fun openHome(identity: String?): Deferred<HomeArranger?> {
+        // Only what is already loaded: Home doesn't wait for the library.
+        val page = (_library.value as? UiState.Success)?.data
+        val library = MoodLibrary(
+            listener = identity,
+            likedSongs = page?.likedSongs.orEmpty(),
+            likedIds = LikeState.overrides.value.filterValues { it == LikeStatus.LIKE }.keys,
+            librarySongs = page?.librarySongs.orEmpty(),
+        )
+        return viewModelScope.async { HomeFreshener.open(getApplication(), library) }.also { homeArranger = it }
+    }
+
+    /** [shelves] as this opening shows them, under [mood]'s button if one is on: see [HomeArranger]. */
+    private suspend fun arranged(shelves: List<HomeShelf>, mood: String? = null): List<HomeShelf> {
+        val arranger = homeArranger?.await() ?: return shelves
+        return withContext(Dispatchers.Default) { arranger.arrange(shelves, mood) }
+    }
+
+    // ---- Home's mood buttons -------------------------------------------------
+
+    /** Filters Home by [chip]; the one already on turns off again. */
+    fun toggleHomeChip(chip: HomeChip) {
+        if (chip.title == _homeChip.value?.title) {
+            closeHomeChip()
+            return
+        }
+        homeMoodJob?.cancel()
+        _homeMoodLoadingMore.value = false
+        _homeChip.value = chip
+        val ready = homeMoodFeeds[chip.title]?.feed?.shelves()
+        if (ready != null) {
+            _homeMoodFeed.value = UiState.Success(ready)
+            return
+        }
+        _homeMoodFeed.value = UiState.Loading
+        homeMoodJob = viewModelScope.launch { loadHomeMood(chip) }
+    }
+
+    fun closeHomeChip(): Boolean {
+        if (_homeChip.value == null) return false
+        homeMoodJob?.cancel()
+        _homeMoodLoadingMore.value = false
+        _homeChip.value = null
+        return true
+    }
+
+    fun retryHomeMood() {
+        val chip = _homeChip.value ?: return
+        homeMoodJob?.cancel()
+        _homeMoodFeed.value = UiState.Loading
+        homeMoodJob = viewModelScope.launch { loadHomeMood(chip) }
+    }
+
+    private suspend fun loadHomeMood(chip: HomeChip) {
+        val identity = listenerKey()
+        val answer = YtMusicRepository.home(chip.params)
+        val shelves = answer.getOrNull()?.shelves?.let { arranged(it, chip.title) }
+        if (identity != listenerKey() || _homeChip.value?.title != chip.title) return
+        if (shelves.isNullOrEmpty()) {
+            // A refresh that failed leaves the songs already there.
+            if (_homeMoodFeed.value !is UiState.Success) {
+                _homeMoodFeed.value = UiState.Error(
+                    answer.exceptionOrNull()?.friendly() ?: text(R.string.couldnt_load_tracks),
+                )
+            }
+            return
+        }
+        val feed = HomeFeedAssembler().apply { put(HomeFeedSlot.Core, shelves) }
+        homeMoodFeeds[chip.title] = MoodFeed(feed, answer.getOrNull()?.continuation)
+        _homeMoodFeed.value = UiState.Success(feed.shelves())
+    }
+
+    /** [loadMoreHome] for the mood that is on. */
+    fun loadMoreHomeMood() {
+        val chip = _homeChip.value ?: return
+        val mood = homeMoodFeeds[chip.title] ?: return
+        val token = mood.continuation ?: return
+        if (_homeMoodLoadingMore.value) return
+        _homeMoodLoadingMore.value = true
+        homeMoodJob = viewModelScope.launch {
+            val page = YtMusicRepository.moreHome(token).getOrNull()
+            val shelves = page?.let { arranged(it.shelves, chip.title) }
+            if (_homeChip.value?.title != chip.title) return@launch
+            _homeMoodLoadingMore.value = false
+            if (page == null || shelves == null || homeMoodFeeds[chip.title] !== mood) return@launch
+            val before = mood.feed.shelves().size
+            mood.feed.addPage(shelves)
+            val all = mood.feed.shelves()
+            // Nothing new is the end, whatever token came with it.
+            mood.continuation = page.continuation.takeIf { all.size > before }
+            _homeMoodFeed.value = UiState.Success(all)
+        }
+    }
+
+    private fun showHomeChips(chips: List<HomeChip>) {
+        if (chips.isEmpty() || chips == _homeChips.value) return
+        _homeChips.value = chips
+        viewModelScope.launch(Dispatchers.IO) {
+            runCatching { homeChipsFile.writeText(chips.joinToString("\n") { "${it.params}\t${it.title}" }) }
+        }
+    }
+
+    private suspend fun readHomeChips() {
+        val kept = withContext(Dispatchers.IO) {
+            runCatching { homeChipsFile.takeIf { it.exists() }?.readLines() }.getOrNull().orEmpty().mapNotNull { line ->
+                val params = line.substringBefore('\t')
+                val title = line.substringAfter('\t', "")
+                if (params.isEmpty() || title.isEmpty()) null else HomeChip(title, params)
+            }
+        }
+        if (_homeChips.value.isEmpty()) _homeChips.value = kept
+    }
+
+    fun onAppLeft() {
+        if (appLeftAt == 0L) appLeftAt = android.os.SystemClock.elapsedRealtime()
+        // What was scrolled to since the last save counts as shown too.
+        val opening = homeArranger?.takeIf { it.isCompleted } ?: return
+        val identity = listenerKey()
+        viewModelScope.launch { opening.await()?.let { HomeFreshener.save(getApplication(), identity, it) } }
+    }
+
     /**
-     * Puts the Top Picks row on screen. A row lasts one hour of the clock —
-     * 3:00 to 4:00, not sixty minutes from whenever it was first built — and
-     * the first open in a new hour builds the next one. Until that's ready the
-     * last row stays up, so Home never waits on it; within the hour an open
-     * makes no requests for it at all. [rebuild] builds one regardless.
+     * The app is in front again. Home gets new songs, in place and with the
+     * old ones up until they are ready. Not after a glance elsewhere, such as
+     * a permission question or a reply to a message: that would swap the page
+     * under somebody still reading it.
      */
-    private fun loadTopPicks(identity: String?, rebuild: Boolean) {
+    fun onAppReopened() {
+        val away = if (appLeftAt == 0L) 0L else android.os.SystemClock.elapsedRealtime() - appLeftAt
+        appLeftAt = 0L
+        if (away < REOPEN_AFTER_MS || Feed.HOME in _refreshing.value) return
+        when (_home.value) {
+            is UiState.Success -> {
+                val identity = listenerKey()
+                homeReopenJob?.cancel()
+                homeReopenJob = viewModelScope.launch { refreshHome(identity) }
+            }
+            is UiState.Error -> loadHome()
+            is UiState.Loading -> Unit
+        }
+    }
+
+    private fun homeFlowQueries(): List<String> {
+        val languages = AppSettings.musicLanguages.value.take(4)
+        val scene = AppSettings.helloScene.value
+        if (languages.isEmpty() && scene == HelloScene.NONE) return emptyList()
+        return HelloFlowEngine.buildDiscoveryQueries(
+            HelloFlowContext(
+                preferredLanguages = languages.toSet(),
+                scene = scene,
+                discoveryLevel = AppSettings.helloDiscoveryLevel.value,
+                timeOfDay = TimeOfDayBucket.fromHour(java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)),
+            ),
+            limit = 4,
+        )
+    }
+
+    /** The Hello Flow or language shelf behind [query], the [idx]th of [homeFlowQueries], or null with nothing in it. */
+    private suspend fun homeFlowShelf(idx: Int, query: String): HomeShelf? {
+        val preferredLanguages = AppSettings.musicLanguages.value.take(4)
+        val activeScene = AppSettings.helloScene.value
+        val langLabel = preferredLanguages.getOrNull(idx)
+        val results = YtMusicRepository.search(query, SearchFilter.SONGS).getOrNull() ?: return null
+        val tracks = HelloFlowEngine.rankCandidates(
+            candidates = results.filterIsInstance<SearchResult.Track>().map { it.song },
+            existingIds = emptySet(),
+            context = HelloFlowContext(
+                preferredLanguages = preferredLanguages.toSet(),
+                scene = activeScene,
+                discoveryLevel = AppSettings.helloDiscoveryLevel.value,
+            ),
+            limit = 40,
+        )
+        if (tracks.isEmpty()) return null
+        val shelf = HomeShelf(
+            title = when {
+                activeScene != HelloScene.NONE && langLabel != null -> "$langLabel · ${activeScene.displayName}"
+                activeScene != HelloScene.NONE -> "${activeScene.displayName} Flow"
+                langLabel != null -> "$langLabel Hits"
+                else -> "Hello Flow"
+            },
+            subtitle = if (activeScene != HelloScene.NONE) {
+                "Hello Scenes · ${activeScene.displayName}"
+            } else {
+                "Picked for your language"
+            },
+            items = tracks.map(HomeArranger::itemOf),
+        )
+        // Cut to length only once in order, so the songs left out this time
+        // are there for the next.
+        return arranged(listOf(shelf)).first().let { it.copy(items = it.items.take(12)) }
+    }
+
+    /**
+     * Puts the Top Picks row on screen: the last one at once, so Home never
+     * waits on it, and a new one in its place as soon as that is built. Every
+     * opening of the app and every pull builds one.
+     */
+
+    private fun buildHelloCinemaLanguageCards(): List<TopPick> =
+        homeCinemaLanguages.map { lang ->
+            TopPick(
+                kind = com.music.hellomusic.data.model.TopPickKind.HELLO_CINEMA,
+                title = lang.cardTitle,
+                subtitle = lang.cardSubtitle,
+                images = cinemaCardArtwork[lang].orEmpty(),
+                cinemaLanguageId = lang.name,
+                primaryColorArgb = lang.gradientStartArgb,
+                secondaryColorArgb = lang.gradientEndArgb,
+                eyebrowColorArgb = lang.eyebrowArgb,
+            )
+        }
+
+    private fun publishMergedTopPicks(personal: List<TopPick>) {
+        val cleanPersonal = personal.filter { it.kind != com.music.hellomusic.data.model.TopPickKind.HELLO_CINEMA }
+        latestPersonalTopPicks = cleanPersonal
+        // Hello Cinema second: the listener's own newest release leads the row.
+        _topPicks.value = cleanPersonal.take(1) + buildHelloCinemaLanguageCards() + cleanPersonal.drop(1)
+    }
+
+    private fun ensureCinemaCardArtworkLoaded() {
+        if (cinemaArtworkJob?.isActive == true) return
+        com.music.hellomusic.data.cinema.HelloCinemaPortraitLoader.init(getApplication())
+        cinemaArtworkJob = viewModelScope.launch(Dispatchers.IO) {
+            for (lang in homeCinemaLanguages) {
+                if (cinemaCardArtwork[lang].isNullOrEmpty()) {
+                    val urls = runCatching {
+                        com.music.hellomusic.data.cinema.HelloCinemaPortraitLoader.resolveLanguageCardArtwork(lang, limit = 4)
+                    }.getOrDefault(emptyList())
+                    if (urls.isNotEmpty()) {
+                        cinemaCardArtwork[lang] = urls
+                        withContext(Dispatchers.Main) {
+                            publishMergedTopPicks(latestPersonalTopPicks)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private fun loadTopPicks(identity: String?) {
         topPicksJob?.cancel()
+        ensureCinemaCardArtworkLoaded()
         val file = File(getApplication<Application>().filesDir, TOP_PICKS_FILE)
-        val slot = topPicksSlot()
         topPicksJob = viewModelScope.launch {
             val stored = withContext(Dispatchers.IO) {
                 runCatching { file.takeIf { it.exists() }?.readText() }.getOrNull()?.let(TopPicks::decode)
             }?.takeIf { it.listener == identity && it.picks.isNotEmpty() }
             stored?.let { AppleArtistPhotos.seed(it.photos) }
             if (stored != null) {
-                _topPicks.value = stored.picks
-                topPicksSlotShown = stored.day
-            } else if (!rebuild) {
-                _topPicks.value = null
-            }
-            if (!rebuild && stored?.day == slot) {
-                _topPicksLoading.value = false
-                return@launch
+                publishMergedTopPicks(stored.picks)
+            } else if (_topPicks.value == null) {
+                publishMergedTopPicks(emptyList())
             }
             _topPicksLoading.value = _topPicks.value == null
             val picks = buildTopPicks()?.takeIf { it.isNotEmpty() }
             if (identity != listenerKey()) return@launch
             _topPicksLoading.value = false
             if (picks == null) {
-                if (_topPicks.value == null) _topPicks.value = emptyList()
+                if (_topPicks.value == null) publishMergedTopPicks(emptyList())
                 return@launch
             }
-            _topPicks.value = picks
-            topPicksSlotShown = slot
+            publishMergedTopPicks(picks)
             withContext(Dispatchers.IO) {
                 runCatching {
-                    file.writeText(TopPicks.encode(TopPicks.Stored(identity, slot, picks, AppleArtistPhotos.snapshot())))
+                    val personalOnly = picks.filter { it.kind != com.music.hellomusic.data.model.TopPickKind.HELLO_CINEMA }
+                    file.writeText(TopPicks.encode(TopPicks.Stored(identity, topPicksSlot(), personalOnly, AppleArtistPhotos.snapshot())))
                 }
             }
         }
-    }
-
-    /** The hour the row on screen was built in, e.g. `2026-10-21T15`. */
-    private var topPicksSlotShown: String? = null
-
-    /**
-     * Called when the app comes back to the foreground: if the clock has
-     * crossed into a new hour since the row on screen was built, build the
-     * next one. A no-op otherwise, and while one is building.
-     */
-    fun refreshTopPicksIfStale() {
-        if (topPicksJob?.isActive == true) return
-        if (topPicksSlotShown == null || topPicksSlotShown == topPicksSlot()) return
-        loadTopPicks(listenerKey(), rebuild = false)
     }
 
     /** Which hour of the clock [now] falls in: the date and the hour, 00 to 23. */
@@ -1995,6 +2339,81 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             Log.w("HelloMusic", "topPicks failed: ${e.message}")
             null
         }
+    }
+
+    // ---- Mood pages ---------------------------------------------------------
+
+    private val _moodMix = MutableStateFlow<UiState<MoodMix>>(UiState.Loading)
+
+    /** The open mood page's songs. */
+    val moodMix: StateFlow<UiState<MoodMix>> = _moodMix.asStateFlow()
+
+    private var moodMixJob: Job? = null
+
+    /** What the songs in [moodMix] were picked for, by how much listening, and at which opening. */
+    private var moodMixKey: List<Any?>? = null
+
+    /**
+     * Picks [mood]'s songs for this listener — see [MoodMixes]. Only called
+     * when a page is opened from its tile: coming back to one from
+     * an album leaves it as it was, and opening it again with nothing heard
+     * since gives the same page back, until the app is next opened.
+     */
+    fun openMoodMix(mood: TopPickMood, retry: Boolean = false) {
+        val identity = listenerKey()
+        val opening = homeArranger
+        val key = listOf(identity, mood, TasteStore.revision, opening)
+        val current = (_moodMix.value as? UiState.Success)?.data
+        if (!retry && key == moodMixKey && current != null) return
+        moodMixJob?.cancel()
+        moodMixKey = key
+        _moodMix.value = UiState.Loading
+        moodMixJob = viewModelScope.launch {
+            try {
+                val arranger = opening?.await()
+                val pages = MoodMixes.open(mood, moodLibrary(identity)) { arranger?.rotated(mood, it) ?: it }
+                pages.collect { mix ->
+                    if (identity != listenerKey()) return@collect
+                    if (!mix.loading) arranger?.let {
+                        it.moodShown(mood, mix.songs)
+                        HomeFreshener.save(getApplication(), identity, it)
+                    }
+                    _moodMix.value = when {
+                        mix.songs.isNotEmpty() -> UiState.Success(mix)
+                        mix.loading -> UiState.Loading
+                        else -> UiState.Error(text(R.string.mood_mix_empty))
+                    }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w("HelloMusic", "moodMix failed: ${e.message}")
+                if (_moodMix.value !is UiState.Success) {
+                    _moodMix.value = UiState.Error(text(R.string.couldnt_load_tracks))
+                }
+            }
+        }
+    }
+
+    private suspend fun moodLibrary(identity: String?): MoodLibrary {
+        if (!_signedIn.value) return MoodLibrary(listener = identity)
+        // The likes make the difference on a phone with no history yet, so a
+        // library still on its way is worth a moment.
+        if (_library.value is UiState.Error) loadLibrary()
+        val page = withTimeoutOrNull(4_000L) { _library.first { it !is UiState.Loading } }
+            .let { it ?: _library.value }.let { (it as? UiState.Success)?.data }
+        return MoodLibrary(
+            listener = identity,
+            likedSongs = page?.likedSongs.orEmpty(),
+            likedIds = likeStatuses.value.filterValues { it == LikeStatus.LIKE }.keys,
+            librarySongs = page?.librarySongs.orEmpty(),
+            playlistIds = page?.shelves
+                ?.firstOrNull { it.title == YtMusicRepository.PLAYLISTS_SHELF }
+                ?.items.orEmpty()
+                .mapNotNull { it.browseId }
+                // Liked Music is a playlist too, and already counted.
+                .filter { it.startsWith("VL") && it != "VLLM" },
+        )
     }
 
     /** This app's own Replay chart for the month — Top Picks' second opinion, and all it has signed out. */
@@ -2020,40 +2439,107 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private fun isCurrentHomeLoad(identity: String?, generation: Long) =
         identity == listenerKey() && generation == homeLoadGeneration.get()
 
-    private fun publishHomeShelves(shelves: List<HomeShelf>, prepend: Boolean = false) {
-        val existing = (_home.value as? UiState.Success)?.data.orEmpty()
-        if (prepend) {
-            // YouTube's core home can also contain a stale "Recently played"
-            // shelf. The dedicated history endpoint wins and replaces it.
-            val replacing = shelves.map { it.title.lowercase(Locale.ROOT) }.toSet()
-            homeSeenTitles.addAll(replacing)
-            _home.value = UiState.Success(shelves + existing.filterNot {
-                it.title.lowercase(Locale.ROOT) in replacing
-            })
-            return
-        }
-        val added = shelves.withoutRepeatsOf(existing)
-            .filter { homeSeenTitles.add(it.title.lowercase(Locale.ROOT)) }
-        if (added.isNotEmpty()) _home.value = UiState.Success(existing + added)
+    /** Files one request's answer in its place and draws the page again, in Home's fixed order. */
+    private fun publishHomeShelves(slot: HomeFeedSlot, shelves: List<HomeShelf>) {
+        homeFeed.put(slot, shelves)
+        showHomeFeed()
     }
 
-    /** Refreshes the core feed without blanking the current Play page first. */
+    private fun showHomeFeed() {
+        val shelves = homeFeed.shelves()
+        if (shelves.isNotEmpty()) _home.value = UiState.Success(shelves)
+    }
+
+    /**
+     * From the community, Covers and remixes and Forgotten favorites sit near
+     * the top of Home, but YouTube Music often sends them on a later page. The
+     * next few pages are read until all three are in, so they don't first
+     * appear above whoever has scrolled to the end.
+     */
+    private suspend fun loadPlacedHomeShelves(identity: String?, generation: Long) {
+        if (_homeLoadingMore.value) return
+        _homeLoadingMore.value = true
+        try {
+            var pages = 0
+            while (pages++ < PLACED_SHELF_PAGES && homeFeed.missesPlacedShelf()) {
+                val token = homeContinuation ?: break
+                val feed = YtMusicRepository.moreHome(token).getOrNull() ?: break
+                val shelves = arranged(feed.shelves)
+                if (!isCurrentHomeLoad(identity, generation)) return
+                homeFeed.addPage(shelves)
+                homeContinuation = feed.continuation
+                showHomeFeed()
+            }
+        } finally {
+            if (isCurrentHomeLoad(identity, generation)) _homeLoadingMore.value = false
+        }
+    }
+
+    /**
+     * A new opening of Home without blanking the page first. The songs that go
+     * into it are looked for first, so they follow what was just listened to.
+     */
     private suspend fun refreshHome(identity: String?) = coroutineScope {
+        val generation = homeLoadGeneration.get()
+        val opening = openHome(identity)
+        // The mood on screen is read again too; the others when next opened.
+        homeMoodFeeds.clear()
+        _homeChip.value?.let { chip ->
+            homeMoodJob?.cancel()
+            _homeMoodLoadingMore.value = false
+            homeMoodJob = launch { loadHomeMood(chip) }
+        }
+        val ready = async {
+            opening.await()?.let { withTimeoutOrNull(HOME_FIND_WAIT_MS) { HomeFreshener.find(it) } }
+        }
         val recent = if (_signedIn.value) async { YtMusicRepository.homeRecentlyPlayed() } else null
-        // Top Picks keeps to its hour; a pull refreshes the feed, not the
-        // picks, unless the hour has already turned over.
-        if (topPicksJob?.isActive != true) loadTopPicks(identity, rebuild = false)
+        if (topPicksJob?.isActive != true) loadTopPicks(identity)
+        homeFlowQueries().forEachIndexed { idx, query ->
+            launch {
+                homeFlowShelf(idx, query)?.let { shelf ->
+                    ready.await()
+                    if (isCurrentHomeLoad(identity, generation)) publishHomeShelves(HomeFeedSlot.flow(idx), listOf(shelf))
+                }
+            }
+        }
+        YtMusicRepository.HOME_SUPPLEMENT_BROWSE_IDS.forEachIndexed { idx, browseId ->
+            launch {
+                YtMusicRepository.homeSupplement(browseId).onSuccess { answer ->
+                    if (answer.isEmpty()) return@onSuccess
+                    val shelves = arranged(answer)
+                    ready.await()
+                    if (isCurrentHomeLoad(identity, generation)) publishHomeShelves(HomeFeedSlot.supplement(idx), shelves)
+                }
+            }
+        }
         YtMusicRepository.home().onSuccess { feed ->
             if (identity != listenerKey()) return@onSuccess
-            homeContinuation = feed.continuation
-            homeSeenTitles.clear()
-            val shelves = feed.shelves.withoutRepeatsOf(emptyList())
-                .filter { homeSeenTitles.add(it.title.lowercase(Locale.ROOT)) }
-            if (shelves.isNotEmpty()) _home.value = UiState.Success(shelves)
+            if (feed.shelves.isEmpty()) return@onSuccess
+            // Read whole before any of it is shown, so no section leaves the
+            // page and comes back while its own page is fetched again.
+            val further = ArrayList<List<HomeShelf>>()
+            val fresh = HomeFeedAssembler().apply { replaceHome(feed.shelves, emptyList()) }
+            var next = feed.continuation
+            while (further.size < PLACED_SHELF_PAGES && fresh.missesPlacedShelf()) {
+                val page = YtMusicRepository.moreHome(next ?: break).getOrNull() ?: break
+                further += page.shelves
+                fresh.addPage(page.shelves)
+                next = page.continuation
+            }
+            ready.await()
+            val first = arranged(feed.shelves)
+            val rest = further.map { arranged(it) }
+            if (identity != listenerKey() || generation != homeLoadGeneration.get()) return@onSuccess
+            homeContinuation = next
+            homeFeed.replaceHome(first, rest)
+            showHomeChips(feed.chips)
+            showHomeFeed()
         }
         recent?.await()?.onSuccess { shelf ->
-            if (identity == listenerKey()) shelf?.let { publishHomeShelves(listOf(it), prepend = true) }
+            if (identity == listenerKey()) shelf?.let { publishHomeShelves(HomeFeedSlot.Recents, listOf(it)) }
         }
+        ready.await()
+        opening.await()?.let { HomeFreshener.save(getApplication(), identity, it) }
     }
 
     /**
@@ -2065,21 +2551,24 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val token = homeContinuation ?: return
         if (_homeLoadingMore.value) return
         val identity = listenerKey()
+        val generation = homeLoadGeneration.get()
         _homeLoadingMore.value = true
         viewModelScope.launch {
             YtMusicRepository.moreHome(token).onSuccess { feed ->
-                if (identity == listenerKey()) {
-                    val existing = (_home.value as? UiState.Success)?.data ?: emptyList()
-                    val added = feed.shelves.withoutRepeatsOf(existing)
-                        .filter { homeSeenTitles.add(it.title.lowercase(Locale.ROOT)) }
+                val shelves = arranged(feed.shelves)
+                // A refresh that landed meanwhile has moved on to pages of its own.
+                if (isCurrentHomeLoad(identity, generation) && homeContinuation == token) {
+                    val before = homeFeed.shelves().size
+                    homeFeed.addPage(shelves)
+                    val grew = homeFeed.shelves().size > before
                     // A page with nothing new signals the feed has looped back on
                     // itself rather than run dry with a token still attached —
                     // treat it the same as exhausted so scrolling can't spin here.
-                    homeContinuation = feed.continuation.takeIf { added.isNotEmpty() }
-                    if (added.isNotEmpty()) _home.value = UiState.Success(existing + added)
+                    homeContinuation = feed.continuation.takeIf { grew }
+                    if (grew) showHomeFeed()
                 }
             }
-            if (identity == listenerKey()) _homeLoadingMore.value = false
+            if (isCurrentHomeLoad(identity, generation)) _homeLoadingMore.value = false
         }
     }
 
@@ -2453,11 +2942,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             _results.value = null
             return
         }
+        val parsed = NaturalLanguageSearch.parse(query)
+        val effectiveQuery = parsed.effectiveQuery
         val id = newestRequestId.incrementAndGet()
         _searchScrollReset.value += 1
         searchSession = null
         _searchLoadingMore.value = false
-        searchRequests.tryEmit(SearchRequest(query, _filter.value, id, refresh))
+        searchRequests.tryEmit(SearchRequest(effectiveQuery, _filter.value, id, refresh))
     }
 
     /**
@@ -2508,7 +2999,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 // in the results list looking like YouTube's and then behaved
                 // nothing like them. Every track found here takes the ordinary
                 // YouTube path and is handed to the module at playback time —
-                // see [SourceResolver.substituteForYouTube] — which upgrades
+                // see [SourceResolver.bestForStart] — which upgrades
                 // the ones it holds without any of them having to be a
                 // separate row to pick between.
                 // Signed in whenever there is an account: YouTube ranks a
@@ -2719,13 +3210,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 // and never takes the YouTube path — warming either half of
                 // this for one would be work nothing asks for.
                 if (SourceRegistry.parseTrackKey(audio.videoId) != null) return@runCatching
-                // JioSaavn first, on the same reasoning as the queue's
-                // read-ahead: it is the copy that will actually be played if it
-                // has the track, so warming YouTube's URL instead warms the one
-                // that loses. Pinned through [StreamChoice] so playback opens
-                // this very stream rather than racing for it again — see
-                // [SourceResolver.prefetchSubstitute], which requires it.
-                val warmed = SourceResolver.prefetchSubstitute(
+                // The same search playback makes, so a tap finds it answered or
+                // joins it part-way. The first quick copy is not pinned here:
+                // the song would then play in it with a better one on offer.
+                AudioCache.chooseBest(
+                    audio.videoId,
                     TrackMatcher.Target(
                         title = audio.title,
                         artist = audio.artist,
@@ -2735,10 +3224,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                         isVideo = audio.isVideo,
                     ),
                 )
-                if (warmed != null) {
-                    StreamChoice.remember(audio.videoId, warmed, substituted = true)
-                    return@runCatching
-                }
+                if (StreamChoice.of(audio.videoId) != null) return@runCatching
                 // Disabled, or hasn't got it: the tap path falls back to
                 // YouTube, so that is what is worth having ready.
                 StreamResolver.resolve(audio.videoId)
@@ -2747,6 +3233,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     companion object {
+        /** How many further pages of Home are read for the shelves that have a place near its top. */
+        private const val PLACED_SHELF_PAGES = 4
+        private const val HOME_CHIPS_FILE = "home_chips.txt"
+
+        /** Away for less than this, the app was not reopened, only glanced away from. */
+        private const val REOPEN_AFTER_MS = 30_000L
+        private const val HOME_FIND_DELAY_MS = 4_000L
+        private const val HOME_FIND_WAIT_MS = 6_000L
+
         /** Today's Top Picks row, kept so the next launch paints it before any request. */
         private const val TOP_PICKS_FILE = "top_picks_v4.json"
 
@@ -3667,6 +4162,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun removeAccount(accountId: String) {
         val fallback = authStore.removeAccount(accountId)
         forgetListenerCache(accountId)
+        LibrarySeen.forget(getApplication(), accountId)
         _googleAccounts.value = authStore.sessions
         if (fallback == null) { signOut(); return }
         selectProfile(fallback.accountId, fallback.activeProfileId ?: fallback.profiles.firstOrNull()?.profileId ?: return)

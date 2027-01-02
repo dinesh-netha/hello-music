@@ -330,13 +330,17 @@ Every one of these is optional — `config/config.go` carries the same defaults.
 | `JAM_CONTROL_RATE_PER_SECOND` | `25` | Per-member control ceiling. |
 | `JAM_FRAME_RATE_PER_SECOND` | `30` | Per-member WebSocket frame ceiling, including ping and sync frames. |
 | `JAM_MAX_PARTIES` | `50` | Maximum concurrent parties. Conservative default for Render Free (250 sockets at five devices each). |
-| `JAM_CREATE_RATE_PER_MINUTE` | `2` | Maximum new parties per client IP per minute. |
+| `JAM_CREATE_RATE_PER_MINUTE` | `2` | Maximum new parties per client IP per minute. An IPv6 /64 counts as one client, here and below. |
+| `JAM_LOOKUP_RATE_PER_MINUTE` | `60` | Joins, previews and invite pages together, per client IP per minute. |
+| `JAM_MAX_PARTIES_PER_ADDRESS` | `10` | Live parties one client IP may have created. |
+| `JAM_MAX_QUEUE_HISTORY` | `20` | Songs already played that a party's queue keeps. |
 | `JAM_RATE_LIMIT_MAX_ENTRIES` | `10000` | Maximum tracked client IPs before new creations are rejected, preventing the limiter itself from growing without bound. |
 | `JAM_REQUEST_MAX_BYTES` | `16384` | Maximum REST request size. |
-| `JAM_WEBSOCKET_MAX_BYTES` | `16384` | Maximum incoming WebSocket message size. |
+| `JAM_WEBSOCKET_MAX_BYTES` | `131072` | Maximum incoming WebSocket message size. |
 | `JAM_CONNECTION_IDLE_MS` | `900000` | Close a WebSocket that sends no message for 15 minutes. |
-| `JAM_ALLOWED_ORIGINS` | *(none)* | Comma-separated browser Origin allowlist. Native clients send no Origin and remain supported. |
-| `JAM_TRUST_PROXY` | `false` | Read `X-Forwarded-For` for rate limiting only when a trusted proxy terminates requests. |
+| `JAM_ALLOWED_ORIGINS` | *(none)* | Comma-separated browser origins to allow as well as Hello Music's own (`https://hellomusic.in` and the Windows app). Native clients send no Origin and remain supported. |
+| `JAM_TRUST_PROXY` | `false`, `true` on Render | Read the visitor's address from the proxy's headers, for rate limiting. Only for a server that a trusted proxy fronts. |
+| `JAM_CLIENT_IP_HEADER` | *(none)*, `CF-Connecting-IP` on Render | The header the proxy writes the visitor's address to. Without one, the last `X-Forwarded-For` entry is used. Name only a header that visitors can't set themselves. |
 | `JAM_PUBLIC_ORIGIN` | *(none)* | Public origin emitted verbatim in invite deep links, e.g. `https://party.example.com`. Set it when TLS terminates upstream and `X-Forwarded-Proto` may be rewritten or dropped along the way. |
 | `PORT` | `8000` | Port the server listens on. |
 | `RELEASE_ADMIN_TOKEN` | *(none)* | Signs in to `/admin`. At least 24 characters; shorter or unset turns the admin API off (`503`). The blueprint has Render generate it. |
@@ -347,7 +351,15 @@ Every one of these is optional — `config/config.go` carries the same defaults.
 
 ## Releases and update notices
 
-The apps learn about new versions from this server, not from GitHub: a release
+**Android from 1.3.2 on reads GitHub releases itself** (`AppUpdateChecker`,
+`UPDATE_GITHUB_REPO`), not this server: publish a release tagged `vX.Y.Z` with
+`HelloMusic-X.Y.Z.apk` (universal) and its `-arm64-v8a`, `-armeabi-v7a` and
+`-x86_64` files attached; each phone takes its own, else the universal, and finds
+it within 30 minutes of use. What follows is for the web app and for Android
+1.3.1 and older, which only know this server: keep one Android release published
+here that is 1.3.2 or newer, so those phones can move over.
+
+Those apps learn about new versions from this server: a release
 published in the admin dashboard reaches every open Android and web app within
 seconds, and pops up as the "New update available" card with its own title and
 feature list. Nothing about a release is written into the apps.
@@ -368,7 +380,9 @@ How each app takes the news:
   and an app that was offline picks the release up as soon as it's back.
 - **Remind Me Later** hides that version for `UPDATE_REMIND_HOURS` (Android,
   `local.properties`) or `VITE_UPDATE_REMIND_HOURS` (web), 24 by default.
-  **✕** hides that version for good; a newer one still pops up.
+  On the web, **✕** hides that version for good; a newer one still pops up.
+- **Picture.** A release's optional picture URL (https, 16:9) is shown over
+  "What's new" in the Android popup.
 - **Mandatory.** Tick it only for incompatible or security-critical releases.
   An app below the highest published mandatory version gets a card it can't
   close, offering the newest release. Apps already at or past it aren't forced.
@@ -382,7 +396,7 @@ Publishing a release:
    https (a GitHub release asset works). In the dashboard pick *Android app*,
    enter the same version name and code, the APK URL, and its size and SHA-256
    (`Get-FileHash HelloMusic.apk`): the app refuses a download that doesn't
-   match. "Update Now" downloads it and opens Android's installer; settings,
+   match, and the server won't publish an Android release without it. "Update Now" downloads it and opens Android's installer; settings,
    library and downloads stay, because it installs over the same package.
 2. **Web.** Raise `version` in `web/app/package.json`, deploy the build, and
    only then publish a *Web app* release with that version. "Update Now"
@@ -390,8 +404,7 @@ Publishing a release:
    reloads, and puts the queue, the track and its position back afterwards.
 
 The web app's origin must be in `JAM_ALLOWED_ORIGINS` (its fetch and event
-stream are cross-origin). Android needs `UPDATE_SERVER=https://<service>.onrender.com`
-in `local.properties`; the web app uses `VITE_UPDATE_SERVER_URL`, or the Listen
+stream are cross-origin). The web app uses `VITE_UPDATE_SERVER_URL`, or the Listen
 Together server (`VITE_PARTY_SERVER_URL`) when that isn't set.
 
 On Render's free plan the server sleeps after ~15 idle minutes: open streams

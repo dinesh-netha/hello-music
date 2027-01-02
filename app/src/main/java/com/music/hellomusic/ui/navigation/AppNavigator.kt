@@ -3,6 +3,7 @@ package com.music.hellomusic.ui.navigation
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.mutableStateListOf
 import com.music.hellomusic.data.model.HomeShelf
+import com.music.hellomusic.data.model.TopPickMood
 import com.music.hellomusic.ui.screens.SettingsCategory
 import com.music.hellomusic.ui.screens.SettingsChoiceKind
 
@@ -20,7 +21,7 @@ sealed interface AppRoute {
     data object AccountScrobbling : AppRoute
     data object Sources : AppRoute
     data object ListenTogether : AppRoute
-    data object WearOs : AppRoute
+    data object DrivingMode : AppRoute
     data object Equalizer : AppRoute
     data object Replay : AppRoute
     data object History : AppRoute
@@ -47,6 +48,9 @@ sealed interface AppRoute {
     /** Find Your Mood's Show all: every mood and activity, as a grid. */
     data object Moods : AppRoute
 
+    /** One mood's songs, picked for this listener. [title] is its name as the tile had it. */
+    data class MoodMix(val mood: TopPickMood, val title: String) : AppRoute
+
     /** One category of Settings, opened from its row on the main Settings page. */
     data class SettingsSection(val category: SettingsCategory) : AppRoute
 
@@ -58,6 +62,26 @@ sealed interface AppRoute {
 
     /** Settings -> Appearance -> Dynamic Island customisation. */
     data object DynamicIslandSettings : AppRoute
+
+    /** Settings -> Wallpaper: the listener's photo on the lock screen. */
+    data object Wallpaper : AppRoute
+
+    /**
+     * Whether this is Settings or one of the pages of settings under it: those
+     * share a palette, a centred title in the bar and a slide between them. A
+     * new page of settings belongs in here.
+     */
+    val isSettingsPage: Boolean
+        get() = when (this) {
+            Settings, is SettingsSection, is SettingsChoice,
+            AccountScrobbling, Discord, Sources, ListenTogether,
+            DriveBackup, DriveDevices, Equalizer, EqualizerPresets, DynamicIslandSettings,
+            Wallpaper,
+            -> true
+            DrivingMode, Replay, History, Spotify, Downloads, Moods, is MoodMix,
+            is LibraryShowAll, is ArtistShelf,
+            -> false
+        }
 }
 
 /**

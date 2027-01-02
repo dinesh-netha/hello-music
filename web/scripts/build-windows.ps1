@@ -64,6 +64,8 @@ $env:VITE_UPDATE_SERVER_URL = $server
 npx -y pnpm@12.11.2 --dir "$root\web" install
 npx -y pnpm@12.11.2 --dir "$root\web\app" build
 npx -y pnpm@12.11.2 --dir "$root\web\extension" build
+# Git does not track these two, so a fresh clone has neither.
+New-Item -ItemType Directory -Force "$root\web\src-tauri\resources\chrome-extension", "$root\web\src-tauri\binaries" | Out-Null
 Copy-Item "$root\web\extension\.output\chrome-mv3\*" "$root\web\src-tauri\resources\chrome-extension" -Recurse -Force
 
 $env:PATH = "$ToolDir;$env:PATH;$llvm"

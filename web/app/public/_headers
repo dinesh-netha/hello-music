@@ -1,0 +1,15 @@
+# Response headers for the deployed site (Cloudflare Pages, Netlify).
+#
+# 'unsafe-eval' stays: YouTube's player functions and BotGuard are run from
+# text (src/playback/youtube). Inline scripts and scripts from other sites are
+# refused. Artwork, media, lyrics and the party server come from many hosts, so
+# those allow any secure address.
+/*
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-eval'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; media-src 'self' data: blob: https:; connect-src 'self' data: blob: https: wss:; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; frame-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()
+
+/version.json
+  Cache-Control: no-store

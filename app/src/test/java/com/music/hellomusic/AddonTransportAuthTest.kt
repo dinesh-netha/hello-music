@@ -20,7 +20,7 @@ class AddonTransportAuthTest {
     @Test
     fun addonRequestsDoNotInheritWebDavCredentials() {
         val server = MockWebServer().apply { start() }
-        WebDavAuth.update(server.url("/").host, "Basic dXNlcjpwYXNz")
+        WebDavAuth.update(server.url("/").toString(), "Basic dXNlcjpwYXNz")
         try {
             server.enqueue(MockResponse().setBody("{}"))
             AddonClient.client
@@ -51,7 +51,7 @@ class AddonTransportAuthTest {
     @Test
     fun moduleIndexRequestsDoNotInheritWebDavCredentials() = runBlocking {
         val server = MockWebServer().apply { start() }
-        WebDavAuth.update(server.url("/").host, "Basic dXNlcjpwYXNz")
+        WebDavAuth.update(server.url("/").toString(), "Basic dXNlcjpwYXNz")
         try {
             server.enqueue(MockResponse().setBody("""{"category:music":[]}"""))
             val result = ModuleManager().fetchIndex(server.url("/index.json").toString())
@@ -69,7 +69,7 @@ class AddonTransportAuthTest {
     @Test
     fun addonStreamProbeDoesNotInheritWebDavCredentials() = runBlocking {
         val server = MockWebServer().apply { start() }
-        WebDavAuth.update(server.url("/").host, "Basic dXNlcjpwYXNz")
+        WebDavAuth.update(server.url("/").toString(), "Basic dXNlcjpwYXNz")
         try {
             server.enqueue(
                 MockResponse()

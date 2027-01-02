@@ -3,6 +3,7 @@ package com.music.hellomusic.ui.onboarding
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -15,6 +16,7 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -24,6 +26,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -37,10 +40,13 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -98,8 +104,11 @@ import com.music.hellomusic.ui.theme.withWordmark
 fun OnboardingScreen(
     signedIn: Boolean,
     initialName: String,
-    /** Saves the party name. Called on Next, before the second page. */
+    initialLanguages: Set<String> = emptySet(),
+    /** Saves the party name. Called on Next, before the language page. */
     onNameChosen: (String) -> Unit,
+    /** Saves the preferred music languages (multi-select). */
+    onLanguagesChosen: (Set<String>) -> Unit = {},
     /** Opens the Google sign-in. The caller finishes onboarding once it lands. */
     onSignIn: () -> Unit,
     onFinish: () -> Unit,
@@ -107,9 +116,12 @@ fun OnboardingScreen(
 ) {
     var page by rememberSaveable { mutableIntStateOf(PAGE_NAME) }
     var name by rememberSaveable { mutableStateOf(initialName) }
+    var selectedLanguages by remember { mutableStateOf(initialLanguages) }
     val focusManager = LocalFocusManager.current
 
-    BackHandler(enabled = page == PAGE_CONNECT) { page = PAGE_NAME }
+    BackHandler(enabled = page > PAGE_NAME) {
+        page = if (page == PAGE_CONNECT) PAGE_LANGUAGES else PAGE_NAME
+    }
     // "Sign in with Google" goes through the app's own sign-in WebView, raised
     // over this page; the account landing is what ends the welcome.
     LaunchedEffect(signedIn, page) {
@@ -118,7 +130,13 @@ fun OnboardingScreen(
 
     // The mesh never settles on one palette: each crossfade is as long as the
     // hold, so one runs straight into the next.
-    val palette = cyclingMeshPalette(if (page == PAGE_NAME) WelcomeMeshPalettes else ConnectPalettes)
+    val palette = cyclingMeshPalette(
+        when (page) {
+            PAGE_NAME -> WelcomeMeshPalettes
+            PAGE_LANGUAGES -> LanguagePalettes
+            else -> ConnectPalettes
+        },
+    )
 
     Box(
         modifier
@@ -176,11 +194,29 @@ fun OnboardingScreen(
                             if (chosen.isEmpty()) return@next
                             focusManager.clearFocus()
                             onNameChosen(chosen)
-                            if (signedIn) onFinish() else page = PAGE_CONNECT
+                            page = PAGE_LANGUAGES
+                        },
+                    )
+                    PAGE_LANGUAGES -> LanguagePage(
+                        selected = selectedLanguages,
+                        onToggle = { lang ->
+                            selectedLanguages = if (lang in selectedLanguages) {
+                                selectedLanguages - lang
+                            } else {
+                                selectedLanguages + lang
+                            }
+                        },
+                        onBack = { page = PAGE_NAME },
+                        onContinue = {
+                            onLanguagesChosen(selectedLanguages)
+                            onFinish()
+                        },
+                        onSkip = {
+                            onFinish()
                         },
                     )
                     else -> ConnectPage(
-                        onBack = { page = PAGE_NAME },
+                        onBack = { page = PAGE_LANGUAGES },
                         onSignIn = onSignIn,
                         onSkip = onFinish,
                     )
@@ -220,11 +256,11 @@ private fun ColumnScope.NamePage(
         exit = fadeOut() + shrinkVertically(),
     ) {
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-            Spacer(Modifier.height(56.dp))
+            Spacer(Modifier.height(37.dp))
             Image(
                 painter = painterResource(Res.drawable.ic_logo),
                 contentDescription = null,
-                modifier = Modifier.size(width = 40.dp, height = 45.dp),
+                modifier = Modifier.size(64.dp),
             )
         }
     }
@@ -445,11 +481,191 @@ private fun BackButton(onClick: () -> Unit) {
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ColumnScope.LanguagePage(
+    selected: Set<String>,
+    onToggle: (String) -> Unit,
+    onBack: () -> Unit,
+    onContinue: () -> Unit,
+    onSkip: () -> Unit,
+) {
+    val frostShape = RoundedCornerShape(28.dp)
+    val frostSurface = Brush.verticalGradient(
+        listOf(
+            Color(0xFFF8F8FA).copy(alpha = 0.84f),
+            Color(0xFFECECF1).copy(alpha = 0.78f),
+        ),
+    )
+
+    Spacer(Modifier.height(16.dp))
+    BackButton(onBack)
+    Spacer(Modifier.height(18.dp))
+    Title("Choose your music languages")
+    Spacer(Modifier.height(8.dp))
+    Text(
+        text = "Pick one or more languages to play songs tailored to your taste.",
+        style = MaterialTheme.typography.bodyLarge,
+        fontSize = 15.sp,
+        lineHeight = 21.sp,
+        color = Color.White.copy(alpha = 0.78f),
+    )
+    Spacer(Modifier.height(18.dp))
+
+    // White frosted glass container holding the multi-select language chips.
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .weight(1f)
+            .clip(frostShape)
+            .background(frostSurface)
+            .border(1.dp, Color.White.copy(alpha = 0.72f), frostShape)
+            .padding(16.dp),
+    ) {
+        FlowRow(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            MusicLanguageOptions.forEach { option ->
+                FrostedLanguageChip(
+                    option = option,
+                    selected = option.name in selected,
+                    onClick = { onToggle(option.name) },
+                )
+            }
+        }
+    }
+
+    Spacer(Modifier.height(18.dp))
+    val continueLabel = if (selected.isEmpty()) "Continue" else "Continue (${selected.size})"
+    PillButton(
+        label = continueLabel,
+        onClick = onContinue,
+        enabled = selected.isNotEmpty(),
+        primary = true,
+    )
+    Spacer(Modifier.height(10.dp))
+    PillButton(
+        label = "Skip for now",
+        onClick = onSkip,
+        primary = false,
+    )
+    Spacer(Modifier.height(16.dp))
+}
+
+@Composable
+private fun FrostedLanguageChip(
+    option: MusicLanguageOption,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val scale by animateFloatAsState(if (pressed) 0.96f else 1f, spring(stiffness = 900f), label = "langChipScale")
+    val bg by animateColorAsState(
+        targetValue = if (selected) Color(0xFF141416) else Color.White.copy(alpha = 0.68f),
+        animationSpec = tween(180),
+        label = "langChipBg",
+    )
+    val borderColor by animateColorAsState(
+        targetValue = if (selected) Color(0xFF141416) else Color.White.copy(alpha = 0.92f),
+        animationSpec = tween(180),
+        label = "langChipBorder",
+    )
+    val primaryText by animateColorAsState(
+        targetValue = if (selected) Color.White else Color(0xFF141416),
+        animationSpec = tween(180),
+        label = "langChipText",
+    )
+    val secondaryText = if (selected) Color.White.copy(alpha = 0.72f) else Color(0xFF141416).copy(alpha = 0.56f)
+
+    Row(
+        modifier = Modifier
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
+            .clip(RoundedCornerShape(18.dp))
+            .background(bg)
+            .border(1.dp, borderColor, RoundedCornerShape(18.dp))
+            .clickable(
+                interactionSource = interaction,
+                indication = null,
+                onClick = onClick,
+            )
+            .padding(horizontal = 14.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Column {
+            Text(
+                text = option.name,
+                style = MaterialTheme.typography.titleSmall,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.W600,
+                color = primaryText,
+                maxLines = 1,
+            )
+            if (option.nativeName != null) {
+                Text(
+                    text = option.nativeName,
+                    style = MaterialTheme.typography.bodySmall,
+                    fontSize = 12.sp,
+                    color = secondaryText,
+                    maxLines = 1,
+                )
+            }
+        }
+        if (selected) {
+            Icon(
+                imageVector = HelloMusicIcons.Check,
+                contentDescription = null,
+                tint = Color.White,
+                modifier = Modifier.size(16.dp),
+            )
+        }
+    }
+}
+
+private data class MusicLanguageOption(val name: String, val nativeName: String? = null)
+
+private val MusicLanguageOptions = listOf(
+    MusicLanguageOption("Telugu", "తెలుగు"),
+    MusicLanguageOption("Hindi", "हिन्दी"),
+    MusicLanguageOption("English"),
+    MusicLanguageOption("Malayalam", "മലയാളം"),
+    MusicLanguageOption("Tamil", "தமிழ்"),
+    MusicLanguageOption("Kannada", "ಕನ್ನಡ"),
+    MusicLanguageOption("Punjabi", "ਪੰਜਾਬੀ"),
+    MusicLanguageOption("Bengali", "বাংলা"),
+    MusicLanguageOption("Marathi", "मराठी"),
+    MusicLanguageOption("Gujarati", "ગુજરાતી"),
+    MusicLanguageOption("Bhojpuri", "भोजपुरी"),
+    MusicLanguageOption("Urdu", "اردو"),
+    MusicLanguageOption("Odia", "ଓଡ଼ିଆ"),
+    MusicLanguageOption("Assamese", "অসমীয়া"),
+    MusicLanguageOption("Korean", "한국어"),
+    MusicLanguageOption("Japanese", "日本語"),
+    MusicLanguageOption("Spanish", "Español"),
+    MusicLanguageOption("French", "Français"),
+)
+
 private const val PAGE_NAME = 0
-private const val PAGE_CONNECT = 1
+private const val PAGE_LANGUAGES = 1
+private const val PAGE_CONNECT = 2
 
 /** Long enough for a full name; the party server keeps the first 80. */
 private const val NAME_LIMIT = 40
+
+/** Cool airy gradient that makes the white frosted glass card pop. */
+private val LanguagePalettes = listOf(
+    MeshPalette(listOf(Color(0xFF5B8DEF), Color(0xFF8B5CF6), Color(0xFFEC4899), Color(0xFF0EA5E9))),
+    MeshPalette(listOf(Color(0xFF6366F1), Color(0xFF06B6D4), Color(0xFFA855F7), Color(0xFF3B82F6))),
+    MeshPalette(listOf(Color(0xFF14B8A6), Color(0xFF6366F1), Color(0xFFF472B6), Color(0xFF2563EB))),
+)
 
 /** The account page keeps leaning into YouTube's red while it moves. */
 private val ConnectPalettes = listOf(

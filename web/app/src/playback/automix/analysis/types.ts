@@ -14,7 +14,7 @@ export interface TrackTags {
 
 // Hello Music: 8 records music videos, 7 widens the vocal mask to the loop searches, 6 adds Beat This! (re-exported), 5 the vocal mask; 3 since the gap-tolerant fitGrid (beatgrid.ts) and the head/tail
 // grids; AutoMix's whole-track grids were mostly unusable on real songs.
-export const ANALYSIS_VERSION = 8;
+export const ANALYSIS_VERSION = 9;
 
 /** Hello Music: Beat This!'s beats and downbeats over one window, on the track's timeline. */
 export interface BeatSide {
@@ -66,6 +66,10 @@ export interface TrackAnalysis {
   energyCurve: number[];
   introEndSec: number | null;
   outroStartSec: number | null;
+  /** First timestamp where audible music starts (skips leading dead air). */
+  audibleStartSec?: number | null;
+  /** Last timestamp where audible music is present before trailing silence. */
+  audibleEndSec?: number | null;
   /** Hello Music: the grid where the track is mixed out; null when no beat was found there. */
   tailGrid?: LocalGrid | null;
   /** Hello Music: Beat This! over the opening (where it's mixed in) and the end (where it's mixed out). */

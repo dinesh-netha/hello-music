@@ -73,7 +73,7 @@ class AudioPipelineTelemetryTest {
 
     @Test
     fun flacHighRes24Bit48kStereoCalculatesPcmRateSeparately() {
-        // Hi-Res FLAC: 24-bit, 48.0 kHz stereo
+        // High-resolution FLAC: 24-bit, 48.0 kHz stereo
         // True PCM throughput: 24 * 48000 * 2 / 1000 = 2304 kbps
         // Actual encoded stream bitrate: 1540 kbps
         val hiResSnapshot = NerdStats.Snapshot(
@@ -91,7 +91,8 @@ class AudioPipelineTelemetryTest {
         assertNotEquals(2304, hiResSnapshot.bitrateKbps)
         assertEquals(2304, hiResSnapshot.pcmDataRateKbps)
         assertTrue(hiResSnapshot.isLossless)
-        assertTrue(hiResSnapshot.isHiRes)
+        // Deeper than CD but still within what the Lossless setting allows.
+        assertFalse(hiResSnapshot.isHiRes)
     }
 
     @Test

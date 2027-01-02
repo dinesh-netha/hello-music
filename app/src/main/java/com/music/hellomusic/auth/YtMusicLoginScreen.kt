@@ -5,6 +5,7 @@ import android.annotation.SuppressLint
 import android.app.Activity
 import android.webkit.CookieManager
 import android.webkit.WebView
+import android.webkit.WebResourceRequest
 import android.webkit.WebViewClient
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -306,8 +307,14 @@ fun YtMusicLoginScreen(
                         // listener to choose an identity on this very page.
                         // Capturing automatically here is the race that used to
                         // create a fake "Personal" profile and close too soon.
-                        currentOnPageReady(url?.startsWith(MUSIC_ORIGIN) == true)
+                        currentOnPageReady(url == MUSIC_ORIGIN || url?.startsWith("$MUSIC_ORIGIN/") == true)
                     }
+
+                    // Which sites a sign-in passes through can't be listed: a
+                    // workplace account goes by way of its own. But all of them
+                    // are https, and none needs to open another app.
+                    override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean =
+                        !request.url.scheme.equals("https", ignoreCase = true)
                 }
 
                 webView = this

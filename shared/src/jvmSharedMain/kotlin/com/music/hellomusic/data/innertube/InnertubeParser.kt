@@ -9,6 +9,7 @@ import com.music.hellomusic.data.model.ArtistRef
 import com.music.hellomusic.data.model.completeArtistCredits
 import com.music.hellomusic.data.model.BrowseItem
 import com.music.hellomusic.data.model.BrowseType
+import com.music.hellomusic.data.model.HomeChip
 import com.music.hellomusic.data.model.HomeShelf
 import com.music.hellomusic.data.model.LibraryState
 import com.music.hellomusic.data.model.LikeStatus
@@ -219,6 +220,21 @@ object InnertubeParser {
                 ?: section.o("musicShelfRenderer")?.let(::plainShelf)
         }
     }
+
+    /**
+     * The mood buttons at the head of Home. Each is Home again with params of
+     * its own. The names come in the listener's language, in YouTube's order.
+     */
+    fun parseHomeChips(response: JsonObject): List<HomeChip> =
+        collectRenderers(response, "chipCloudChipRenderer").mapNotNull { chip ->
+            val endpoint = chip.o("navigationEndpoint").o("browseEndpoint") ?: return@mapNotNull null
+            if (endpoint.s("browseId") != "FEmusic_home") return@mapNotNull null
+            val params = endpoint.s("params") ?: return@mapNotNull null
+            val title = chip.o("text").runs().takeIf { it.isNotBlank() } ?: return@mapNotNull null
+            HomeChip(title, params)
+        }.distinctBy { it.title }
+            // Podcasts are no mood, and nothing here plays them.
+            .filterNot { it.title.equals("Podcasts", ignoreCase = true) }
 
     /**
      * The Moods & genres browse page is a set of navigation-button grids, not

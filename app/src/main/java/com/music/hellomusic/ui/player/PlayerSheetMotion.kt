@@ -13,6 +13,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.platform.WindowInfo
 import com.music.hellomusic.ui.components.MiniPlayerPull
 import kotlinx.coroutines.CoroutineScope
@@ -24,13 +25,19 @@ import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.math.abs
 
 /**
- * The spring every open and close runs on: critically damped, so it never
+ * The spring every open and close but a pull's release runs on: critically damped, so it never
  * bounces, with about 0.45s of response — the way Apple Music's player sheet
  * moves. Unlike a timed ease it has no fast end: it leaves briskly and then
  * spends most of its time settling, slower and slower, into place, which is
  * where the eye is following the artwork home.
  */
 private const val SLIDE_STIFFNESS = 195f
+
+/**
+ * The spring a pull is let go on: the finger has already carried the player
+ * most of the way, and what is left snaps shut in about a fifth of a second.
+ */
+private const val RELEASE_STIFFNESS = 600f
 
 /** Close enough to stop, in pixels — rather than a spring's whole long tail. */
 private const val SLIDE_SETTLED_PX = 0.5f
@@ -39,7 +46,13 @@ private const val SLIDE_SETTLED_PX = 0.5f
 private const val SHEET_VELOCITY_FRESH_MS = 80f
 
 /** How long a sheet waits to be laid out before an open starts regardless. */
-private const val LAYOUT_WAIT_MS = 300L
+private const val LAYOUT_WAIT_MS = 1000L
+
+/** A frame no longer than this counts as the sheet's first heavy ones being over. */
+private const val STEADY_FRAME_NANOS = 34_000_000L
+
+/** The most frames an open holds still for, waiting for a steady one. */
+private const val STEADY_FRAME_LIMIT = 8
 
 /**
  * How long after the sheet appears its window gets its exit animation back —
@@ -193,6 +206,7 @@ class PlayerSheetMotion(
             // The sheet's window takes a frame or two to exist. Started before
             // then, the first stretch of the slide would happen to nothing.
             withTimeoutOrNull(LAYOUT_WAIT_MS) { snapshotFlow { laidOut }.first { it } }
+            awaitSteadyFrame()
             slide(from = travel, to = 0f)
             held = Float.NaN
         }
@@ -312,7 +326,7 @@ class PlayerSheetMotion(
             // The finger's own speed goes into the spring, so the player
             // carries on as it was moving and then settles — a flick fast,
             // a slow pull gently.
-            slide(from = from, to = if (open) 0f else travel, velocity = speed)
+            slide(from = from, to = if (open) 0f else travel, velocity = speed, stiffness = RELEASE_STIFFNESS)
             if (open) held = Float.NaN else dismissQuietly()
         }
     }
@@ -330,7 +344,27 @@ class PlayerSheetMotion(
         window = null
     }
 
-    private suspend fun slide(from: Float, to: Float, velocity: Float = 0f) {
+    /**
+     * Until the player's first frames, much the longest it ever draws, are out
+     * of the way. The slide runs on the clock, not on frames: started into one
+     * of those, it came back from it most of the way open, and the cover was
+     * never seen leaving the mini player.
+     */
+    private suspend fun awaitSteadyFrame() {
+        var last = withFrameNanos { it }
+        repeat(STEADY_FRAME_LIMIT) {
+            val now = withFrameNanos { it }
+            if (now - last <= STEADY_FRAME_NANOS) return
+            last = now
+        }
+    }
+
+    private suspend fun slide(
+        from: Float,
+        to: Float,
+        velocity: Float = 0f,
+        stiffness: Float = SLIDE_STIFFNESS,
+    ) {
         val travel = travel()
         animate(
             initialValue = from,
@@ -338,7 +372,7 @@ class PlayerSheetMotion(
             initialVelocity = velocity,
             animationSpec = spring(
                 dampingRatio = Spring.DampingRatioNoBouncy,
-                stiffness = SLIDE_STIFFNESS,
+                stiffness = stiffness,
                 visibilityThreshold = SLIDE_SETTLED_PX,
             ),
         ) { value, _ ->
