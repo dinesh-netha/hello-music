@@ -253,6 +253,12 @@ android {
             isReturnDefaultValues = true
             // The app's own fonts and strings, for the Robolectric tests.
             isIncludeAndroidResources = true
+            all { test ->
+                test.systemProperty(
+                    "robolectric.dependency.repo.url",
+                    "https://repo.maven.apache.org/maven2",
+                )
+            }
         }
     }
     ndkVersion = "28.2.13676358"

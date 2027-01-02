@@ -264,6 +264,10 @@ android {
             isIncludeAndroidResources = true
             all { test ->
                 test.maxHeapSize = "3g"
+                test.systemProperty(
+                    "robolectric.dependency.repo.url",
+                    "https://repo.maven.apache.org/maven2",
+                )
                 // Where TvScreensTest writes its screenshots.
                 test.systemProperty("tv.screenshots", layout.buildDirectory.dir("tv-screenshots").get().asFile.path)
             }
