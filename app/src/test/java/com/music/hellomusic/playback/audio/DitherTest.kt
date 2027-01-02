@@ -42,7 +42,9 @@ class DitherTest {
         println("DITHER harmonics: bare %.1f dB, dithered %.1f dB below the tone".format(undithered, dithered))
 
         assertTrue("undithered rounding should distort here: $undithered dB", undithered > -40)
-        assertTrue("dithered $dithered dB vs $undithered dB", dithered < undithered - 25)
+        // The dither is random, so the level left at a harmonic varies from run to run, by 33 dB
+        // below the bare one on average. At 25 dB about one run in 300 failed by chance.
+        assertTrue("dithered $dithered dB vs $undithered dB", dithered < undithered - 20)
     }
 
     /** A clean 16-bit tone: itself dithered, as a mastered file is, so any harmonic found was added here. */

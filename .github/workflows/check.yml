@@ -41,6 +41,14 @@ jobs:
           mkdir -p ~/.android
           echo "$DEBUG_KEYSTORE_BASE64" | base64 -d > ~/.android/debug.keystore
 
+      # Robolectric downloads the Android versions its tests run on while they
+      # run, outside Gradle's own cache, and one refused download fails them all.
+      - name: Cache Robolectric's Android versions
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-4.16-sdk34-sdk35
+
       - name: Tests
         run: ./gradlew testDevDebugUnitTest :shared:jvmTest
 
