@@ -1,4 +1,4 @@
-﻿<?xml version='1.0' encoding='utf-8'?>
+<?xml version='1.0' encoding='utf-8'?>
 <resources>
     <string name="app_name">Hello Music</string>
     <string name="playback_channel_name">Teraz gra</string>
@@ -1771,6 +1771,7 @@
     <string name="quality_data_header">Szacowane dane na 3-minutowy utwór</string>
     <string name="quality_data_note">Strumieniowanie bezstratne zużywa znacznie więcej danych. Rzeczywisty rozmiar zależy od utworu.</string>
     <string name="quality_fallback_note">Każda opcja to maksimum. Jeśli utwór nie jest dostępny w tej jakości, odtwarzana jest najlepsza niższa, a odtwarzacz pokazuje, czego naprawdę słuchasz.</string>
+    <string name="quality_only_low">\u201E%1$s\u201D znaleziono tylko w niskiej jako\u015Bci, wi\u0119c nie zosta\u0142o odtworzone.</string>
     <string name="quality_sources_note">AAC i ALAC są odtwarzane, gdy mają je Twoje źródła. Jeśli nie, odtwarzany jest najbliższy format, np. Opus lub FLAC, i nic nie jest konwertowane, by wyglądało lepiej.</string>
     <string name="quality_standard_note">Wcześniej używano jakości standardowej, więc utwory nadal zużywają mniej więcej tyle samo danych. Stuknij Wysoka jakość, aby zużywać więcej danych i mieć lepszy dźwięk.</string>
     <string name="quality_hardware_note">Odtwarzanie powyżej 48 kHz może wymagać zgodnego sprzętu, np. zewnętrznego DAC. Większość połączeń Bluetooth ponownie kompresuje dźwięk.</string>

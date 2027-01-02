@@ -1566,6 +1566,7 @@
     <string name="quality_data_header">3분 길이 노래의 예상 데이터</string>
     <string name="quality_data_note">무손실 스트리밍은 데이터를 훨씬 많이 사용합니다. 실제 크기는 노래마다 다릅니다.</string>
     <string name="quality_fallback_note">각 옵션은 최대치입니다. 해당 음질이 없는 노래는 그 아래에서 가장 좋은 음질로 재생되며, 플레이어에는 실제로 듣고 있는 음질이 표시됩니다.</string>
+    <string name="quality_only_low">\u201C%1$s\u201D\uC740(\uB294) \uC800\uC74C\uC9C8\uB85C\uB9CC \uCC3E\uC544 \uC7AC\uC0DD\uD558\uC9C0 \uC54A\uC558\uC2B5\uB2C8\uB2E4.</string>
     <string name="quality_sources_note">소스에 AAC와 ALAC가 있으면 해당 형식으로 재생됩니다. 없으면 Opus나 FLAC처럼 가장 가까운 형식이 재생되며, 더 좋아 보이도록 변환하지 않습니다.</string>
     <string name="quality_standard_note">이전에 표준을 사용했기 때문에 데이터 사용량은 예전과 거의 같습니다. 데이터를 더 쓰고 더 좋은 소리로 들으려면 고음질을 탭하세요.</string>
     <string name="quality_hardware_note">48 kHz를 넘는 재생에는 외장 DAC 같은 호환 기기가 필요할 수 있습니다. 대부분의 블루투스 연결은 오디오를 다시 압축합니다.</string>

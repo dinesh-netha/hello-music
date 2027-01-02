@@ -1690,6 +1690,7 @@
     <string name="quality_data_header">一首 3 分钟歌曲的预计流量</string>
     <string name="quality_data_note">无损流媒体会消耗明显更多的流量。实际大小因歌曲而异。</string>
     <string name="quality_fallback_note">每个选项都是上限。如果歌曲没有该音质，将播放其下最好的音质，播放器会显示你实际听到的音质。</string>
+    <string name="quality_only_low">\u201C%1$s\u201D\u4EC5\u627E\u5230\u4F4E\u97F3\u8D28\u7248\u672C\uFF0C\u56E0\u6B64\u672A\u64AD\u653E\u3002</string>
     <string name="quality_sources_note">来源有 AAC 和 ALAC 时会播放这些格式。没有时会改播最接近的格式，例如 Opus 或 FLAC，绝不会转码来冒充更高音质。</string>
     <string name="quality_standard_note">你之前选的是“标准”，所以歌曲的流量消耗仍和以前差不多。轻触“高品质”即可用更多流量换取更好的音质。</string>
     <string name="quality_hardware_note">播放 48 kHz 以上的音频可能需要外置 DAC 等兼容硬件。大多数蓝牙连接会再次压缩音频。</string>

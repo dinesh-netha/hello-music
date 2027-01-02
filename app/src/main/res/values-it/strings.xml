@@ -1,4 +1,4 @@
-﻿<resources>
+<resources>
     <string name="app_name">Hello Music</string>
     <string name="playback_channel_name">In riproduzione</string>
     <string name="download_channel_name">Download</string>
@@ -1663,6 +1663,7 @@
     <string name="quality_data_header">Dati stimati per un brano di 3 minuti</string>
     <string name="quality_data_note">Lo streaming lossless consuma molti più dati. La dimensione reale varia da brano a brano.</string>
     <string name="quality_fallback_note">Ogni opzione è un massimo. Se un brano non è disponibile in quella qualità, viene riprodotta la migliore inferiore e il player mostra ciò che ascolti davvero.</string>
+    <string name="quality_only_low">\u201C%1$s\u201D \u00E8 stato trovato solo in bassa qualit\u00E0, quindi non \u00E8 stato riprodotto.</string>
     <string name="quality_sources_note">AAC e ALAC vengono riprodotti quando le tue fonti li hanno. Altrimenti viene riprodotto il formato più vicino, come Opus o FLAC, e nulla viene convertito per sembrare migliore.</string>
     <string name="quality_standard_note">Prima avevi Standard, quindi i tuoi brani usano ancora circa gli stessi dati. Tocca Alta qualità per usare più dati e avere un suono migliore.</string>
     <string name="quality_hardware_note">Oltre i 48 kHz può servire hardware compatibile, come un DAC esterno. La maggior parte delle connessioni Bluetooth comprime di nuovo l\'audio.</string>

@@ -1696,6 +1696,7 @@
     <string name="quality_data_header">ดาต้าโดยประมาณสำหรับเพลง 3 นาที</string>
     <string name="quality_data_note">การสตรีมแบบไม่สูญเสียคุณภาพใช้ดาต้ามากกว่ามาก ขนาดจริงต่างกันไปในแต่ละเพลง</string>
     <string name="quality_fallback_note">แต่ละตัวเลือกคือค่าสูงสุด หากเพลงไม่มีคุณภาพนั้น ระบบจะเล่นคุณภาพที่ดีที่สุดรองลงมา และเครื่องเล่นจะแสดงสิ่งที่คุณได้ยินจริง</string>
+    <string name="quality_only_low">\u0E1E\u0E1A \u201C%1$s\u201D \u0E43\u0E19\u0E04\u0E38\u0E13\u0E20\u0E32\u0E1E\u0E15\u0E48\u0E33\u0E40\u0E17\u0E48\u0E32\u0E19\u0E31\u0E49\u0E19 \u0E08\u0E36\u0E07\u0E44\u0E21\u0E48\u0E44\u0E14\u0E49\u0E40\u0E25\u0E48\u0E19</string>
     <string name="quality_sources_note">AAC และ ALAC จะเล่นเมื่อแหล่งเพลงของคุณมี หากไม่มี ระบบจะเล่นรูปแบบที่ใกล้เคียงที่สุด เช่น Opus หรือ FLAC และไม่มีการแปลงไฟล์ให้ดูดีกว่าความเป็นจริง</string>
     <string name="quality_standard_note">ก่อนหน้านี้คุณใช้มาตรฐาน เพลงของคุณจึงยังใช้ข้อมูลใกล้เคียงเดิม แตะคุณภาพสูงเพื่อใช้ข้อมูลมากขึ้นและได้เสียงที่ดีขึ้น</string>
     <string name="quality_hardware_note">การเล่นเกิน 48 kHz อาจต้องใช้อุปกรณ์ที่รองรับ เช่น DAC ภายนอก การเชื่อมต่อ Bluetooth ส่วนใหญ่จะบีบอัดเสียงอีกครั้ง</string>

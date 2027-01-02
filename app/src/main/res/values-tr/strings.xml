@@ -1,4 +1,4 @@
-﻿<resources>
+<resources>
     <string name="app_name">Hello Music</string>
     <string name="playback_channel_name">Şu an çalıyor</string>
     <string name="download_channel_name">İndirmeler</string>
@@ -1676,6 +1676,7 @@
     <string name="quality_data_header">3 dakikalık şarkı için tahmini veri</string>
     <string name="quality_data_note">Kayıpsız yayın çok daha fazla veri kullanır. Gerçek boyut şarkıdan şarkıya değişir.</string>
     <string name="quality_fallback_note">Her seçenek bir üst sınırdır. Şarkı o kalitede yoksa altındaki en iyi kalite çalınır ve oynatıcı gerçekte ne duyduğunu gösterir.</string>
+    <string name="quality_only_low">\u201C%1$s\u201D yaln\u0131zca d\u00FC\u015F\u00FCk kalitede bulundu\u011Fu i\u00E7in oynat\u0131lmad\u0131.</string>
     <string name="quality_sources_note">AAC ve ALAC, kaynaklarınızda varsa çalınır. Yoksa Opus veya FLAC gibi en yakın biçim çalınır ve hiçbir şey daha iyi görünsün diye dönüştürülmez.</string>
     <string name="quality_standard_note">Daha önce Standart kullanıyordunuz, bu yüzden şarkılarınız hâlâ yaklaşık aynı veriyi kullanıyor. Daha iyi ses için daha çok veri kullanmak isterseniz Yüksek Kalite\'ye dokunun.</string>
     <string name="quality_hardware_note">48 kHz üzerinde çalmak için harici DAC gibi uyumlu donanım gerekebilir. Çoğu Bluetooth bağlantısı sesi yeniden sıkıştırır.</string>

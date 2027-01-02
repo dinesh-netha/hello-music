@@ -1,4 +1,4 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
+<?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Hello Music</string>
     <string name="playback_channel_name">Đang phát</string>
@@ -1630,6 +1630,7 @@
     <string name="quality_data_header">Dữ liệu ước tính cho bài hát 3 phút</string>
     <string name="quality_data_note">Phát trực tuyến lossless dùng nhiều dữ liệu hơn đáng kể. Dung lượng thực tế khác nhau theo từng bài.</string>
     <string name="quality_fallback_note">Mỗi lựa chọn là mức tối đa. Nếu bài hát không có ở chất lượng đó, mức tốt nhất thấp hơn sẽ được phát và trình phát hiển thị đúng những gì bạn đang nghe.</string>
+    <string name="quality_only_low">\u201C%1$s\u201D ch\u1EC9 c\u00F3 \u1EDF ch\u1EA5t l\u01B0\u1EE3ng th\u1EA5p n\u00EAn kh\u00F4ng \u0111\u01B0\u1EE3c ph\u00E1t.</string>
     <string name="quality_sources_note">AAC và ALAC được phát khi nguồn của bạn có. Nếu không, định dạng gần nhất sẽ được phát, như Opus hoặc FLAC, và không có gì bị chuyển đổi để trông tốt hơn.</string>
     <string name="quality_standard_note">Trước đây bạn dùng Tiêu chuẩn nên bài hát vẫn dùng lượng dữ liệu gần như cũ. Chạm vào Chất lượng cao để dùng nhiều dữ liệu hơn và nghe hay hơn.</string>
     <string name="quality_hardware_note">Phát trên 48 kHz có thể cần phần cứng tương thích, như DAC ngoài. Hầu hết kết nối Bluetooth nén lại âm thanh.</string>

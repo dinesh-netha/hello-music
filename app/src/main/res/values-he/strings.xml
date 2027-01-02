@@ -1,4 +1,4 @@
-﻿<?xml version='1.0' encoding='utf-8'?>
+<?xml version='1.0' encoding='utf-8'?>
 <resources>
     <string name="app_name">Hello Music</string>
     <string name="playback_channel_name">מתנגן כעת</string>
@@ -1729,6 +1729,7 @@
     <string name="quality_data_header">צריכת נתונים משוערת לשיר של 3 דקות</string>
     <string name="quality_data_note">הזרמה ללא אובדן צורכת הרבה יותר נתונים. הגודל בפועל משתנה משיר לשיר.</string>
     <string name="quality_fallback_note">כל אפשרות היא מקסימום. אם שיר לא זמין באיכות הזו, תנוגן האיכות הטובה ביותר שמתחתיה, והנגן יציג מה באמת שומעים.</string>
+    <string name="quality_only_low">\u201C%1$s\u201D \u05E0\u05DE\u05E6\u05D0 \u05E8\u05E7 \u05D1\u05D0\u05D9\u05DB\u05D5\u05EA \u05E0\u05DE\u05D5\u05DB\u05D4, \u05DC\u05DB\u05DF \u05DC\u05D0 \u05D4\u05D5\u05E9\u05DE\u05E2.</string>
     <string name="quality_sources_note">AAC ו-ALAC מתנגנים כשהם קיימים במקורות שלך. כשהם לא קיימים, מתנגן הפורמט הקרוב ביותר, כמו Opus או FLAC, ושום דבר לא מומר כדי להיראות טוב יותר.</string>
     <string name="quality_standard_note">קודם בחרת באיכות רגילה, ולכן השירים עדיין משתמשים בערך באותה כמות נתונים. הקש על איכות גבוהה כדי להשתמש ביותר נתונים ולקבל צליל טוב יותר.</string>
     <string name="quality_hardware_note">ניגון מעל 48 kHz עשוי לדרוש חומרה תואמת, כמו DAC חיצוני. רוב חיבורי ה-Bluetooth דוחסים את השמע שוב.</string>

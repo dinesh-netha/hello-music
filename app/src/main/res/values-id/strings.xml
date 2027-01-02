@@ -1,4 +1,4 @@
-﻿<resources>
+<resources>
     <string name="app_name">Hello Music</string>
     <string name="playback_channel_name">Sedang diputar</string>
     <string name="download_channel_name">Unduhan</string>
@@ -1690,6 +1690,7 @@
     <string name="quality_data_header">Perkiraan data untuk lagu 3 menit</string>
     <string name="quality_data_note">Streaming lossless memakai jauh lebih banyak data. Ukuran sebenarnya berbeda untuk setiap lagu.</string>
     <string name="quality_fallback_note">Setiap pilihan adalah batas maksimum. Jika lagu tidak tersedia pada kualitas itu, kualitas terbaik di bawahnya diputar, dan pemutar menampilkan yang benar-benar Anda dengar.</string>
+    <string name="quality_only_low">\u201C%1$s\u201D hanya ditemukan dalam kualitas rendah, sehingga tidak diputar.</string>
     <string name="quality_sources_note">AAC dan ALAC diputar jika sumber Anda memilikinya. Jika tidak, format terdekat yang diputar, seperti Opus atau FLAC, dan tidak ada yang dikonversi agar terlihat lebih baik.</string>
     <string name="quality_standard_note">Sebelumnya Anda memakai Standar, jadi lagu Anda tetap memakai data yang kurang lebih sama. Ketuk Kualitas Tinggi untuk memakai lebih banyak data demi suara yang lebih baik.</string>
     <string name="quality_hardware_note">Memutar di atas 48 kHz mungkin memerlukan perangkat yang kompatibel, seperti DAC eksternal. Sebagian besar koneksi Bluetooth mengompresi audio lagi.</string>

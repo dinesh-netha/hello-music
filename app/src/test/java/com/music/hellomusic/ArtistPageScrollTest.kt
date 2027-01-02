@@ -122,7 +122,8 @@ class ArtistPageScrollTest {
         var before = distance(photo, page)
         val start = before
         val end = headerHeight() - 1
-        for (offset in 0..end step 48) {
+        val offsets = ((0..end step 48).toList() + end).distinct()
+        for (offset in offsets) {
             scrollTo(offset)
             val left = distance(shoot(height = 8).getPixel(EDGE, EDGE), page)
             assertTrue("photo comes back at $offset", left <= before + 2)

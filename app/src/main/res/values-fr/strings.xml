@@ -1725,6 +1725,7 @@
     <string name="quality_data_header">Données estimées pour un titre de 3 minutes</string>
     <string name="quality_data_note">Le streaming sans perte consomme beaucoup plus de données. La taille réelle varie selon le titre.</string>
     <string name="quality_fallback_note">Chaque option est un maximum. Si un titre n\'existe pas dans cette qualité, la meilleure en dessous est lue, et le lecteur affiche ce que vous entendez vraiment.</string>
+    <string name="quality_only_low">\u00AB\u00A0%1$s\u00A0\u00BB n\'a \u00E9t\u00E9 trouv\u00E9 qu\'en basse qualit\u00E9 et n\'a donc pas \u00E9t\u00E9 lu.</string>
     <string name="quality_sources_note">L\'AAC et l\'ALAC sont lus quand vos sources les proposent. Sinon, le format le plus proche est lu, comme Opus ou FLAC, et rien n\'est converti pour paraître meilleur.</string>
     <string name="quality_standard_note">Vous aviez Standard, vos titres utilisent donc toujours à peu près autant de données. Touchez Haute qualité pour utiliser plus de données et obtenir un meilleur son.</string>
     <string name="quality_hardware_note">Au-delà de 48 kHz, un matériel compatible comme un DAC externe peut être nécessaire. La plupart des connexions Bluetooth compressent à nouveau le son.</string>
