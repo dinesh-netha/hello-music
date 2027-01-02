@@ -441,7 +441,7 @@ function loadAndSampleUrl(targetUrl: string): Promise<AlbumPalette> {
   });
 }
 
-function localProxyCandidate(sizedUrl: string): string | null {
+export function localProxyCandidate(sizedUrl: string): string | null {
   if (typeof window === 'undefined') return null;
   const host = window.location.hostname;
   if (host !== 'localhost' && host !== '127.0.0.1') return null;

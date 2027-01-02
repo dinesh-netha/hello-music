@@ -350,14 +350,14 @@ export function FullScreenPlayer() {
       {/* Exclusive floating-titles wave backdrop ONLY for "Arz Kiya Hai – Anuv Jain (Coke Studio Bharat)" when Lyrics are not open; all other songs (and Lyrics view) keep DynamicAlbumBackground. */}
       {isExclusiveArz && !showLyrics ? (
         <AnuvJainArzWaveBackground
-          paused={theater}
+          paused={theater || !playing}
           className={theater ? 'invisible' : undefined}
         />
       ) : (
         <DynamicAlbumBackground
           artworkUrl={nowPlaying.artworkUrl}
           variant="fullscreen"
-          paused={theater}
+          paused={theater || !playing}
           className={theater ? 'invisible' : undefined}
         />
       )}

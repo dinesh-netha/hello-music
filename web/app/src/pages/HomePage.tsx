@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { AppPromoCard } from '@/mobileApp/AppPromoCard';
 import { useNavigate } from 'react-router';
 import { PageHeader } from '@/components/PageHeader';
 import { CinematicActorsHero } from '@/components/music/CinematicActorsHero';
@@ -119,6 +120,7 @@ export default function HomePage() {
     return (
       <>
         <PageHeader title="Home" />
+        <AppPromoCard />
         <NeedsExtension />
       </>
     );
@@ -152,6 +154,8 @@ export default function HomePage() {
           }}
         />
       </div>
+
+      <AppPromoCard />
 
       <CinematicComposersShowcase onOpenExplorer={() => setExploreOpen(true)} />
 
